@@ -11,6 +11,9 @@ notes/
 # Student data must never be committed
 data/private/
 
+# Projects downloaded to measure the checker
+claimbench/.copies/
+
 # Python
 __pycache__/
 *.py[cod]

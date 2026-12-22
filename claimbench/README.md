@@ -18,6 +18,31 @@ Claims about real projects, each with a label that says whether the code support
 
 The same AI model helped to write the claims, so its labels are not an independent check. We use them to find mistakes in the checker while we build it. Before we publish an error rate, a person must label the held-out set, and two people must label a shared part of it.
 
+## Measure the checker
+
+```bash
+cd claimbench
+uv run python evaluate.py
+```
+
+The first run downloads the ten projects into `claimbench/.copies/`. Add `--show-missed` to list the claims whose code was not found in the first five results.
+
+Results on the development set, with the AI's labels:
+
+| Technology checker, 26 of 150 claims | Result |
+|---|---|
+| False claims let through | 0 of 12 |
+| True claims not verified | 0 of 14 |
+
+| Code search, 71 true claims | Linked code found |
+|---|---|
+| In the first result | 34 |
+| In the first 3 | 55 |
+| In the first 5 | 62 |
+| In the first 10 | 67 |
+
+**These are not error rates.** We used these claims to fix the checker, no person has checked the labels, and 12 false claims are too few. The checker knows 33 technologies and only tests whether they are used, not the rest of the sentence. A search result counts as found if it overlaps the linked lines.
+
 ## Label the claims
 
 You need Python 3.12 or newer. From the main folder of the repository:

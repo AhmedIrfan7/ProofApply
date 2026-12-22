@@ -14,7 +14,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-_LONE_CARRIAGE_RETURN = re.compile(rb"\r(?!\n)")
+LONE_CARRIAGE_RETURN = re.compile(rb"\r(?!\n)")
 
 
 class UnreadableSourceError(ValueError):
@@ -63,7 +63,7 @@ _Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 def analyse(source: bytes | str, packages: Sequence[str]) -> SourceReport:
     """Report every import and use of ``packages`` in one program."""
-    if isinstance(source, bytes) and _LONE_CARRIAGE_RETURN.search(source):
+    if isinstance(source, bytes) and LONE_CARRIAGE_RETURN.search(source):
         # Python counts these as line breaks and Git does not, so line numbers would lie.
         raise UnreadableSourceError("The file mixes line endings")
     try:
@@ -79,7 +79,7 @@ def analyse(source: bytes | str, packages: Sequence[str]) -> SourceReport:
     )
 
 
-def _imported_names(node: ast.Import | ast.ImportFrom) -> Iterable[tuple[str, str]]:
+def imported_names(node: ast.Import | ast.ImportFrom) -> Iterable[tuple[str, str]]:
     """Pairs of (name in this file, real dotted path)."""
     if isinstance(node, ast.Import):
         for alias in node.names:
@@ -116,7 +116,7 @@ class _Bindings(ast.NodeVisitor):
         self._add_imports(node)
 
     def _add_imports(self, node: ast.Import | ast.ImportFrom) -> None:
-        for name, path in _imported_names(node):
+        for name, path in imported_names(node):
             self.scope.imports.setdefault(name, []).append(path)
         if isinstance(node, ast.ImportFrom) and node.level > 0:
             self.scope.names.update(alias.asname or alias.name for alias in node.names)
