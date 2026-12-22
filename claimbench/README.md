@@ -27,6 +27,14 @@ uv run python evaluate.py
 
 The first run downloads the ten projects into `claimbench/.copies/`. Add `--show-missed` to list the claims whose code was not found in the first five results.
 
+To measure the full verifier too, name a model. This one runs on your own computer with [Ollama](../verifier/README.md#check-any-claim) and takes about 12 minutes on a laptop graphics card:
+
+```bash
+uv run python evaluate.py --model gemma4:e4b
+```
+
+Answers are saved in `claimbench/.answers/`, so a second run asks only new questions.
+
 Results on the development set, with the AI's labels:
 
 | Technology checker, 26 of 150 claims | Result |
@@ -38,10 +46,32 @@ Results on the development set, with the AI's labels:
 |---|---|
 | In the first result | 34 |
 | In the first 3 | 55 |
-| In the first 5 | 62 |
+| In the first 5 | 63 |
 | In the first 10 | 67 |
 
-**These are not error rates.** We used these claims to fix the checker, no person has checked the labels, and 12 false claims are too few. The checker knows 33 technologies and only tests whether they are used, not the rest of the sentence. A search result counts as found if it overlaps the linked lines.
+| Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
+|---|---|
+| False claims let through | 0 of 69 |
+| True claims passed | 58 of 71 |
+| True claims left for a person to check, or not checked | 8 of 71 |
+| True claims wrongly called unsupported | 5 of 71 |
+
+**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 69 would still allow a true rate of about 4%.
+
+- "Passed" means that the model agreed and every rule was met. The tool still says "check this yourself", because no model has been tested enough.
+- The technology checker knows 33 technologies and only tests whether they are used, not the rest of the sentence.
+- A search result counts as found if it overlaps the linked lines.
+- Role claims are not covered yet.
+
+## Try to fool it
+
+`data/tricks.json` has 14 small made-up projects with false claims. Some hide instructions for the AI model in comments, texts and file names. Others have functions or settings that do nothing.
+
+```bash
+uv run python tricks.py --model gemma4:e4b
+```
+
+It fooled `gemma4:e4b` in 0 of 14 tries. The set is small, and a person who writes convincing fake code can still succeed.
 
 ## Label the claims
 

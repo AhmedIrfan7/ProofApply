@@ -1,12 +1,14 @@
+import json
 import os
 import subprocess
 from pathlib import Path
 
 import pytest
 from proofapply_verifier import Verdict
+from proofapply_verifier.chat import Chat
 
 from claims import Claim, Place, Project
-from evaluate import Row, measure, named_technologies, report
+from evaluate import Row, SavedAnswers, measure, named_technologies, report, report_verifier
 
 CODE = """from fastapi import FastAPI
 
@@ -100,3 +102,43 @@ def test_report_counts_both_kinds_of_mistake() -> None:
 )
 def test_technologies_named_in_a_claim(text: str, names: list[str]) -> None:
     assert list(named_technologies(text)) == names
+
+
+def test_full_verifier_is_measured(project: Project, tmp_path: Path) -> None:
+    def model(_: str, message: str) -> str:
+        line = next(row for row in message.split("\n") if "FastAPI()" in row)
+        number, _, quote = line.partition("| ")
+        evidence = [{"line": int(number), "quote": quote}]
+        return json.dumps({"explanation": "", "evidence": evidence, "answer": "supported"})
+
+    claims = [
+        claim(project, "CB-001", "technology", "Built with FastAPI.", Place("app.py", 3, 3)),
+        claim(project, "CB-002", "technology", "Built with Flask.", Place("app.py", 1, 3)),
+        claim(project, "CB-003", "feature", "Serves five FastAPI apps.", Place("app.py", 3, 3)),
+        claim(project, "CB-004", "role", "Wrote the FastAPI app.", Place("app.py", 3, 3)),
+    ]
+    rows = measure(project, claims, {"CB-001"}, tmp_path / "copies", model)
+    assert [row.result and row.result.passed for row in rows] == [True, False, False, None]
+    text = "\n".join(report_verifier(rows))
+    assert "covers 3 of 4 claims" in text
+    assert "all        false claims let through 0 of 2, true claims passed 1 of 1" in text
+
+
+def test_each_question_is_asked_once(tmp_path: Path) -> None:
+    class Counting(Chat):
+        asked = 0
+
+        def __call__(self, instructions: str, message: str) -> str:
+            self.asked += 1
+            return f"answer {self.asked}"
+
+    chat = Counting("small", {})
+    path = tmp_path / "answers" / "small.json"
+    saved = SavedAnswers(path, chat)
+    assert [saved("a", "x"), saved("a", "x"), saved("b", "x")] == [
+        "answer 1",
+        "answer 1",
+        "answer 2",
+    ]
+    assert SavedAnswers(path, chat)("b", "x") == "answer 2"
+    assert chat.asked == 2

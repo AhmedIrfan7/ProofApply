@@ -13,6 +13,7 @@ data/private/
 
 # Projects downloaded to measure the checker
 claimbench/.copies/
+claimbench/.answers/
 
 # Python
 __pycache__/

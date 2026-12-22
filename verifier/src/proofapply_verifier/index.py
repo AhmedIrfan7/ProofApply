@@ -15,7 +15,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import PurePosixPath
+from typing import TypedDict
 
+from .comments import Stripped, strip_comments
 from .files import CODE, JAVASCRIPT, MANIFESTS, NOTEBOOK, PYTHON, TEXT, is_test, own_files, suffix
 from .gitrepo import File, Repo
 from .notebook import CodeLine, UnreadableNotebookError, read_notebook
@@ -52,6 +54,10 @@ class Piece:
     in_tests: bool
     uses: tuple[str, ...] = ()
     """Imported things this code names, such as ``langgraph.graph.StateGraph``."""
+    code: str = ""
+    """``text`` without comments. Empty for docs, because they are never evidence."""
+    text_lines: frozenset[int] = frozenset()
+    """Lines of ``code`` that hold only text, counted like ``line``."""
 
 
 @dataclass(frozen=True)
@@ -159,7 +165,9 @@ def _python_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import | ast.ImportFrom):
             imports.update(imported_names(node))
-    lines = content.decode("utf-8", "surrogateescape").split("\n")
+    text = content.decode("utf-8", "surrogateescape")
+    lines = text.split("\n")
+    stripped = strip_comments(path, text)
     body = tree.body
     spans: list[tuple[PieceKind, _Span]] = []
     if ast.get_docstring(tree, clean=False) is not None:
@@ -185,7 +193,22 @@ def _python_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
             link=repo.link(path, span.first, span.last),
             in_tests=is_test(path),
             uses=tuple(sorted(used)),
+            **_code(kind, stripped, span.first, span.last),
         )
+
+
+class _Code(TypedDict):
+    code: str
+    text_lines: frozenset[int]
+
+
+def _code(kind: PieceKind, stripped: Stripped, first: int, last: int) -> _Code:
+    if kind is PieceKind.DOCS:
+        return {"code": "", "text_lines": frozenset()}
+    return {
+        "code": "\n".join(stripped.lines[first - 1 : last]),
+        "text_lines": stripped.text_lines.intersection(range(first, last + 1)),
+    }
 
 
 def _spans(body: Sequence[ast.stmt], name: str | None, header: int | None) -> Iterator[_Span]:
@@ -239,6 +262,10 @@ def _notebook_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
         cells[line.cell, PieceKind.DOCS].append(line)
     for (cell, kind), lines in cells.items():
         if any(line.text.strip() for line in lines):
+            text = "\n".join(line.text for line in lines)
+            code = (
+                strip_comments(path, text) if kind is PieceKind.CODE else Stripped((), frozenset())
+            )
             yield Piece(
                 path=path,
                 cell=cell,
@@ -246,15 +273,21 @@ def _notebook_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
                 end_line=lines[-1].line,
                 kind=kind,
                 name=None,
-                text="\n".join(line.text for line in lines),
+                text=text,
                 link=repo.link(path, lines[0].file_line, lines[-1].file_line),
                 in_tests=is_test(path),
+                code="\n".join(code.lines),
+                text_lines=frozenset(n + lines[0].line - 1 for n in code.text_lines),
             )
 
 
 def _text_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
     kind = _kind(path) or PieceKind.DOCS
-    lines = content.decode("utf-8", "surrogateescape").split("\n")
+    text = content.decode("utf-8", "surrogateescape")
+    lines = text.split("\n")
+    stripped = (
+        strip_comments(path, text) if kind is not PieceKind.DOCS else Stripped((), frozenset())
+    )
     start = 0
     for end in range(1, len(lines) + 1):
         at_heading = kind is PieceKind.DOCS and end < len(lines) and _HEADING.match(lines[end])
@@ -271,6 +304,7 @@ def _text_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
                 text="\n".join(lines[start:end]),
                 link=repo.link(path, start + 1, end),
                 in_tests=is_test(path),
+                **_code(kind, stripped, start + 1, end),
             )
         start = end
 
@@ -281,7 +315,7 @@ _RUN = re.compile(r"[^\W\d_]+|\d+(?:\.\d+)?")
 _CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 _DIGIT_GROUP = re.compile(r"(?<=\d)[,_](?=\d{3}(?!\d))")
 _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve"
-_NUMBER_WORDS = {word: str(value) for value, word in enumerate(_NUMBERS.split())}
+NUMBER_WORDS = {word: str(value) for value, word in enumerate(_NUMBERS.split())}
 _COMMON_TEXT = """
 a an and any are as at be been by can do does for from has have in into is it its of on one or so
 that the their them then they this to up use used uses using was when which while with
@@ -297,7 +331,7 @@ def split_words(text: str) -> Iterator[str]:
         for part in {run, *parts}:
             word = part.lower()
             if word not in _COMMON:
-                yield _NUMBER_WORDS.get(word) or (_stem(word) if word.isalpha() else word)
+                yield NUMBER_WORDS.get(word) or (_stem(word) if word.isalpha() else word)
 
 
 def _stem(word: str) -> str:
@@ -306,6 +340,8 @@ def _stem(word: str) -> str:
         if word.endswith(ending) and len(word) - len(ending) >= 3:
             word = word.removesuffix(ending)
             break
+    if word.endswith("y"):
+        return word[:-1] + "i"  # "retry" and "retries" both become "retri".
     if len(word) > 3 and word[-1] == word[-2]:
         word = word[:-1]
     return word.removesuffix("e") if len(word) > 3 else word
