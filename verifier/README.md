@@ -1,6 +1,6 @@
 # Verifier
 
-Checks whether a technology is really used in a repository at a fixed commit, and who wrote that code. It can also find the code that any other claim may be about. It uses no AI and has no runtime dependencies.
+Checks whether a technology is really used in a repository at a fixed commit, and who wrote that code. It can also find the code that any other claim may be about, and check that claim with an AI model and fixed rules. It has no runtime dependencies.
 
 ## Try it
 
@@ -21,7 +21,7 @@ uv run proofapply-find https://github.com/OWNER/REPO "Retries failed requests"
 
 This lists the functions, classes, settings and notebook cells that share the most telling words with the claim, with links. Add `--docs` to search READMEs and other text too.
 
-**A result is a place to look, not proof.** False claims get results as well. Deciding whether the code supports the claim is the next piece to build.
+**A result is a place to look, not proof.** False claims get results as well.
 
 Known limits of the search:
 
@@ -29,7 +29,44 @@ Known limits of the search:
 - Python is split into functions and classes. JavaScript and other files are split every 40 lines.
 - It skips installed packages, lock files and minified files, and lists files that it could not read.
 
-## Answers
+## Check any claim
+
+This step uses an AI model. For a free one on your own computer, install [Ollama](https://ollama.com) and start it with enough room for the code:
+
+```bash
+OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+```
+
+```bash
+uv run proofapply-verify https://github.com/OWNER/REPO "Retries failed requests three times" --model gemma4:e4b
+```
+
+Add `--uses LangGraph` if the claim names a technology we know, so that the code check runs first. `--url` accepts any https service that understands the OpenAI "chat completions" format, with its key in the `PROOFAPPLY_API_KEY` environment variable. **Parts of the code are then sent to that service.**
+
+How it works:
+
+1. The search picks up to 10 pieces of code. Comments, docstrings and READMEs are left out, and secrets we recognise are hidden.
+2. The model says whether the code supports the claim, and must quote the lines that show it.
+3. Fixed rules check that answer. The model can turn a claim down, but it can never approve one alone.
+
+| Answer | When |
+|---|---|
+| **verified** | The model agrees, every rule is met, and the model has been tested enough. **No model has yet, so this never appears** |
+| **check this yourself** | The model agrees, but it is untested or a rule is not met |
+| **unsupported** | The model found no code that does it, nothing in the code matches, or a technology you named with `--uses` is not used |
+| **could not check** | The model was unsure, quoted code that is not there, or gave an answer we could not read, or some code files could not be read |
+
+The rules: at least one quoted line must exist, not all of them may be only text or only in tests, every number in the claim must be in a quoted line of working code, and names such as GitHub or bcrypt must be in the quoted code.
+
+Known limits:
+
+- **A person who writes code to fool the check can succeed.** The rules catch simple tricks. They cannot tell whether a function is ever called.
+- The model sees at most 10 pieces, so it can miss code that uses different words from the claim.
+- The number rule is strict. "Five ways to split text" needs a person, because the code has five functions but no 5.
+- Hiding secrets is a safety net. It cannot find every secret.
+- It does not check who wrote the code yet. Use `proofapply-check` for that.
+
+## Answers of the technology check
 
 | Verdict | When |
 |---|---|

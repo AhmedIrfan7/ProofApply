@@ -1,10 +1,11 @@
-"""Commands: ``proofapply-check <repo> <technology>`` and ``proofapply-find <repo> <claim>``."""
+"""Commands: ``proofapply-check``, ``proofapply-find`` and ``proofapply-verify``."""
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
 import json
+import os
 import sys
 import tempfile
 from collections.abc import Iterator, Sequence
@@ -12,10 +13,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .authorship import Candidate, Role
+from .chat import LOCAL, Chat, ChatError
 from .check import TechnologyResult, check_technology
 from .gitrepo import GitError, Repo
 from .index import Hit, build_index
 from .technologies import UnknownTechnologyError, find_technology, known_technologies
+from .verify import ANSWER_SCHEMA, ClaimResult, verify_claim
 
 
 def _parser(name: str, description: str, epilog: str | None = None) -> argparse.ArgumentParser:
@@ -135,6 +138,50 @@ def find(arguments: Sequence[str] | None = None) -> int:
     if index.unread:
         shown = ", ".join(_printable(path) for path in index.unread[:5])
         print(f"Not read: {len(index.unread)} files, such as {shown}")
+    return 0
+
+
+def _describe_claim(result: ClaimResult) -> str:
+    detail = f": {result.detail}" if result.detail else ""
+    lines = [f"{result.verdict.upper()} ({result.reason}{detail})", f"Commit: {result.commit}"]
+    for proof in result.evidence:
+        place = proof.link or f"{_printable(proof.path)}:{proof.line}"
+        lines += [f"  {place}", f"    {_printable(proof.text)}"]
+    if result.explanation:
+        lines.append(f"The AI model said: {_printable(result.explanation)}")
+    return "\n".join(lines)
+
+
+def verify(arguments: Sequence[str] | None = None) -> int:
+    parser = _parser(
+        "proofapply-verify",
+        "Check a claim with an AI model and fixed rules.",
+        "For a paid service, put its key in the PROOFAPPLY_API_KEY environment variable."
+        " Parts of the code are then sent to that service.",
+    )
+    parser.add_argument("claim", help='for example "Retries failed requests"')
+    parser.add_argument("--model", required=True, help='for example "gemma4:e4b"')
+    parser.add_argument("--url", default=LOCAL, help="default: Ollama on this computer")
+    parser.add_argument(
+        "--uses", action="append", default=[], help="a technology that the claim names"
+    )
+    parser.add_argument("--json", action="store_true", help="print the full result as JSON")
+    options = parser.parse_args(arguments)
+    try:
+        for name in options.uses:
+            find_technology(name)
+        chat = Chat(options.model, ANSWER_SCHEMA, options.url, os.environ.get("PROOFAPPLY_API_KEY"))
+        with _opened(options.repository, options.rev) as repo:
+            result = verify_claim(
+                repo, build_index(repo), options.claim, chat, technologies=options.uses
+            )
+    except (ChatError, GitError, UnknownTechnologyError, ValueError) as error:
+        print(f"Error: {_printable(str(error))}", file=sys.stderr)
+        return 2
+    if options.json:
+        print(json.dumps(dataclasses.asdict(result), indent=2))
+    else:
+        print(_describe_claim(result))
     return 0
 
 

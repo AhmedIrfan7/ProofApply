@@ -5,16 +5,21 @@ from .check import Reason, TechnologyResult, Verdict, check_technology
 from .gitrepo import GitError, Limits, Repo
 from .index import Hit, Index, Piece, PieceKind, build_index
 from .technologies import UnknownTechnologyError
+from .verify import Ask, ClaimReason, ClaimResult, Proof, verify_claim
 
 __all__ = [
+    "Ask",
     "Authorship",
     "Candidate",
+    "ClaimReason",
+    "ClaimResult",
     "GitError",
     "Hit",
     "Index",
     "Limits",
     "Piece",
     "PieceKind",
+    "Proof",
     "Reason",
     "Repo",
     "Role",
@@ -23,4 +28,5 @@ __all__ = [
     "Verdict",
     "build_index",
     "check_technology",
+    "verify_claim",
 ]

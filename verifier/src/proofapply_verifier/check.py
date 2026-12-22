@@ -22,6 +22,7 @@ _MAX_MENTIONS = 10
 
 class Verdict(StrEnum):
     VERIFIED = "verified"
+    REVIEW = "check this yourself"
     UNSUPPORTED = "unsupported"
     UNCHECKED = "could not check"
 

@@ -189,7 +189,7 @@ def test_empty_repository_and_empty_question(make_repo) -> None:
     [
         ("StateGraph", {"stategraph", "stat", "graph"}),
         ("hash_password", {"hash", "password"}),
-        ("OPENAI_API_KEY", {"openai", "api", "key"}),
+        ("OPENAI_API_KEY", {"openai", "api", "kei"}),
         ("1,536 dimensions", {"1536", "dimension"}),
         ("50_000", {"50000"}),
         ("ten retries", {"10", "retri"}),
@@ -202,7 +202,14 @@ def test_split_words(text: str, words: set[str]) -> None:
     assert set(split_words(text)) == words
 
 
-@pytest.mark.parametrize("group", [("hashes", "hashing", "hashed", "hash"), ("cache", "caching")])
+@pytest.mark.parametrize(
+    "group",
+    [
+        ("hashes", "hashing", "hashed", "hash"),
+        ("cache", "caching"),
+        ("retries", "retry", "retrying"),
+    ],
+)
 def test_common_endings_are_ignored(group: tuple[str, ...]) -> None:
     assert len({tuple(split_words(word)) for word in group}) == 1
 
