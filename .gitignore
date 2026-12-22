@@ -1,0 +1,40 @@
+# Private planning notes, never published
+notes/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Student data must never be committed
+data/private/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+.next/
+out/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
