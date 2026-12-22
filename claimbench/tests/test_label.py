@@ -187,3 +187,9 @@ def test_a_failed_save_keeps_the_old_file(
     assert path.read_text() == before
     assert list(path.parent.iterdir()) == [path]
     assert list(server.labels.all()) == ["CB-001"]
+
+
+@pytest.mark.parametrize("path", sorted((DATA.parent / "labels").glob("*.json")), ids=str)
+def test_saved_labels_fit_the_claims(path: Path) -> None:
+    split = path.name.split(".")[0]
+    assert Labels(path, load(DATA / f"{split}.json")).all()

@@ -2,9 +2,21 @@
 
 Claims about real projects, each with a label that says whether the code supports it. We use them to measure how often ProofApply gets a claim wrong.
 
-> **Status:** the first 150 claims are written and waiting for labels. There is no error rate yet.
+> **Status:** an AI model has labelled the first 150 claims. **No person has checked those labels yet**, so there is no error rate to publish.
 
 **About half of these claims are false on purpose.** Do not quote them as facts about the projects.
+
+## Who made the labels
+
+`labels/development.ai.json` was made by an AI model that read the code. Each label has a note saying where the answer is.
+
+| Label | Claims |
+|---|---|
+| `supported` | 75 |
+| `not_supported` | 74 |
+| `docs_only` | 1 |
+
+The same AI model helped to write the claims, so its labels are not an independent check. We use them to find mistakes in the checker while we build it. Before we publish an error rate, a person must label the held-out set, and two people must label a shared part of it.
 
 ## Label the claims
 
@@ -36,7 +48,7 @@ Each answer is saved right away in `claimbench/labels/`. You can stop at any tim
 
 Judge the version the links point to, not the newest one. The search link is the exception: GitHub only searches the newest version, so check what you find against the linked version.
 
-The links are places to start, not proof. False claims have them too. Please label the claims without looking at what the checker says or at anyone else's answers.
+The links are places to start, not proof. False claims have them too. Please label the claims without looking at what the checker says or at anyone else's answers, including the AI's.
 
 A second person uses their own file:
 

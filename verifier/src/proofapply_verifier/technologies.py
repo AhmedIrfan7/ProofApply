@@ -14,6 +14,15 @@ class UnknownTechnologyError(LookupError):
     """We do not know how to check this technology yet."""
 
 
+def _through_langchain(name: str) -> tuple[str, ...]:
+    """LangChain's own classes for a vector store, which run the real one underneath."""
+    return tuple(
+        f"{package}.vectorstores.{item}"
+        for package in ("langchain_community", "langchain")
+        for item in (name, name.lower())
+    )
+
+
 @dataclass(frozen=True)
 class Technology:
     name: str
@@ -28,10 +37,15 @@ _ALL = (
     Technology("Anthropic SDK", ("anthropic",), ("@anthropic-ai/sdk",), ("anthropic",)),
     Technology("Beautiful Soup", ("bs4",), (), ("beautifulsoup", "beautifulsoup4", "bs4")),
     Technology("Celery", ("celery",)),
-    Technology("ChromaDB", ("chromadb",), ("chromadb",), ("chroma",)),
+    Technology(
+        "ChromaDB",
+        ("chromadb", "langchain_chroma", *_through_langchain("Chroma")),
+        ("chromadb",),
+        ("chroma",),
+    ),
     Technology("CrewAI", ("crewai",)),
     Technology("Django", ("django",)),
-    Technology("FAISS", ("faiss",)),
+    Technology("FAISS", ("faiss", *_through_langchain("FAISS"))),
     Technology("FastAPI", ("fastapi",)),
     Technology("Flask", ("flask",)),
     Technology("Hugging Face Transformers", ("transformers",), (), ("transformers",)),
@@ -50,7 +64,11 @@ _ALL = (
     Technology("OpenAI SDK", ("openai",), ("openai",), ("openai",)),
     Technology("OpenCV", ("cv2",), (), ("cv2",)),
     Technology("pandas", ("pandas",)),
-    Technology("Pinecone", ("pinecone",), ("@pinecone-database/pinecone",)),
+    Technology(
+        "Pinecone",
+        ("pinecone", "langchain_pinecone", *_through_langchain("Pinecone")),
+        ("@pinecone-database/pinecone",),
+    ),
     Technology("Pydantic", ("pydantic",)),
     Technology("Pydantic AI", ("pydantic_ai",)),
     Technology("pytest", ("pytest",), runs_without_import=True),

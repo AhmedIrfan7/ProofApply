@@ -49,6 +49,7 @@ In notebooks, a line belongs to the commit that first added its text. Running a 
 - Reads Python files and Python notebooks only. If a JavaScript file imports the package, the answer is "could not check".
 - Git can treat a very similar older file as an earlier version of the same file, so commit counts can include that file's commits.
 - Finds code copied or moved between Python files in the same repo, in blocks of at least 80 letters and digits. It cannot see shorter copies, code taken from another repo or from a file that was already deleted, or cells pasted from one existing notebook into another.
+- Counts LangChain's own classes for FAISS, Chroma and Pinecone as use of those tools. Other wrappers, such as LangChain's OpenAI classes, do not count as use of the tool's own package.
 - Knows the technologies listed by `uv run proofapply-check --help`. Anything else is an error, never a guess.
 - Cannot tell whether a function that uses the package is ever called.
 - Misses imports made with `importlib`.

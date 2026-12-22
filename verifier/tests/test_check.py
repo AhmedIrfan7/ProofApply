@@ -179,3 +179,37 @@ def test_use_only_in_tests_is_flagged(make_repo) -> None:
 def test_unknown_technology_is_an_error_not_a_guess(make_repo) -> None:
     with pytest.raises(UnknownTechnologyError):
         check_technology(make_repo({"main.py": "x = 1\n"}).open(), "Quantum Blockchain")
+
+
+@pytest.mark.parametrize(
+    ("technology", "code"),
+    [
+        ("FAISS", "from langchain_community.vectorstores import FAISS\nFAISS.load_local('x', e)\n"),
+        ("FAISS", "from langchain.vectorstores.faiss import FAISS\nFAISS.from_texts([], e)\n"),
+        ("Chroma", "from langchain_chroma import Chroma\nstore = Chroma()\n"),
+        ("Pinecone", "from langchain_pinecone import PineconeVectorStore as P\nstore = P()\n"),
+    ],
+)
+def test_vector_stores_used_through_langchain_count(make_repo, technology: str, code: str) -> None:
+    result = check_technology(make_repo({"store.py": code}).open(), technology)
+    assert (result.verdict, result.reason) == (Verdict.VERIFIED, Reason.USED)
+    assert result.evidence[0].line == 2
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "from langchain_community.vectorstores import Qdrant\nstore = Qdrant()\n",
+        "from langchain_community.vectorstores import FAISS\n",
+        "from langchain_community.chat_models import ChatOllama\nmodel = ChatOllama()\n",
+    ],
+)
+def test_other_langchain_code_does_not_prove_faiss(make_repo, code: str) -> None:
+    result = check_technology(make_repo({"store.py": code}).open(), "FAISS")
+    assert result.verdict is Verdict.UNSUPPORTED
+
+
+def test_wrapper_in_an_unreadable_notebook_is_not_ruled_out(make_repo) -> None:
+    broken = '{"cells": ["from langchain_community.vectorstores import FAISS"'
+    result = check_technology(make_repo({"store.ipynb": broken}).open(), "FAISS")
+    assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.UNREAD_FILES)
