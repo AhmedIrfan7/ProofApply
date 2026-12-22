@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import hashlib
+import json
+
+import pytest
+
+from proofapply_verifier import (
+    GitError,
+    Limits,
+    Reason,
+    Repo,
+    UnknownTechnologyError,
+    Verdict,
+    check_technology,
+)
+
+USES_LANGGRAPH = "from langgraph.graph import StateGraph\n\ngraph = StateGraph(dict)\n"
+
+
+def test_real_use_is_verified_with_a_permanent_link(make_repo) -> None:
+    builder = make_repo({"app/main graph.py": USES_LANGGRAPH})
+    commit = builder.run("rev-parse", "HEAD")
+    result = check_technology(builder.open(), "langgraph")
+
+    assert (result.verdict, result.reason) == (Verdict.VERIFIED, Reason.USED)
+    assert result.commit == commit
+    (item,) = result.evidence
+    assert (item.path, item.line) == ("app/main graph.py", 3)
+    assert item.link == f"https://github.com/sara/demo/blob/{commit}/app/main%20graph.py#L3"
+    assert item.fingerprint == hashlib.sha256(b"graph = StateGraph(dict)").hexdigest()
+
+
+def test_readme_and_dependency_list_are_not_proof(make_repo) -> None:
+    builder = make_repo(
+        {
+            "README.md": "# Demo\nA 7-agent system built with LangGraph.\n",
+            "requirements.txt": "langgraph==1.3.5\n",
+            "main.py": '"""Orchestrated by LangGraph."""\nprint("hello")\n',
+        }
+    )
+    result = check_technology(builder.open(), "LangGraph")
+    assert (result.verdict, result.reason) == (Verdict.UNSUPPORTED, Reason.MENTIONED)
+    assert [(place.path, place.line) for place in result.mentions] == [
+        ("README.md", 2),
+        ("requirements.txt", 1),
+    ]
+
+
+def test_unused_import_is_not_proof(make_repo) -> None:
+    builder = make_repo({"main.py": "import langgraph\n"})
+    result = check_technology(builder.open(), "LangGraph")
+    assert (result.verdict, result.reason) == (Verdict.UNSUPPORTED, Reason.NOT_USED)
+
+
+def test_star_import_cannot_be_traced(make_repo) -> None:
+    builder = make_repo({"main.py": "from langgraph.graph import *\nStateGraph(dict)\n"})
+    result = check_technology(builder.open(), "LangGraph")
+    assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.STAR_IMPORT)
+
+
+def test_part_of_a_package_reached_through_its_parent(make_repo) -> None:
+    builder = make_repo({"main.py": "import tensorflow as tf\nmodel = tf.keras.Sequential()\n"})
+    result = check_technology(builder.open(), "Keras")
+    assert result.evidence[0].symbol == "tensorflow.keras.Sequential"
+    builder = make_repo({"main.py": "import tensorflow as tf\nx = tf.constant(1)\n"})
+    assert check_technology(builder.open(), "Keras").reason is Reason.NOT_FOUND
+
+
+def test_nothing_found(make_repo) -> None:
+    result = check_technology(make_repo({"main.py": "x = 1\n"}).open(), "LangGraph")
+    assert (result.verdict, result.reason) == (Verdict.UNSUPPORTED, Reason.NOT_FOUND)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".venv/lib/python3.12/site-packages/langgraph/graph.py",
+        "backend/venv/x.py",
+        "node_modules/tool/x.py",
+    ],
+)
+def test_committed_installed_packages_do_not_count(make_repo, path: str) -> None:
+    result = check_technology(make_repo({path: USES_LANGGRAPH}).open(), "LangGraph")
+    assert result.verdict is Verdict.UNSUPPORTED
+
+
+def test_oddly_named_virtual_environment_does_not_count(make_repo) -> None:
+    builder = make_repo({"myenv/pyvenv.cfg": "home = /usr\n", "myenv/lib/x.py": USES_LANGGRAPH})
+    assert check_technology(builder.open(), "LangGraph").verdict is Verdict.UNSUPPORTED
+
+
+def test_links_to_other_files_are_not_followed(make_repo) -> None:
+    builder = make_repo({"main.py": "x = 1\n"})
+    (builder.folder / "link.py").symlink_to("/etc/passwd")
+    builder.run("add", "-A")
+    builder.run("commit", "-q", "-m", "link")
+    assert [file.path for file in builder.open().files()] == ["main.py"]
+
+
+def test_local_file_with_the_package_name_is_not_proof(make_repo) -> None:
+    fake = {"langgraph.py": "def go(): ...\n", "main.py": "import langgraph\nlanggraph.go()\n"}
+    result = check_technology(make_repo(fake).open(), "LangGraph")
+    assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.SAME_NAME)
+
+
+def test_wrapper_named_after_the_package_is_fine(make_repo) -> None:
+    wrapper = {"services/openai.py": "from openai import OpenAI\nclient = OpenAI()\n"}
+    assert check_technology(make_repo(wrapper).open(), "OpenAI SDK").verdict is Verdict.VERIFIED
+
+
+@pytest.mark.parametrize(
+    ("path", "content"),
+    [
+        ("broken.py", "from langgraph.graph import StateGraph\nprint 'python 2'\n"),
+        ("notes.ipynb", json.dumps({"cells": [{"source": ["import langgraph\n"]}]})),
+        ("web/graph.ts", 'import { StateGraph } from "@langchain/langgraph";\n'),
+        ("web/lazy.js", "const lg = await import('@langchain/langgraph/web');\n"),
+        ("web/old.cjs", 'const lg = require("@langchain/langgraph");\n'),
+    ],
+)
+def test_never_says_unsupported_about_files_it_could_not_read(
+    make_repo, path: str, content: str
+) -> None:
+    result = check_technology(make_repo({path: content}).open(), "LangGraph")
+    assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.UNREAD_FILES)
+    assert result.unread == (path,)
+
+
+def test_unrelated_unread_files_do_not_block_an_answer(make_repo) -> None:
+    files = {
+        "web/app.ts": 'import x from "react";\nconst name = "@langchain/langgraph";\n',
+        "old.py": "print 'python 2'\n",
+    }
+    assert check_technology(make_repo(files).open(), "LangGraph").verdict is Verdict.UNSUPPORTED
+
+
+def test_oversized_code_is_reported(make_repo) -> None:
+    builder = make_repo({"big.py": USES_LANGGRAPH + "#" * 500})
+    repo = Repo.open(builder.folder, limits=Limits(max_file_bytes=100))
+    result = check_technology(repo, "LangGraph")
+    assert (result.verdict, result.unread) == (Verdict.UNCHECKED, ("big.py",))
+
+
+def test_too_many_files_is_an_error(make_repo) -> None:
+    builder = make_repo({f"{number}.py": "" for number in range(4)})
+    with pytest.raises(GitError):
+        check_technology(Repo.open(builder.folder, limits=Limits(max_files=3)), "LangGraph")
+
+
+def test_result_belongs_to_the_pinned_commit(make_repo) -> None:
+    builder = make_repo({"main.py": USES_LANGGRAPH})
+    old = builder.run("rev-parse", "HEAD")
+    builder.commit({"main.py": "x = 1\n"})
+    assert check_technology(builder.open(old), "LangGraph").verdict is Verdict.VERIFIED
+    assert check_technology(builder.open(), "LangGraph").verdict is Verdict.UNSUPPORTED
+
+
+def test_uncommitted_changes_are_ignored(make_repo) -> None:
+    builder = make_repo({"main.py": "x = 1\n"})
+    (builder.folder / "main.py").write_text(USES_LANGGRAPH)
+    assert check_technology(builder.open(), "LangGraph").verdict is Verdict.UNSUPPORTED
+
+
+def test_tools_that_run_without_an_import_are_not_ruled_out(make_repo) -> None:
+    files = {"test_x.py": "import pytest\n\ndef test_x():\n    assert True\n"}
+    result = check_technology(make_repo(files).open(), "pytest")
+    assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.RUNS_WITHOUT_IMPORT)
+    assert check_technology(make_repo({"x.py": "x = 1\n"}).open(), "pytest").reason is (
+        Reason.NOT_FOUND
+    )
+
+
+def test_use_only_in_tests_is_flagged(make_repo) -> None:
+    result = check_technology(make_repo({"tests/test_x.py": USES_LANGGRAPH}).open(), "LangGraph")
+    assert result.only_in_tests
+
+
+def test_unknown_technology_is_an_error_not_a_guess(make_repo) -> None:
+    with pytest.raises(UnknownTechnologyError):
+        check_technology(make_repo({"main.py": "x = 1\n"}).open(), "Quantum Blockchain")
