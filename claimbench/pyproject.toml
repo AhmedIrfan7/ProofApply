@@ -9,10 +9,13 @@ license = "Apache-2.0"
 dependencies = []
 
 [dependency-groups]
-dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
+dev = ["mypy>=2.5", "proofapply-verifier", "pytest>=9.2", "ruff>=0.17"]
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+proofapply-verifier = { path = "../verifier", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -27,8 +30,8 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101"]
+"tests/*" = ["S101", "S603", "S607"]
 
 [tool.mypy]
 strict = true
-files = ["claims.py", "label.py"]
+files = ["claims.py", "evaluate.py", "label.py"]

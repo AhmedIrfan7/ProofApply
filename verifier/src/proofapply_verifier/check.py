@@ -10,32 +10,11 @@ from enum import StrEnum
 from pathlib import PurePosixPath
 
 from .authorship import Authorship, Candidate, Role, Spot, check_authorship
+from .files import CODE, JAVASCRIPT, MANIFESTS, NOTEBOOK, PYTHON, TEXT, is_test, own_files, suffix
 from .gitrepo import File, Repo
 from .notebook import CodeLine, UnreadableNotebookError, read_notebook
 from .pysource import UnreadableSourceError, UseKind, analyse
 from .technologies import Technology, find_technology
-
-_PYTHON = {".py", ".pyw"}
-_JAVASCRIPT = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte"}
-_NOTEBOOK = {".ipynb"}
-_CODE = _PYTHON | _JAVASCRIPT | _NOTEBOOK
-_TEXT = {".md", ".rst", ".txt"}
-_MANIFESTS = {"pyproject.toml", "setup.cfg", "pipfile", "package.json", "environment.yml"}
-
-# Folders that are not the candidate's work. Installed packages use themselves, so
-# counting them would "prove" everything the candidate ever installed. Jupyter fills
-# .ipynb_checkpoints with old copies.
-_IGNORED_FOLDERS = {
-    ".ipynb_checkpoints",
-    ".nox",
-    ".tox",
-    ".venv",
-    "__pypackages__",
-    "dist-packages",
-    "node_modules",
-    "site-packages",
-    "venv",
-}
 
 _MAX_EVIDENCE = 20
 _MAX_MENTIONS = 10
@@ -156,7 +135,7 @@ def check_technology(
             symbol=proof.symbol,
             fingerprint=_fingerprint(proof.code),
             link=repo.link(proof.path, proof.code[0].file_line, proof.code[-1].file_line),
-            in_tests=_is_test(proof.path),
+            in_tests=is_test(proof.path),
             by_candidate=None if own_lines is None else (proof.path, proof.spot) in own_lines,
         )
         for proof in scan.proof
@@ -220,25 +199,25 @@ class _Scan:
         self._mention = re.compile(rf"(?<![\w-])(?:{listed})(?![\w-])".encode(), re.IGNORECASE)
 
     def run(self) -> None:
-        files = _own_files(self.repo.files())
+        files = own_files(self.repo.files())
         paths = {file.path for file in files}
         wanted: list[File] = []
         for file in files:
             if not _is_relevant(file.path):
                 continue
             limits = self.repo.limits
-            is_notebook = _suffix(file.path) in _NOTEBOOK
+            is_notebook = suffix(file.path) in NOTEBOOK
             if file.size <= (limits.max_notebook_bytes if is_notebook else limits.max_file_bytes):
                 wanted.append(file)
-            elif _suffix(file.path) in _CODE:
+            elif suffix(file.path) in CODE:
                 self.unread.append(file.path)
         for file, content in self.repo.read(wanted):
-            suffix = _suffix(file.path)
-            if suffix in _PYTHON:
+            kind = suffix(file.path)
+            if kind in PYTHON:
                 self._scan_python(file.path, content, paths)
-            elif suffix in _NOTEBOOK:
+            elif kind in NOTEBOOK:
                 self._scan_notebook(file.path, content, paths)
-            elif suffix in _JAVASCRIPT:
+            elif kind in JAVASCRIPT:
                 if self._npm_text and self._npm_text.search(content):
                     self.unread.append(file.path)
             else:
@@ -317,31 +296,9 @@ class _Scan:
         return Verdict.UNSUPPORTED, Reason.NOT_FOUND
 
 
-def _suffix(path: str) -> str:
-    return PurePosixPath(path).suffix.lower()
-
-
 def _is_relevant(path: str) -> bool:
     name = PurePosixPath(path).name.lower()
-    return _suffix(path) in _CODE | _TEXT or name in _MANIFESTS
-
-
-def _own_files(files: Sequence[File]) -> list[File]:
-    """Leave out installed packages, including virtual environments with unusual names."""
-    environments = {
-        str(PurePosixPath(file.path).parent)
-        for file in files
-        if PurePosixPath(file.path).name == "pyvenv.cfg"
-    }
-
-    def is_own(path: str) -> bool:
-        parents = PurePosixPath(path).parents
-        return not (
-            _IGNORED_FOLDERS.intersection(part.lower() for part in PurePosixPath(path).parts[:-1])
-            or any(str(parent) in environments for parent in parents)
-        )
-
-    return [file for file in files if is_own(file.path)]
+    return suffix(path) in CODE | TEXT or name in MANIFESTS
 
 
 def _is_shadowed(path: str, package: str, paths: set[str]) -> bool:
@@ -353,14 +310,3 @@ def _is_shadowed(path: str, package: str, paths: set[str]) -> bool:
             if str(local) in paths and str(local) != path:
                 return True
     return False
-
-
-def _is_test(path: str) -> bool:
-    parts = PurePosixPath(path.lower())
-    name = parts.name
-    return (
-        bool({"test", "tests"}.intersection(parts.parts[:-1]))
-        or name.startswith("test_")
-        or name.endswith("_test.py")
-        or name == "conftest.py"
-    )

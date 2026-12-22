@@ -1,4 +1,4 @@
-"""Command line: ``proofapply-check <repository> <technology>``."""
+"""Commands: ``proofapply-check <repo> <technology>`` and ``proofapply-find <repo> <claim>``."""
 
 from __future__ import annotations
 
@@ -7,32 +7,32 @@ import dataclasses
 import json
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from .authorship import Candidate, Role
 from .check import TechnologyResult, check_technology
 from .gitrepo import GitError, Repo
+from .index import Hit, build_index
 from .technologies import UnknownTechnologyError, find_technology, known_technologies
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="proofapply-check",
-        description="Check whether a repository really uses a technology.",
-        epilog="Technologies: " + ", ".join(known_technologies()),
-    )
+def _parser(name: str, description: str, epilog: str | None = None) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=name, description=description, epilog=epilog)
     parser.add_argument("repository", help="a local folder or https://github.com/<owner>/<name>")
-    parser.add_argument("technology", help='for example "LangGraph"')
     parser.add_argument("--rev", default="HEAD", help="commit, branch or tag (default: HEAD)")
-    parser.add_argument(
-        "--email", action="append", default=[], help="an address the candidate commits with"
-    )
-    parser.add_argument(
-        "--github-login", help="also match GitHub's private addresses for this username"
-    )
-    parser.add_argument("--json", action="store_true", help="print the full result as JSON")
     return parser
+
+
+@contextmanager
+def _opened(address: str, rev: str) -> Iterator[Repo]:
+    if "://" not in address:
+        yield Repo.open(address, rev)
+        return
+    # The copy is deleted as soon as the work ends, even if it fails.
+    with tempfile.TemporaryDirectory(prefix="proofapply-") as folder:
+        yield Repo.clone(address, Path(folder) / "repo.git", rev)
 
 
 def _check(options: argparse.Namespace) -> TechnologyResult:
@@ -40,12 +40,7 @@ def _check(options: argparse.Namespace) -> TechnologyResult:
     candidate = None
     if options.email or options.github_login:
         candidate = Candidate(frozenset(options.email), options.github_login)
-    if "://" not in options.repository:
-        repo = Repo.open(options.repository, options.rev)
-        return check_technology(repo, options.technology, candidate)
-    # The copy is deleted as soon as the check ends, even if it fails.
-    with tempfile.TemporaryDirectory(prefix="proofapply-") as folder:
-        repo = Repo.clone(options.repository, Path(folder) / "repo.git", options.rev)
+    with _opened(options.repository, options.rev) as repo:
         return check_technology(repo, options.technology, candidate)
 
 
@@ -85,7 +80,20 @@ def _describe(result: TechnologyResult) -> str:
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
-    options = _parser().parse_args(arguments)
+    parser = _parser(
+        "proofapply-check",
+        "Check whether a repository really uses a technology.",
+        "Technologies: " + ", ".join(known_technologies()),
+    )
+    parser.add_argument("technology", help='for example "LangGraph"')
+    parser.add_argument(
+        "--email", action="append", default=[], help="an address the candidate commits with"
+    )
+    parser.add_argument(
+        "--github-login", help="also match GitHub's private addresses for this username"
+    )
+    parser.add_argument("--json", action="store_true", help="print the full result as JSON")
+    options = parser.parse_args(arguments)
     try:
         result = _check(options)
     except (GitError, UnknownTechnologyError) as error:
@@ -95,6 +103,38 @@ def main(arguments: Sequence[str] | None = None) -> int:
         print(json.dumps(dataclasses.asdict(result), indent=2))
     else:
         print(_describe(result))
+    return 0
+
+
+def _describe_hit(number: int, hit: Hit) -> str:
+    piece = hit.piece
+    place = f"{_printable(piece.path)}, "
+    if piece.cell is not None:
+        place += f"cell {piece.cell}, "
+    place += f"lines {piece.line}-{piece.end_line}"
+    if piece.name:
+        place += f"  {_printable(piece.name)}"
+    return f"{number}. {place}" + (f"\n   {piece.link}" if piece.link else "")
+
+
+def find(arguments: Sequence[str] | None = None) -> int:
+    parser = _parser("proofapply-find", "Find the code that a claim may be about.")
+    parser.add_argument("claim", help='for example "Retries failed requests"')
+    parser.add_argument("--limit", type=int, default=5, help="how many places to show")
+    parser.add_argument("--docs", action="store_true", help="also search READMEs and other text")
+    options = parser.parse_args(arguments)
+    try:
+        with _opened(options.repository, options.rev) as repo:
+            index = build_index(repo)
+    except GitError as error:
+        print(f"Error: {_printable(str(error))}", file=sys.stderr)
+        return 2
+    hits = index.search(options.claim, limit=max(options.limit, 1), include_docs=options.docs)
+    print(f"Commit: {index.commit}")
+    print("\n".join(_describe_hit(*item) for item in enumerate(hits, start=1)) or "Nothing found.")
+    if index.unread:
+        shown = ", ".join(_printable(path) for path in index.unread[:5])
+        print(f"Not read: {len(index.unread)} files, such as {shown}")
     return 0
 
 

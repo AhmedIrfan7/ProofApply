@@ -1,6 +1,6 @@
 # Verifier
 
-Checks whether a technology is really used in a repository at a fixed commit, and who wrote that code. It uses no AI and has no runtime dependencies.
+Checks whether a technology is really used in a repository at a fixed commit, and who wrote that code. It can also find the code that any other claim may be about. It uses no AI and has no runtime dependencies.
 
 ## Try it
 
@@ -12,6 +12,22 @@ uv run proofapply-check https://github.com/OWNER/REPO LangGraph --email you@exam
 ```
 
 Give `--email` once for each address the person commits with. `--github-login` also matches GitHub's private `noreply` addresses. Add `--json` for the full result. A local folder works too. Copies of GitHub repos are deleted as soon as the check ends.
+
+## Find the code behind a claim
+
+```bash
+uv run proofapply-find https://github.com/OWNER/REPO "Retries failed requests"
+```
+
+This lists the functions, classes, settings and notebook cells that share the most telling words with the claim, with links. Add `--docs` to search READMEs and other text too.
+
+**A result is a place to look, not proof.** False claims get results as well. Deciding whether the code supports the claim is the next piece to build.
+
+Known limits of the search:
+
+- It matches words, not meaning. It misses code that uses different words from the claim.
+- Python is split into functions and classes. JavaScript and other files are split every 40 lines.
+- It skips installed packages, lock files and minified files, and lists files that it could not read.
 
 ## Answers
 

@@ -208,6 +208,6 @@ class Repo:
             return None
         quoted = quote(path.encode("utf-8", "surrogateescape"))
         lines = f"L{line}" if line == end_line else f"L{line}-L{end_line}"
-        # GitHub draws notebooks as pages without line numbers unless asked for the source.
-        view = "?plain=1" if path.lower().endswith(".ipynb") else ""
+        # GitHub draws these as pages without line numbers unless asked for the source.
+        view = "?plain=1" if path.lower().endswith((".ipynb", ".md")) else ""
         return f"{self.web_url}/blob/{self.commit}/{quoted}{view}#{lines}"

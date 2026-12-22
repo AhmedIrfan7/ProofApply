@@ -1,0 +1,325 @@
+"""Splits a repository into small pieces and finds the ones that fit a claim.
+
+A hit is a place to look, never proof. Whether the code really does what a claim says
+is decided later.
+"""
+
+from __future__ import annotations
+
+import ast
+import math
+import re
+import warnings
+from collections import Counter, defaultdict
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import PurePosixPath
+
+from .files import CODE, JAVASCRIPT, MANIFESTS, NOTEBOOK, PYTHON, TEXT, is_test, own_files, suffix
+from .gitrepo import File, Repo
+from .notebook import CodeLine, UnreadableNotebookError, read_notebook
+from .pysource import LONE_CARRIAGE_RETURN, imported_names
+
+_SETTINGS = {".cfg", ".html", ".ini", ".json", ".sh", ".sql", ".tf", ".toml", ".yaml", ".yml"}
+_SETTINGS_NAMES = MANIFESTS | {"dockerfile", "makefile", "procfile"}
+# Written by tools and full of package names, so they would drown the real matches.
+_GENERATED = {"package-lock.json", "pnpm-lock.yaml", "npm-shrinkwrap.json"}
+
+_MAX_TEXT_BYTES = 200_000
+_MAX_PIECE_LINES = 40
+_HEADING = re.compile(r"#{1,6}\s")
+
+
+class PieceKind(StrEnum):
+    CODE = "code"
+    SETTINGS = "settings"
+    DOCS = "docs"
+
+
+@dataclass(frozen=True)
+class Piece:
+    """A function, a class, or a few lines that belong together."""
+
+    path: str
+    cell: int | None
+    line: int
+    end_line: int
+    kind: PieceKind
+    name: str | None
+    text: str
+    link: str | None
+    in_tests: bool
+    uses: tuple[str, ...] = ()
+    """Imported things this code names, such as ``langgraph.graph.StateGraph``."""
+
+
+@dataclass(frozen=True)
+class Hit:
+    piece: Piece
+    score: float
+
+
+@dataclass
+class _Span:
+    name: str | None
+    first: int
+    last: int
+    nodes: list[ast.stmt] = field(default_factory=list)
+
+
+class Index:
+    def __init__(self, commit: str, pieces: Sequence[Piece], unread: Sequence[str]) -> None:
+        self.commit = commit
+        self.pieces = tuple(pieces)
+        self.unread = tuple(unread)
+        self._found: defaultdict[str, list[tuple[int, float]]] = defaultdict(list)
+        self._lengths: list[float] = []
+        for number, piece in enumerate(self.pieces):
+            words = _weighted_words(piece)
+            self._lengths.append(sum(words.values()))
+            for word, weight in words.items():
+                self._found[word].append((number, weight))
+        self._average = sum(self._lengths) / len(self._lengths) if self._lengths else 1.0
+
+    def search(self, text: str, *, limit: int = 10, include_docs: bool = False) -> list[Hit]:
+        """The pieces that share the most telling words with ``text``, best first (BM25)."""
+        scores: defaultdict[int, float] = defaultdict(float)
+        for word in sorted(set(split_words(text))):
+            found = self._found.get(word, [])
+            rarity = math.log(1 + (len(self.pieces) - len(found) + 0.5) / (len(found) + 0.5))
+            for number, weight in found:
+                length = 0.25 + 0.75 * self._lengths[number] / self._average
+                scores[number] += rarity * weight * 2.2 / (weight + 1.2 * length)
+        hits = [
+            Hit(piece, score * (0.5 if piece.in_tests else 1.0))
+            for piece, score in ((self.pieces[number], score) for number, score in scores.items())
+            if include_docs or piece.kind is not PieceKind.DOCS
+        ]
+        hits.sort(key=lambda hit: (-hit.score, hit.piece.path, hit.piece.cell or 0, hit.piece.line))
+        return hits[:limit]
+
+
+def build_index(repo: Repo) -> Index:
+    pieces: list[Piece] = []
+    unread: list[str] = []
+    wanted: list[File] = []
+    for file in own_files(repo.files()):
+        if _kind(file.path) is None:
+            continue
+        if file.size <= _size_limit(repo, file.path):
+            wanted.append(file)
+        else:
+            unread.append(file.path)
+    for file, content in repo.read(wanted):
+        ending = suffix(file.path)
+        try:
+            if ending in PYTHON:
+                pieces += list(_python_pieces(repo, file.path, content))
+            elif ending in NOTEBOOK:
+                pieces += list(_notebook_pieces(repo, file.path, content))
+            else:
+                pieces += list(_text_pieces(repo, file.path, content))
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            unread.append(file.path)
+    return Index(repo.commit, pieces, unread)
+
+
+def _kind(path: str) -> PieceKind | None:
+    name = PurePosixPath(path).name.lower()
+    if name in _GENERATED or name.endswith(".min.js"):
+        return None
+    if suffix(path) in CODE:
+        return PieceKind.CODE
+    if suffix(path) in _SETTINGS or name in _SETTINGS_NAMES or name.startswith("dockerfile."):
+        return PieceKind.SETTINGS
+    if name.startswith("requirements") and suffix(path) == ".txt":
+        return PieceKind.SETTINGS
+    return PieceKind.DOCS if suffix(path) in TEXT else None
+
+
+def _size_limit(repo: Repo, path: str) -> int:
+    if suffix(path) in NOTEBOOK:
+        return repo.limits.max_notebook_bytes
+    if suffix(path) in PYTHON | JAVASCRIPT:
+        return repo.limits.max_file_bytes
+    return min(_MAX_TEXT_BYTES, repo.limits.max_file_bytes)
+
+
+# Python files
+
+
+def _python_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
+    if LONE_CARRIAGE_RETURN.search(content):
+        raise ValueError("The file mixes line endings")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        tree = ast.parse(content)
+    imports: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            imports.update(imported_names(node))
+    lines = content.decode("utf-8", "surrogateescape").split("\n")
+    body = tree.body
+    spans: list[tuple[PieceKind, _Span]] = []
+    if ast.get_docstring(tree, clean=False) is not None:
+        # The text at the top of a file describes the code. It is not code itself.
+        spans.append((PieceKind.DOCS, _Span(None, body[0].lineno, body[0].end_lineno or 1)))
+        body = body[1:]
+    spans += [(PieceKind.CODE, span) for span in _spans(body, None, None)]
+    for kind, span in spans:
+        used = {
+            imports[node.id]
+            for statement in span.nodes
+            for node in ast.walk(statement)
+            if isinstance(node, ast.Name) and node.id in imports
+        }
+        yield Piece(
+            path=path,
+            cell=None,
+            line=span.first,
+            end_line=span.last,
+            kind=kind,
+            name=span.name,
+            text="\n".join(lines[span.first - 1 : span.last]),
+            link=repo.link(path, span.first, span.last),
+            in_tests=is_test(path),
+            uses=tuple(sorted(used)),
+        )
+
+
+def _spans(body: Sequence[ast.stmt], name: str | None, header: int | None) -> Iterator[_Span]:
+    """One span for each function, and one for each run of other statements.
+
+    Imports are left out, because an import proves nothing. ``header`` is the line where
+    the class around ``body`` starts.
+    """
+    group = None if header is None else _Span(name, header, max(header, _first(body[0]) - 1))
+    for node in body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            if group:
+                yield group
+            group = None
+            inner = f"{name}.{node.name}" if name else node.name
+            if isinstance(node, ast.ClassDef):
+                yield from _spans(node.body, inner, _first(node))
+            else:
+                yield _Span(inner, _first(node), node.end_lineno or node.lineno, [node])
+        elif not isinstance(node, ast.Import | ast.ImportFrom):
+            last = node.end_lineno or node.lineno
+            if group and last - group.first >= _MAX_PIECE_LINES:
+                yield group
+                group = None
+            group = group or _Span(name, node.lineno, last)
+            group.last = last
+            group.nodes.append(node)
+    if group:
+        yield group
+
+
+def _first(node: ast.stmt) -> int:
+    """The first line, counting decorators."""
+    decorators: list[ast.expr] = getattr(node, "decorator_list", [])
+    return min([node.lineno, *(item.lineno for item in decorators)])
+
+
+# Everything else
+
+
+def _notebook_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
+    try:
+        notebook = read_notebook(content)
+    except UnreadableNotebookError as error:
+        raise ValueError(str(error)) from error
+    cells: defaultdict[tuple[int | None, PieceKind], list[CodeLine]] = defaultdict(list)
+    for program in notebook.programs:
+        for line in program:
+            cells[line.cell, PieceKind.CODE].append(line)
+    for line in notebook.notes:
+        cells[line.cell, PieceKind.DOCS].append(line)
+    for (cell, kind), lines in cells.items():
+        if any(line.text.strip() for line in lines):
+            yield Piece(
+                path=path,
+                cell=cell,
+                line=lines[0].line,
+                end_line=lines[-1].line,
+                kind=kind,
+                name=None,
+                text="\n".join(line.text for line in lines),
+                link=repo.link(path, lines[0].file_line, lines[-1].file_line),
+                in_tests=is_test(path),
+            )
+
+
+def _text_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
+    kind = _kind(path) or PieceKind.DOCS
+    lines = content.decode("utf-8", "surrogateescape").split("\n")
+    start = 0
+    for end in range(1, len(lines) + 1):
+        at_heading = kind is PieceKind.DOCS and end < len(lines) and _HEADING.match(lines[end])
+        if end < len(lines) and end - start < _MAX_PIECE_LINES and not at_heading:
+            continue
+        if any(line.strip() for line in lines[start:end]):
+            yield Piece(
+                path=path,
+                cell=None,
+                line=start + 1,
+                end_line=end,
+                kind=kind,
+                name=None,
+                text="\n".join(lines[start:end]),
+                link=repo.link(path, start + 1, end),
+                in_tests=is_test(path),
+            )
+        start = end
+
+
+# Words
+
+_RUN = re.compile(r"[^\W\d_]+|\d+(?:\.\d+)?")
+_CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+_DIGIT_GROUP = re.compile(r"(?<=\d)[,_](?=\d{3}(?!\d))")
+_NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve"
+_NUMBER_WORDS = {word: str(value) for value, word in enumerate(_NUMBERS.split())}
+_COMMON_TEXT = """
+a an and any are as at be been by can do does for from has have in into is it its of on one or so
+that the their them then they this to up use used uses using was when which while with
+self def return none true false str int
+"""
+_COMMON = set(_COMMON_TEXT.split())
+
+
+def split_words(text: str) -> Iterator[str]:
+    """Words in a comparable form: ``hashPasswords`` gives hashpassword, hash, password."""
+    for run in _RUN.findall(_DIGIT_GROUP.sub("", text)):
+        parts = _CAMEL.findall(run) if run.isascii() else []
+        for part in {run, *parts}:
+            word = part.lower()
+            if word not in _COMMON:
+                yield _NUMBER_WORDS.get(word) or (_stem(word) if word.isalpha() else word)
+
+
+def _stem(word: str) -> str:
+    """Drop common English endings, so that "hashes" and "hashing" both find "hash"."""
+    for ending in ("ing", "ed", "es", "s"):
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
+            word = word.removesuffix(ending)
+            break
+    if len(word) > 3 and word[-1] == word[-2]:
+        word = word[:-1]
+    return word.removesuffix("e") if len(word) > 3 else word
+
+
+def _weighted_words(piece: Piece) -> dict[str, float]:
+    """A name says more about a piece of code than a word somewhere inside it."""
+    words: Counter[str] = Counter()
+    for text, weight in (
+        (piece.text, 1),
+        (piece.path, 1),
+        (" ".join(piece.uses), 1),
+        (piece.name or "", 2),
+    ):
+        for word in split_words(text):
+            words[word] += weight
+    return dict(words)
