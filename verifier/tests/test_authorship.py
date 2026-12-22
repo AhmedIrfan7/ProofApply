@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from conftest import BILAL, SARA
 
-from proofapply_verifier import Candidate, Reason, Repo, Role, Verdict, check_technology
+from proofapply_verifier import Candidate, Limits, Reason, Repo, Role, Verdict, check_technology
 
 SETUP = "from langgraph.graph import StateGraph\n"
 
@@ -74,6 +74,68 @@ def test_moving_a_file_does_not_hide_its_author(make_repo) -> None:
     assert result.authorship.role is Role.CONTRIBUTED
     assert result.authorship.lines == 0
     assert (result.authorship.commits, result.authorship.total_commits) == (1, 2)
+
+
+FUNCTION = """
+def build_support_agent(model, tools):
+    graph = StateGraph(SupportState)
+    graph.add_node("assistant", make_assistant(model, tools))
+    graph.add_edge("assistant", "review_answer")
+    return graph.compile(checkpointer=MemorySaver())
+"""
+
+
+@pytest.mark.parametrize("keep_original", [True, False])
+def test_copying_a_teammates_file_does_not_earn_the_code(make_repo, keep_original) -> None:
+    builder = make_repo()
+    builder.commit({"theirs.py": SETUP + FUNCTION}, email=BILAL)
+    if not keep_original:
+        builder.run("rm", "-q", "theirs.py")
+    builder.commit({"mine.py": SETUP + FUNCTION}, email=SARA)
+    result = check(builder)
+    assert result.authorship.lines == 0
+    assert result.authorship.role is Role.CONTRIBUTED
+
+
+def test_pasting_a_teammates_function_does_not_earn_the_code(make_repo) -> None:
+    """The original is not touched, and the file it is pasted into already exists."""
+    builder = make_repo()
+    builder.commit({"theirs.py": SETUP + FUNCTION}, email=BILAL)
+    builder.commit({"mine.py": SETUP + "x = 1\n"}, email=SARA)
+    builder.commit({"mine.py": SETUP + "x = 1\n" + FUNCTION}, email=SARA)
+    assert check(builder).authorship.lines == 0
+
+
+def test_a_teammate_moving_code_does_not_take_it_away(make_repo) -> None:
+    builder = make_repo()
+    helpers = "".join(f"value_{n} = {n}\n" for n in range(30))
+    builder.commit({"main.py": SETUP + helpers + FUNCTION}, email=SARA)
+    builder.commit({"main.py": helpers, "agent.py": SETUP + FUNCTION}, email=BILAL)
+    result = check(builder)
+    assert (result.authorship.lines, result.authorship.total_lines) == (1, 1)
+
+
+def test_ordinary_lines_that_look_alike_stay_with_their_author(make_repo) -> None:
+    """Two people who follow the same tutorial write the same few lines."""
+    builder = make_repo()
+    start = SETUP + "graph = StateGraph(dict)\n"
+    builder.commit({"theirs.py": start + "graph.add_node('a', first)\n"}, email=BILAL)
+    builder.commit({"mine.py": start + "graph.add_node('b', second)\n"}, email=SARA)
+    result = check(builder)
+    assert [item.path for item in result.evidence if item.by_candidate] == ["mine.py"]
+
+
+def test_search_for_copies_that_takes_too_long_is_not_guessed(make_repo, monkeypatch) -> None:
+    git = Repo.git
+
+    def slow_blame(repo: Repo, *args: str, stdin: bytes | None = None) -> bytes:
+        repo.limits = Limits(timeout_seconds=0 if args[0] == "blame" else 60)
+        return git(repo, *args, stdin=stdin)
+
+    builder = make_repo({"main.py": SETUP + FUNCTION})
+    monkeypatch.setattr(Repo, "git", slow_blame)
+    result = check(builder)
+    assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.HISTORY_MISSING)
 
 
 def test_replaced_commits_are_ignored(make_repo) -> None:

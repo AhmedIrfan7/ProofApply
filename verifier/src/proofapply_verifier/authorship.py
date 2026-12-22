@@ -20,6 +20,10 @@ from .notebook import UnreadableNotebookError, code_lines
 BUILT_SHARE = 0.5
 _GIT_PROCESSES = 4
 
+# Given three times, -C looks for the original in every file of the repository. The number
+# is how many letters and digits have to match. Git's own 40 is so low that short lines two
+# people wrote independently count as copies.
+_FIND_COPIES = ("-C", "-C", "-C80")
 _BLAME_HEADER = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) \d+ (\d+)(?: \d+)?")
 
 
@@ -215,11 +219,12 @@ def _first_written(
 
 
 def _blame(repo: Repo, path: str, spots: Mapping[Spot, str]) -> dict[Spot, str]:
-    """The commit that last changed each line. Author names come from the commit itself."""
-    lines = {line for _, line in spots}
-    # Very long argument lists fail, so past this size we ask about the whole file.
-    ranges = [f"-L{line},{line}" for line in sorted(lines)] if len(lines) <= 1000 else []
-    output = repo.git("blame", "--porcelain", "-w", *ranges, repo.commit, "--", path)
+    """The commit that wrote each line, even if the code was copied or moved here later.
+
+    Always asks about the whole file. Git finds copies by comparing blocks of code, and
+    asking about single lines would make every block too short to recognise.
+    """
+    output = repo.git("blame", "--porcelain", "-w", *_FIND_COPIES, repo.commit, "--", path)
     found: dict[Spot, str] = {}
     for row in output.split(b"\n"):
         # Code lines start with a tab, so file contents can never look like a header.
