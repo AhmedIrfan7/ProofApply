@@ -9,9 +9,10 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import PurePosixPath
 
-from .authorship import Authorship, Candidate, Role, check_authorship
+from .authorship import Authorship, Candidate, Role, Spot, check_authorship
 from .gitrepo import File, Repo
-from .pysource import UnreadableSourceError, Use, UseKind, analyse
+from .notebook import CodeLine, UnreadableNotebookError, read_notebook
+from .pysource import UnreadableSourceError, UseKind, analyse
 from .technologies import Technology, find_technology
 
 _PYTHON = {".py", ".pyw"}
@@ -21,9 +22,11 @@ _CODE = _PYTHON | _JAVASCRIPT | _NOTEBOOK
 _TEXT = {".md", ".rst", ".txt"}
 _MANIFESTS = {"pyproject.toml", "setup.cfg", "pipfile", "package.json", "environment.yml"}
 
-# Installed packages that were committed by mistake. They use themselves, so counting
-# them would "prove" everything the candidate ever installed.
-_INSTALLED = {
+# Folders that are not the candidate's work. Installed packages use themselves, so
+# counting them would "prove" everything the candidate ever installed. Jupyter fills
+# .ipynb_checkpoints with old copies.
+_IGNORED_FOLDERS = {
+    ".ipynb_checkpoints",
     ".nox",
     ".tox",
     ".venv",
@@ -47,7 +50,7 @@ class Verdict(StrEnum):
 class Reason(StrEnum):
     USED = "imported and used in code"
     OTHER_AUTHOR = "used, but the history shows someone else wrote it"
-    HISTORY_MISSING = "used, but the history needed to check the author is missing"
+    HISTORY_MISSING = "used, but the history needed to check the author could not be read"
     NOT_IN_HISTORY = "used, but none of the commits match this person's addresses"
     NOT_USED = "imported, but never used"
     MENTIONED = "only named in documents or dependency lists"
@@ -60,7 +63,10 @@ class Reason(StrEnum):
 
 @dataclass(frozen=True)
 class Evidence:
+    """A place that proves the claim. In a notebook, lines are counted inside the cell."""
+
     path: str
+    cell: int | None
     line: int
     end_line: int
     kind: UseKind
@@ -69,6 +75,18 @@ class Evidence:
     link: str | None
     in_tests: bool
     by_candidate: bool | None = None
+
+
+@dataclass(frozen=True)
+class _Proof:
+    path: str
+    code: tuple[CodeLine, ...]
+    kind: UseKind
+    symbol: str
+
+    @property
+    def spot(self) -> Spot:
+        return self.code[0].cell, self.code[0].line
 
 
 @dataclass(frozen=True)
@@ -113,11 +131,11 @@ def check_technology(
 
     verdict, reason = Verdict.VERIFIED, Reason.USED
     authorship: Authorship | None = None
-    own_lines: set[tuple[str, int]] | None = None
+    own_lines: set[tuple[str, Spot]] | None = None
     if candidate is not None:
-        lines: dict[str, list[int]] = {}
-        for path, use, _ in scan.proof:
-            lines.setdefault(path, []).append(use.line)
+        lines: dict[str, dict[Spot, str]] = {}
+        for proof in scan.proof:
+            lines.setdefault(proof.path, {})[proof.spot] = proof.code[0].text.strip()
         authorship, own_lines = check_authorship(repo, lines, candidate)
         if authorship.role is Role.NOT_AUTHOR:
             verdict, reason = Verdict.UNSUPPORTED, Reason.OTHER_AUTHOR
@@ -130,17 +148,18 @@ def check_technology(
 
     evidence = [
         Evidence(
-            path=path,
-            line=use.line,
-            end_line=use.end_line,
-            kind=use.kind,
-            symbol=use.symbol,
-            fingerprint=fingerprint,
-            link=repo.link(path, use.line, use.end_line),
-            in_tests=_is_test(path),
-            by_candidate=None if own_lines is None else (path, use.line) in own_lines,
+            path=proof.path,
+            cell=proof.code[0].cell,
+            line=proof.code[0].line,
+            end_line=proof.code[-1].line,
+            kind=proof.kind,
+            symbol=proof.symbol,
+            fingerprint=_fingerprint(proof.code),
+            link=repo.link(proof.path, proof.code[0].file_line, proof.code[-1].file_line),
+            in_tests=_is_test(proof.path),
+            by_candidate=None if own_lines is None else (proof.path, proof.spot) in own_lines,
         )
-        for path, use, fingerprint in scan.proof
+        for proof in scan.proof
     ]
     evidence.sort(key=_strength)
     return replace(
@@ -154,10 +173,22 @@ def check_technology(
     )
 
 
-def _strength(item: Evidence) -> tuple[bool, bool, bool, str, int]:
+def _fingerprint(code: Sequence[CodeLine]) -> str:
+    text = "\n".join(line.text for line in code)
+    return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def _strength(item: Evidence) -> tuple[bool, bool, bool, str, int, int]:
     """Best evidence first: the candidate's own working code, outside tests."""
     weaker_kind = item.kind is UseKind.REFERENCE
-    return (item.by_candidate is False, item.in_tests, weaker_kind, item.path, item.line)
+    return (
+        item.by_candidate is False,
+        item.in_tests,
+        weaker_kind,
+        item.path,
+        item.cell or 0,
+        item.line,
+    )
 
 
 class _Scan:
@@ -166,13 +197,14 @@ class _Scan:
     def __init__(self, repo: Repo, tech: Technology) -> None:
         self.repo = repo
         self.tech = tech
-        self.proof: list[tuple[str, Use, str]] = []
+        self.proof: list[_Proof] = []
         self.imported = False
         self.same_name = False
         self.star_import = False
         self.mentions: list[Mention] = []
         self.unread: list[str] = []
 
+        self._tops = {name.partition(".")[0] for name in tech.imports}
         names = "|".join(re.escape(name) for name in tech.imports)
         self._import_text = re.compile(rf"\b(?:import|from)\s+(?:{names})\b".encode())
         packages = "|".join(re.escape(name) for name in tech.npm)
@@ -192,7 +224,9 @@ class _Scan:
         for file in files:
             if not _is_relevant(file.path):
                 continue
-            if file.size <= self.repo.limits.max_file_bytes:
+            limits = self.repo.limits
+            is_notebook = _suffix(file.path) in _NOTEBOOK
+            if file.size <= (limits.max_notebook_bytes if is_notebook else limits.max_file_bytes):
                 wanted.append(file)
             elif _suffix(file.path) in _CODE:
                 self.unread.append(file.path)
@@ -201,44 +235,68 @@ class _Scan:
             if suffix in _PYTHON:
                 self._scan_python(file.path, content, paths)
             elif suffix in _NOTEBOOK:
-                if self._import_text.search(content):
-                    self.unread.append(file.path)
+                self._scan_notebook(file.path, content, paths)
             elif suffix in _JAVASCRIPT:
                 if self._npm_text and self._npm_text.search(content):
                     self.unread.append(file.path)
             else:
                 self._scan_text(file.path, content)
 
+    def _names_package(self, content: bytes) -> bool:
+        return any(top.encode() in content for top in self._tops)
+
     def _scan_python(self, path: str, content: bytes, paths: set[str]) -> None:
-        tops = {name.partition(".")[0] for name in self.tech.imports}
-        if not any(top.encode() in content for top in tops):
+        if not self._names_package(content):
             return
+        text = content.decode("utf-8", "surrogateescape")
+        lines = [CodeLine(line, None, n, n) for n, line in enumerate(text.split("\n"), start=1)]
         try:
-            report = analyse(content, self.tech.imports)
+            self._scan_program(path, content, lines, paths)
         except UnreadableSourceError:
             self.unread.append(path)
+
+    def _scan_notebook(self, path: str, content: bytes, paths: set[str]) -> None:
+        if not self._names_package(content):
             return
+        try:
+            notebook = read_notebook(content)
+            for program in notebook.programs:
+                source = "\n".join(line.text for line in program)
+                self._scan_program(path, source, program, paths)
+        except (UnreadableNotebookError, UnreadableSourceError):
+            if self._import_text.search(content):
+                self.unread.append(path)
+            return
+        if any(self._names_package(cell.encode("utf-8", "replace")) for cell in notebook.broken):
+            self.unread.append(path)
+        for note in notebook.notes:
+            self._add_mention(path, note.file_line, note.text.encode("utf-8", "replace"))
+
+    def _scan_program(
+        self, path: str, source: bytes | str, lines: Sequence[CodeLine], paths: set[str]
+    ) -> None:
+        report = analyse(source, self.tech.imports)
         if not report.import_lines and not report.uses:
             return
-        if any(_is_shadowed(path, top, paths) for top in tops):
+        if any(_is_shadowed(path, top, paths) for top in self._tops):
             self.same_name = True
             return
         self.imported = True
         self.star_import |= report.has_star_import
-        lines = content.split(b"\n")
         seen: set[int] = set()
         for use in report.uses:
             if use.kind.is_proof and use.line not in seen:
                 seen.add(use.line)
-                code = b"\n".join(lines[use.line - 1 : use.end_line])
-                self.proof.append((path, use, hashlib.sha256(code).hexdigest()))
+                code = tuple(lines[use.line - 1 : use.end_line])
+                self.proof.append(_Proof(path, code, use.kind, use.symbol))
 
     def _scan_text(self, path: str, content: bytes) -> None:
         for number, line in enumerate(content.split(b"\n"), start=1):
-            if len(self.mentions) >= _MAX_MENTIONS:
-                return
-            if self._mention.search(line):
-                self.mentions.append(Mention(path, number))
+            self._add_mention(path, number, line)
+
+    def _add_mention(self, path: str, line: int, text: bytes) -> None:
+        if len(self.mentions) < _MAX_MENTIONS and self._mention.search(text):
+            self.mentions.append(Mention(path, line))
 
     def explain_missing(self) -> tuple[Verdict, Reason]:
         """Never say "unsupported" about something we did not manage to look at."""
@@ -277,7 +335,7 @@ def _own_files(files: Sequence[File]) -> list[File]:
     def is_own(path: str) -> bool:
         parents = PurePosixPath(path).parents
         return not (
-            _INSTALLED.intersection(part.lower() for part in PurePosixPath(path).parts[:-1])
+            _IGNORED_FOLDERS.intersection(part.lower() for part in PurePosixPath(path).parts[:-1])
             or any(str(parent) in environments for parent in parents)
         )
 

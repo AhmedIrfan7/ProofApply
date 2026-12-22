@@ -61,9 +61,9 @@ _Function = ast.FunctionDef | ast.AsyncFunctionDef
 _Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 
-def analyse(source: bytes, packages: Sequence[str]) -> SourceReport:
-    """Report every import and use of ``packages`` in one file."""
-    if _LONE_CARRIAGE_RETURN.search(source):
+def analyse(source: bytes | str, packages: Sequence[str]) -> SourceReport:
+    """Report every import and use of ``packages`` in one program."""
+    if isinstance(source, bytes) and _LONE_CARRIAGE_RETURN.search(source):
         # Python counts these as line breaks and Git does not, so line numbers would lie.
         raise UnreadableSourceError("The file mixes line endings")
     try:
