@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import PurePosixPath
@@ -284,9 +284,8 @@ def _own_files(files: Sequence[File]) -> list[File]:
     return [file for file in files if is_own(file.path)]
 
 
-def _is_shadowed(path: str, package: str, paths: Iterable[str]) -> bool:
+def _is_shadowed(path: str, package: str, paths: set[str]) -> bool:
     """Whether ``import package`` in this file could load a local file instead."""
-    paths = paths if isinstance(paths, set) else set(paths)
     for folder in PurePosixPath(path).parents:
         if str(folder / "__init__.py") in paths:
             continue  # Inside a package, so Python does not look for imports here.
