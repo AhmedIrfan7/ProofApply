@@ -26,7 +26,7 @@ class GitError(RuntimeError):
 
 
 class TooLargeError(GitError):
-    """Reading this would go past the limits."""
+    """Reading this would go past the size or time limits."""
 
 
 @dataclass(frozen=True)
@@ -86,7 +86,7 @@ def _run(args: Sequence[str], *, timeout: int, stdin: bytes | None = None) -> by
             command, input=stdin, capture_output=True, env=_environment(), timeout=timeout
         )
     except subprocess.TimeoutExpired as error:
-        raise GitError(f"Git took longer than {timeout} seconds") from error
+        raise TooLargeError(f"Git took longer than {timeout} seconds") from error
     except OSError as error:
         raise GitError(f"Could not run Git: {error}") from error
     if done.returncode != 0:

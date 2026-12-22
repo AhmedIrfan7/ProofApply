@@ -40,13 +40,15 @@ In notebooks, only Python code cells count. Text cells, saved outputs, shell com
 
 The one-half limit is a starting point, to be tuned on ClaimBench.
 
+Code that was copied or moved from another Python file in the repo still belongs to the person who first wrote it. This also means you keep the credit when a teammate moves your code.
+
 In notebooks, a line belongs to the commit that first added its text. Running a notebook again, saving it in another format or copying it does not change that.
 
 ## Known limits
 
 - Reads Python files and Python notebooks only. If a JavaScript file imports the package, the answer is "could not check".
 - Git can treat a very similar older file as an earlier version of the same file, so commit counts can include that file's commits.
-- In Python files, though not in notebooks, someone who copies a teammate's file can get credit for its lines.
+- Finds code copied or moved between Python files in the same repo, in blocks of at least 80 letters and digits. It cannot see shorter copies, code taken from another repo or from a file that was already deleted, or cells pasted from one existing notebook into another.
 - Knows the technologies listed by `uv run proofapply-check --help`. Anything else is an error, never a guess.
 - Cannot tell whether a function that uses the package is ever called.
 - Misses imports made with `importlib`.
