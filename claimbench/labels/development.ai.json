@@ -1,0 +1,605 @@
+{
+  "split": "development",
+  "labels": {
+    "CB-001": {
+      "label": "not_supported",
+      "note": "model_cache.py:44 loads models with stable_whisper.load_model; faster-whisper appears nowhere."
+    },
+    "CB-002": {
+      "label": "supported",
+      "note": "model_cache.py:5 imports stable_whisper and line 44 calls load_model."
+    },
+    "CB-003": {
+      "label": "not_supported",
+      "note": "Not found anywhere in the project: login, password or sign-in. The upload route has no check."
+    },
+    "CB-004": {
+      "label": "not_supported",
+      "note": "Output goes to a temporary file (transcription.py:36-38). No database code."
+    },
+    "CB-005": {
+      "label": "not_supported",
+      "note": "None of the 83 commits is by this person."
+    },
+    "CB-006": {
+      "label": "supported",
+      "note": "ci.yml runs on pull_request, with ruff at lines 14-20 and pytest at line 34."
+    },
+    "CB-007": {
+      "label": "not_supported",
+      "note": "The request handler calls transcribe_audio directly (transcription.py:42). No Celery."
+    },
+    "CB-008": {
+      "label": "supported",
+      "note": "main.py:7 creates the FastAPI app."
+    },
+    "CB-009": {
+      "label": "not_supported",
+      "note": "subtitles.py:60 calls Google Translate, an online service."
+    },
+    "CB-010": {
+      "label": "supported",
+      "note": "schemas/transcription.py:13-18 lists turbo, tiny, base, small, medium and large."
+    },
+    "CB-011": {
+      "label": "supported",
+      "note": "model_cache.py keeps models in a dictionary; evict_idle runs from a background thread (lines 94-101)."
+    },
+    "CB-012": {
+      "label": "supported",
+      "note": "Dockerfile:10 creates appuser and line 18 switches to it."
+    },
+    "CB-013": {
+      "label": "supported",
+      "note": "build_output_content writes text, SRT or VTT; output_extension returns txt when timestamps are off."
+    },
+    "CB-014": {
+      "label": "not_supported",
+      "note": "The route returns one finished file. No streaming or WebSocket code."
+    },
+    "CB-015": {
+      "label": "not_supported",
+      "note": "config.py:9 sets 5 * 60 seconds, which is 5 minutes."
+    },
+    "CB-016": {
+      "label": "supported",
+      "note": "user.py:46-47 hashes with bcrypt; auth.py:188 stores the hash."
+    },
+    "CB-017": {
+      "label": "not_supported",
+      "note": "registry.py:66-99 has four entries. The README's 130+ is what an outside service offers."
+    },
+    "CB-018": {
+      "label": "not_supported",
+      "note": "Tracing uses Langfuse (observability.py). LangSmith appears nowhere."
+    },
+    "CB-019": {
+      "label": "supported",
+      "note": "ask_human.py:25 calls interrupt; graph.py:307-312 resumes with the reply."
+    },
+    "CB-020": {
+      "label": "not_supported",
+      "note": "evaluator.py:169-191 asks a model to score each answer from a prompt. No correct answers are stored."
+    },
+    "CB-021": {
+      "label": "not_supported",
+      "note": "None of the 168 commits is by this person."
+    },
+    "CB-022": {
+      "label": "supported",
+      "note": "service.py:325-357 moves to the next model after retries fail."
+    },
+    "CB-023": {
+      "label": "supported",
+      "note": "auth.py:202 puts a limiter on the login route."
+    },
+    "CB-024": {
+      "label": "supported",
+      "note": "graph.py:225-243 builds and compiles a StateGraph."
+    },
+    "CB-025": {
+      "label": "not_supported",
+      "note": "registry.py:66-99 has four models."
+    },
+    "CB-026": {
+      "label": "supported",
+      "note": "memory.py:25-37 sets up mem0 with the pgvector provider."
+    },
+    "CB-027": {
+      "label": "supported",
+      "note": "metrics.py defines Prometheus metrics and adds the /metrics route."
+    },
+    "CB-028": {
+      "label": "not_supported",
+      "note": "Login returns only an access token. No refresh token code."
+    },
+    "CB-029": {
+      "label": "supported",
+      "note": "graph.py:231 sets RetryPolicy(max_attempts=3) on the tool step."
+    },
+    "CB-030": {
+      "label": "not_supported",
+      "note": "Only email and password routes exist. No Google sign-in code."
+    },
+    "CB-031": {
+      "label": "supported",
+      "note": "rls.py:29-38 turns on row-level security with a tenant policy; the migrations call it."
+    },
+    "CB-032": {
+      "label": "supported",
+      "note": "retriever.py:250 fuses the vector and keyword results with reciprocal_rank_fusion."
+    },
+    "CB-033": {
+      "label": "supported",
+      "note": "All 544 commits are by this person."
+    },
+    "CB-034": {
+      "label": "not_supported",
+      "note": "passwords.py:7 uses argon2, not bcrypt."
+    },
+    "CB-035": {
+      "label": "supported",
+      "note": "antivirus.py:43-71 sends the file to clamd; routers/document.py uses it."
+    },
+    "CB-036": {
+      "label": "not_supported",
+      "note": "oauth.py:113-115 lists Google only."
+    },
+    "CB-037": {
+      "label": "not_supported",
+      "note": "multi_query.py splits the question with a regular expression. No model call."
+    },
+    "CB-038": {
+      "label": "supported",
+      "note": "mfa.py:28 sets ten codes and lines 75-82 create them."
+    },
+    "CB-039": {
+      "label": "supported",
+      "note": "embeddings_pipeline.py:92-98 lists five chunkers."
+    },
+    "CB-040": {
+      "label": "supported",
+      "note": "orchestrator.py:217-225 builds a StateGraph and line 235 runs it."
+    },
+    "CB-041": {
+      "label": "supported",
+      "note": "celery_app.py:88 creates Celery with the Redis address as broker."
+    },
+    "CB-042": {
+      "label": "not_supported",
+      "note": "Vectors are stored with pgvector. Pinecone is only named in a comment."
+    },
+    "CB-043": {
+      "label": "not_supported",
+      "note": "repositories/chunk.py:73-74 uses PostgreSQL full-text search. Elasticsearch is only named in text."
+    },
+    "CB-044": {
+      "label": "not_supported",
+      "note": "voice/whisper.py:57 sends the audio to OpenAI's API."
+    },
+    "CB-045": {
+      "label": "not_supported",
+      "note": "embeddings/openai.py:42 sets 1536 dimensions."
+    },
+    "CB-046": {
+      "label": "not_supported",
+      "note": "rate_limiter.py:38-39 sets 60 requests in 60 seconds."
+    },
+    "CB-047": {
+      "label": "not_supported",
+      "note": "loggers.py writes JSON files. The README offers SQL logging as a separate package, not this code."
+    },
+    "CB-048": {
+      "label": "supported",
+      "note": "rate_limiter.py:78-84 returns a Retry-After header."
+    },
+    "CB-049": {
+      "label": "supported",
+      "note": "rate_limiter.py:17-21 lists API key, connection, group, IP and global."
+    },
+    "CB-050": {
+      "label": "not_supported",
+      "note": "app.py adds only the chat and models routes. No dashboard code."
+    },
+    "CB-051": {
+      "label": "not_supported",
+      "note": "core.py uses microcore. LiteLLM appears nowhere."
+    },
+    "CB-052": {
+      "label": "supported",
+      "note": "core.py:58 matches the model name with fnmatch."
+    },
+    "CB-053": {
+      "label": "supported",
+      "note": "strategies/fallback.py:39-69 tries each connection in order."
+    },
+    "CB-054": {
+      "label": "not_supported",
+      "note": "None of the 361 commits is by this person."
+    },
+    "CB-055": {
+      "label": "supported",
+      "note": "pyproject.toml:67-72 registers loaders for toml, py, yml, yaml and json."
+    },
+    "CB-056": {
+      "label": "not_supported",
+      "note": "app.py adds only chat completions and models."
+    },
+    "CB-057": {
+      "label": "not_supported",
+      "note": "Counts are kept in a Python dictionary (rate_limiter.py:42). Redis appears nowhere."
+    },
+    "CB-058": {
+      "label": "supported",
+      "note": "core.py:101-180 yields each piece as it comes from the model."
+    },
+    "CB-059": {
+      "label": "supported",
+      "note": "app.py:56-62 adds the chat/completions route to a FastAPI app."
+    },
+    "CB-060": {
+      "label": "not_supported",
+      "note": "Keys are checked in the settings or by an HTTP request. No LDAP code."
+    },
+    "CB-061": {
+      "label": "supported",
+      "note": "app.py:48-51 updates the message as pieces arrive from astream_events."
+    },
+    "CB-062": {
+      "label": "not_supported",
+      "note": "ingestor.py:21 sets a chunk size of 2048."
+    },
+    "CB-063": {
+      "label": "not_supported",
+      "note": "ingestor.py:36 uses Qdrant. Chroma appears nowhere."
+    },
+    "CB-064": {
+      "label": "supported",
+      "note": "app.py builds the chat with Streamlit's chat_message and chat_input."
+    },
+    "CB-065": {
+      "label": "supported",
+      "note": "ingestor.py:32-33 runs the semantic splitter first, then the length splitter."
+    },
+    "CB-066": {
+      "label": "not_supported",
+      "note": "session_history.py:3 keeps history in a Python dictionary, lost on restart."
+    },
+    "CB-067": {
+      "label": "supported",
+      "note": "config.py:29 sets 6 and app.py:122-128 stops the chat there. The greeting counts as a message."
+    },
+    "CB-068": {
+      "label": "supported",
+      "note": "ingestor.py:36-41 stores the documents in Qdrant."
+    },
+    "CB-069": {
+      "label": "not_supported",
+      "note": "app.py:67 accepts pdf only."
+    },
+    "CB-070": {
+      "label": "not_supported",
+      "note": "model.py offers Ollama or Groq. No Anthropic code."
+    },
+    "CB-071": {
+      "label": "supported",
+      "note": "model.py:31 creates FlashrankRerank; it is on by default (config.py:25)."
+    },
+    "CB-072": {
+      "label": "docs_only",
+      "note": "README.md:58 says the filter is applied, but config.py:26 switches it off by default."
+    },
+    "CB-073": {
+      "label": "not_supported",
+      "note": "None of the 3 commits is by this person."
+    },
+    "CB-074": {
+      "label": "not_supported",
+      "note": "model.py:27 uses FastEmbed with a local model."
+    },
+    "CB-075": {
+      "label": "supported",
+      "note": "retriever.py:24 sets k to 5."
+    },
+    "CB-076": {
+      "label": "not_supported",
+      "note": "package.json and App.jsx use React."
+    },
+    "CB-077": {
+      "label": "supported",
+      "note": "The project's one commit is by this person."
+    },
+    "CB-078": {
+      "label": "supported",
+      "note": "main.py:179-196 streams events as text/event-stream; synthesis.py:58-75 yields text pieces."
+    },
+    "CB-079": {
+      "label": "supported",
+      "note": "config.py:15 sets 6.0 and builder.py:43-49 skips validation; the prompt uses a 0 to 10 scale."
+    },
+    "CB-080": {
+      "label": "supported",
+      "note": "main.py:142 sets a 120 second timeout."
+    },
+    "CB-081": {
+      "label": "supported",
+      "note": "builder.py:27-29 sends unclear questions to the node that calls interrupt (nodes.py:90)."
+    },
+    "CB-082": {
+      "label": "supported",
+      "note": "nodes.py:107-112 passes the findings on and research.py:131-136 adds them to the prompt."
+    },
+    "CB-083": {
+      "label": "not_supported",
+      "note": "research.py:61 searches the web. No vector database code."
+    },
+    "CB-084": {
+      "label": "not_supported",
+      "note": "tools/search.py uses the Tavily client."
+    },
+    "CB-085": {
+      "label": "not_supported",
+      "note": "builder.py:112-128 links the two one after the other."
+    },
+    "CB-086": {
+      "label": "not_supported",
+      "note": "config.py:14 sets 3."
+    },
+    "CB-087": {
+      "label": "not_supported",
+      "note": "builder.py:137 uses MemorySaver, which keeps conversations in memory."
+    },
+    "CB-088": {
+      "label": "supported",
+      "note": "synthesis.py:33 creates the Anthropic client and line 45 calls it."
+    },
+    "CB-089": {
+      "label": "not_supported",
+      "note": "ChatRequest takes text only. No upload or PDF code."
+    },
+    "CB-090": {
+      "label": "supported",
+      "note": "builder.py:91-128 builds a LangGraph StateGraph."
+    },
+    "CB-091": {
+      "label": "supported",
+      "note": "unsupervised_models.py:123-136 hides 80% of the labels, then fits LabelPropagation."
+    },
+    "CB-092": {
+      "label": "supported",
+      "note": "ui/app.py uses Streamlit throughout."
+    },
+    "CB-093": {
+      "label": "supported",
+      "note": "ensemble.py:22-40 averages three models' probabilities by weight. The default weights are equal."
+    },
+    "CB-094": {
+      "label": "supported",
+      "note": "All 46 commits are by this person."
+    },
+    "CB-095": {
+      "label": "not_supported",
+      "note": "distractor_generator.py:216 defaults to three."
+    },
+    "CB-096": {
+      "label": "not_supported",
+      "note": "Clustering uses MiniBatchKMeans. DBSCAN appears nowhere."
+    },
+    "CB-097": {
+      "label": "supported",
+      "note": "nlg_evaluation.py computes BLEU, ROUGE and METEOR."
+    },
+    "CB-098": {
+      "label": "not_supported",
+      "note": "unsupervised_models.py:78 limits it to 10,000 rows."
+    },
+    "CB-099": {
+      "label": "not_supported",
+      "note": "preprocessing.py:98 uses CountVectorizer with binary=True. TF-IDF appears nowhere."
+    },
+    "CB-100": {
+      "label": "supported",
+      "note": "hint_generator.py:208-212 returns general, specific and near-answer hints."
+    },
+    "CB-101": {
+      "label": "not_supported",
+      "note": "The models are scikit-learn classifiers. No BERT code."
+    },
+    "CB-102": {
+      "label": "supported",
+      "note": "model_a_train.py trains LogisticRegression, LinearSVC and ComplementNB."
+    },
+    "CB-103": {
+      "label": "not_supported",
+      "note": "The interface is Streamlit. No Flask code."
+    },
+    "CB-104": {
+      "label": "not_supported",
+      "note": "distractor_generator.py:152 uses logistic regression."
+    },
+    "CB-105": {
+      "label": "supported",
+      "note": "apply_diversity_penalty lowers the score of overlapping options and is used at line 269."
+    },
+    "CB-106": {
+      "label": "supported",
+      "note": "base_agent.py:47-57 builds an AgentExecutor with tools."
+    },
+    "CB-107": {
+      "label": "supported",
+      "note": "ws_callback.py:45-47 sends each token; workflow_service.py:66 connects it to the run."
+    },
+    "CB-108": {
+      "label": "supported",
+      "note": "base_agent.py:53 sets max_iterations to 15."
+    },
+    "CB-109": {
+      "label": "not_supported",
+      "note": "llm_factory.py accepts openai or ollama only."
+    },
+    "CB-110": {
+      "label": "not_supported",
+      "note": "Runs start as FastAPI background tasks (workflows.py:35). No Airflow."
+    },
+    "CB-111": {
+      "label": "supported",
+      "note": "retry.py:33 doubles the delay each time; workflow_service.py:77 uses it."
+    },
+    "CB-112": {
+      "label": "not_supported",
+      "note": "The end of a run writes to the database and log. No Slack code."
+    },
+    "CB-113": {
+      "label": "supported",
+      "note": "All 8 commits are by this person."
+    },
+    "CB-114": {
+      "label": "supported",
+      "note": "vector_store.py builds a FAISS index and vector_tool.py:20 searches it."
+    },
+    "CB-115": {
+      "label": "not_supported",
+      "note": "vector_service.py:20 sets 1000."
+    },
+    "CB-116": {
+      "label": "supported",
+      "note": "config.py:34 defaults to a SQLite address used in database.py:8."
+    },
+    "CB-117": {
+      "label": "not_supported",
+      "note": "The tools cover web, files and document search. None runs code."
+    },
+    "CB-118": {
+      "label": "supported",
+      "note": "llm_factory.py:44-48 computes a dollar cost, saved in workflow_service.py:92."
+    },
+    "CB-119": {
+      "label": "not_supported",
+      "note": "vector_store.py:23 uses a HuggingFace model on the CPU."
+    },
+    "CB-120": {
+      "label": "not_supported",
+      "note": "Seven tools: two web, four file and one document search."
+    },
+    "CB-121": {
+      "label": "not_supported",
+      "note": "LLMType offers OpenAI, Azure OpenAI and Ollama."
+    },
+    "CB-122": {
+      "label": "supported",
+      "note": "LocalSearch and GlobalSearch both exist and run."
+    },
+    "CB-123": {
+      "label": "supported",
+      "note": "leiden_community_detector.py:37 calls hierarchical_leiden."
+    },
+    "CB-124": {
+      "label": "not_supported",
+      "note": "leiden_community_detector.py:26 defaults to 10."
+    },
+    "CB-125": {
+      "label": "supported",
+      "note": "graphs_merger.py:72-75 joins the graphs and line 27 adds the weights."
+    },
+    "CB-126": {
+      "label": "supported",
+      "note": "node2vec.py:16 defaults to 1536."
+    },
+    "CB-127": {
+      "label": "not_supported",
+      "note": "The index uses the project's own classes with langchain-core. LlamaIndex is only named in the README."
+    },
+    "CB-128": {
+      "label": "not_supported",
+      "note": "generator.py:23 sends the prompt to a language model."
+    },
+    "CB-129": {
+      "label": "supported",
+      "note": "graphs_merger.py builds nx.Graph objects."
+    },
+    "CB-130": {
+      "label": "not_supported",
+      "note": "Only local and global search exist."
+    },
+    "CB-131": {
+      "label": "not_supported",
+      "note": "The graph is a NetworkX object in memory. Neo4j appears nowhere."
+    },
+    "CB-132": {
+      "label": "supported",
+      "note": "global_search/search.py:42-49 collects key points per report, then combines them."
+    },
+    "CB-133": {
+      "label": "supported",
+      "note": "common.py:106, 121 and 143 pass a SQLiteCache to each model."
+    },
+    "CB-134": {
+      "label": "not_supported",
+      "note": "None of the 191 commits is by this person."
+    },
+    "CB-135": {
+      "label": "not_supported",
+      "note": "graphs_merger.py:35 matches entities by exact name."
+    },
+    "CB-136": {
+      "label": "not_supported",
+      "note": "customer_support.py creates two agents."
+    },
+    "CB-137": {
+      "label": "supported",
+      "note": "handoff.py:73-96 returns a tool that moves control to another agent."
+    },
+    "CB-138": {
+      "label": "not_supported",
+      "note": "swarm.py:163-166 starts only the active agent."
+    },
+    "CB-139": {
+      "label": "supported",
+      "note": "swarm.py:266-268 raises ValueError."
+    },
+    "CB-140": {
+      "label": "not_supported",
+      "note": "book_flight picks from a fixed list and changes a dictionary (lines 53-61)."
+    },
+    "CB-141": {
+      "label": "supported",
+      "note": "Makefile:31 runs mypy, and the lint workflow calls make lint."
+    },
+    "CB-142": {
+      "label": "supported",
+      "note": "swarm.py:163-166 routes to the saved active_agent."
+    },
+    "CB-143": {
+      "label": "not_supported",
+      "note": "It is built on LangGraph. CrewAI appears nowhere."
+    },
+    "CB-144": {
+      "label": "not_supported",
+      "note": "The active agent is a field in the graph state (swarm.py:19). No Redis."
+    },
+    "CB-145": {
+      "label": "supported",
+      "note": "customer_support.py:113-125 creates the flight and hotel agents."
+    },
+    "CB-146": {
+      "label": "not_supported",
+      "note": "None of the 60 commits is by this person."
+    },
+    "CB-147": {
+      "label": "not_supported",
+      "note": "pyproject.toml:15 needs 3.11 or newer. Only the examples allow 3.9."
+    },
+    "CB-148": {
+      "label": "supported",
+      "note": "swarm.py:271 creates a LangGraph StateGraph."
+    },
+    "CB-149": {
+      "label": "supported",
+      "note": "utils.py:4 and 44 set a timeout of 10."
+    },
+    "CB-150": {
+      "label": "not_supported",
+      "note": "Agents hand over to each other directly. There is no supervisor."
+    }
+  }
+}

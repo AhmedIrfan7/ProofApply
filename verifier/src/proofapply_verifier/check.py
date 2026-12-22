@@ -205,7 +205,9 @@ class _Scan:
         self.unread: list[str] = []
 
         self._tops = {name.partition(".")[0] for name in tech.imports}
-        names = "|".join(re.escape(name) for name in tech.imports)
+        # "from a.b import c" names a.b.c without writing it out, so look for a.b as well.
+        parents = {name.rpartition(".")[0] for name in tech.imports} - {""}
+        names = "|".join(re.escape(name) for name in (*tech.imports, *sorted(parents)))
         self._import_text = re.compile(rf"\b(?:import|from)\s+(?:{names})\b".encode())
         packages = "|".join(re.escape(name) for name in tech.npm)
         self._npm_text = (
