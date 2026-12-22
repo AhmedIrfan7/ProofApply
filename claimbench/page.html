@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaimBench labelling</title>
+<link rel="icon" href="data:,">
+<style nonce="{{nonce}}">
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f7f5, #161917);
+    --card: light-dark(#ffffff, #1f2421);
+    --text: light-dark(#1a211d, #e8ece9);
+    --soft: light-dark(#56615a, #a3ada7);
+    --line: light-dark(#d5dbd6, #38403b);
+    --accent: light-dark(#0f6b4a, #6fcf9f);
+    --on-accent: light-dark(#ffffff, #10231a);
+    --error: light-dark(#a3261c, #ff9d92);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 20px 56px; }
+  a { color: var(--accent); overflow-wrap: anywhere; }
+  h1, h2, p, ul { margin: 0; }
+  header { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header p { font-weight: 600; }
+  progress { width: 100%; height: 6px; margin: 10px 0 28px; accent-color: var(--accent); }
+  .soft { color: var(--soft); font-size: 14px; }
+  h1 { font-size: 27px; line-height: 1.3; margin: 6px 0 12px; text-wrap: balance; }
+  h2 { font-size: 15px; margin: 24px 0 6px; }
+  ul { padding-left: 20px; }
+  li { margin: 4px 0; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; text-align: left; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button strong { display: block; }
+  button span { font-size: 14px; opacity: .85; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  h1:focus { outline: none; }
+  input { width: 100%; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  nav { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+  nav button { padding: 8px 14px; }
+  #status { min-height: 24px; margin-top: 14px; }
+  #status.error { color: var(--error); font-weight: 600; }
+  @media (max-width: 520px) { .answers { grid-template-columns: 1fr; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<main hidden>
+  <header>
+    <p id="count"></p>
+    <p class="soft" id="position"></p>
+  </header>
+  <progress id="progress" aria-labelledby="count"></progress>
+
+  <p class="soft">Project: <a id="project" target="_blank" rel="noopener noreferrer"></a></p>
+  <h1 id="claim" tabindex="-1"></h1>
+  <p id="rule"></p>
+
+  <h2>Where to look</h2>
+  <ul id="links"></ul>
+
+  <h2><label for="note">Note, if you want one (write it before you answer)</label></h2>
+  <input id="note" maxlength="500" autocomplete="off">
+
+  <h2 id="question">Is this true of the project?</h2>
+  <div class="answers" role="group" aria-labelledby="question">
+    <button data-label="supported"><strong>1. Yes</strong><span>The code shows it</span></button>
+    <button data-label="docs_only"><strong>2. Only the docs say so</strong><span>I can't find it in the code</span></button>
+    <button data-label="not_supported"><strong>3. No</strong><span>The code shows something else, or nothing</span></button>
+    <button data-label="unsure"><strong>4. I can't tell</strong><span>The claim or the code is unclear</span></button>
+  </div>
+  <p id="status" role="status"></p>
+
+  <nav aria-label="Claims">
+    <button id="back">Back</button>
+    <button id="forward">Forward</button>
+    <button id="unlabelled">Next without an answer</button>
+  </nav>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+<script nonce="{{nonce}}">
+"use strict";
+const RULES = {
+  technology: "Say yes only if the code really uses it. A name in a list of dependencies is not enough.",
+  feature: "Say yes only if the code does this. Unless the claim says otherwise, go by the default settings.",
+  number: "Say yes only if the number is right.",
+  role: "Say yes only if the commit list shows commits by this person.",
+};
+const $ = (id) => document.getElementById(id);
+const buttons = [...document.querySelectorAll("[data-label]")];
+let claims = [], labels = {}, at = 0, saving = false;
+
+function link(text, address) {
+  const a = document.createElement("a");
+  a.textContent = text;
+  a.href = address;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+function say(text, isError = false) {
+  $("status").textContent = text;
+  $("status").classList.toggle("error", isError);
+}
+
+function show(index) {
+  at = index;
+  const claim = claims[at];
+  const saved = labels[claim.id];
+  const done = Object.keys(labels).length;
+  $("count").textContent = `${done} of ${claims.length} answered`;
+  $("position").textContent = claim.id;
+  $("progress").max = claims.length;
+  $("progress").value = done;
+  $("project").textContent = `${claim.project} at ${claim.commit}`;
+  $("project").href = claim.projectUrl;
+  $("claim").textContent = claim.text;
+  $("rule").textContent = RULES[claim.type];
+  const places = claim.links.map(([text, address]) => link(text, address));
+  if (claim.searchUrl) places.push(link(`Search the project for "${claim.search}" (newest version)`, claim.searchUrl));
+  $("links").replaceChildren(...places.map((place) => {
+    const item = document.createElement("li");
+    item.append(place);
+    return item;
+  }));
+  $("note").value = saved?.note ?? "";
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.label === saved?.label));
+  $("back").disabled = at === 0;
+  $("forward").disabled = at === claims.length - 1;
+  $("unlabelled").disabled = done === claims.length;
+}
+
+function move(index) {
+  if (saving || index < 0 || index >= claims.length) return;
+  say("");
+  show(index);
+  $("claim").focus();
+}
+
+// The next claim without an answer, going round to the start if needed.
+function nextOpen() {
+  for (let step = 1; step <= claims.length; step++) {
+    const index = (at + step) % claims.length;
+    if (!labels[claims[index].id]) return index;
+  }
+  return -1;
+}
+
+async function answer(label) {
+  if (saving) return;
+  saving = true;
+  const { id } = claims[at];
+  const note = $("note").value.trim();
+  try {
+    const response = await fetch("/label", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, label, note }),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+  } catch (error) {
+    say(`Not saved: ${error.message}. Check that the program is still running, then answer again.`, true);
+    return;
+  } finally {
+    saving = false;
+  }
+  labels[id] = note ? { label, note } : { label };
+  const next = nextOpen();
+  show(next === -1 ? at : next);
+  say(next === -1 ? "All claims are answered. Thank you!" : `Saved your answer for ${id}.`);
+  $("claim").focus();
+}
+
+for (const button of buttons) button.addEventListener("click", () => answer(button.dataset.label));
+$("back").addEventListener("click", () => move(at - 1));
+$("forward").addEventListener("click", () => move(at + 1));
+$("unlabelled").addEventListener("click", () => move(nextOpen()));
+document.addEventListener("keydown", (event) => {
+  if (event.target === $("note") || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  const button = buttons["1234".indexOf(event.key)];
+  if (button) answer(button.dataset.label);
+});
+
+fetch("/data").then((response) => response.json()).then((data) => {
+  ({ claims, labels } = data);
+  const first = claims.findIndex((claim) => !labels[claim.id]);
+  document.querySelector("main").hidden = false;
+  show(first === -1 ? 0 : first);
+}).catch(() => { document.body.textContent = "The claims could not be loaded. Restart the program and reload this page."; });
+</script>
+</body>
+</html>
