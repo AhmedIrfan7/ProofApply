@@ -7,12 +7,14 @@ It is not proof of identity. The web app has to supply emails that GitHub verifi
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections import Counter, defaultdict
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
 
-from .gitrepo import Repo
+from .gitrepo import File, Repo, TooLargeError
+from .notebook import UnreadableNotebookError, code_lines
 
 # Starting point only. To be tuned on ClaimBench.
 BUILT_SHARE = 0.5
@@ -61,25 +63,46 @@ class Authorship:
     total_lines: int = 0
 
 
+Spot = tuple[int | None, int]
+"""A cell number, for notebooks only, and a line number."""
+
+
+@dataclass(frozen=True)
+class _Version:
+    commit: str
+    email: str
+    blob: str
+
+
 def check_authorship(
-    repo: Repo, evidence: Mapping[str, Iterable[int]], candidate: Candidate
-) -> tuple[Authorship, set[tuple[str, int]]]:
+    repo: Repo, evidence: Mapping[str, Mapping[Spot, str]], candidate: Candidate
+) -> tuple[Authorship, set[tuple[str, Spot]]]:
     """Compare a candidate with the history of the evidence.
 
-    ``evidence`` maps each file to the lines that prove the claim. Also returns the
-    evidence lines that the candidate wrote.
+    ``evidence`` maps each file to the lines that prove the claim, with their text. Also
+    returns the evidence lines that the candidate wrote.
     """
     if repo.is_shallow:
         return Authorship(Role.UNKNOWN), set()
 
+    def look_up(path: str) -> tuple[list[_Version], dict[Spot, str]]:
+        versions = _versions(repo, path)
+        if path.lower().endswith(".ipynb"):
+            return versions, _first_written(repo, path, versions, evidence[path])
+        return versions, _blame(repo, path, evidence[path])
+
     commits: dict[str, str] = {}
-    line_commits: dict[tuple[str, int], str] = {}
-    with ThreadPoolExecutor(max_workers=_GIT_PROCESSES) as pool:
-        histories = pool.map(lambda path: _file_commits(repo, path), evidence)
-        blames = pool.map(lambda item: _blame(repo, item[0], set(item[1])), evidence.items())
-        for path, history, blame in zip(evidence, histories, blames, strict=True):
-            commits.update(history)
-            line_commits.update({(path, line): commit for line, commit in blame.items()})
+    line_commits: dict[tuple[str, Spot], str] = {}
+    total_lines = sum(len(spots) for spots in evidence.values())
+    try:
+        with ThreadPoolExecutor(max_workers=_GIT_PROCESSES) as pool:
+            for path, (versions, origins) in zip(
+                evidence, pool.map(look_up, evidence), strict=True
+            ):
+                commits.update({version.commit: version.email for version in versions})
+                line_commits.update({(path, spot): commit for spot, commit in origins.items()})
+    except TooLargeError:
+        return Authorship(Role.UNKNOWN), set()
 
     unknown = sorted(set(line_commits.values()) - commits.keys())
     emails = commits | _commit_emails(repo, unknown)
@@ -90,11 +113,11 @@ def check_authorship(
         # Someone missing from the whole history probably commits with an address we were
         # not given. That is no reason to say that another person did the work.
         role = Role.NOT_AUTHOR if _appears_in(repo, candidate) else Role.NOT_FOUND
-    elif _share(own_commits, len(commits)) and _share(len(own_lines), len(line_commits)):
+    elif _share(own_commits, len(commits)) and _share(len(own_lines), total_lines):
         role = Role.BUILT
     else:
         role = Role.CONTRIBUTED
-    result = Authorship(role, own_commits, len(commits), len(own_lines), len(line_commits))
+    result = Authorship(role, own_commits, len(commits), len(own_lines), total_lines)
     return result, own_lines
 
 
@@ -121,11 +144,30 @@ def _parse_emails(output: bytes) -> dict[str, str]:
     return found
 
 
-def _file_commits(repo: Repo, path: str) -> dict[str, str]:
+def _versions(repo: Repo, path: str) -> list[_Version]:
+    """Every commit that changed a file, newest first, following renames."""
     output = repo.git(
-        "log", "--no-mailmap", "--no-merges", "--follow", _FORMAT, repo.commit, "--", path
+        "log",
+        "--no-mailmap",
+        "--no-merges",
+        "--topo-order",
+        "--follow",
+        "--raw",
+        "--no-abbrev",
+        _FORMAT,
+        repo.commit,
+        "--",
+        path,
     )
-    return _parse_emails(output)
+    found: list[_Version] = []
+    commit = email = ""
+    for line in output.decode("utf-8", "replace").splitlines():
+        before, separator, after = line.partition("\0")
+        if separator:
+            commit, email = before, after
+        elif line.startswith(":"):
+            found.append(_Version(commit, email, blob=line.split()[3]))
+    return found
 
 
 def _commit_emails(repo: Repo, commits: list[str]) -> dict[str, str]:
@@ -137,15 +179,51 @@ def _commit_emails(repo: Repo, commits: list[str]) -> dict[str, str]:
     )
 
 
-def _blame(repo: Repo, path: str, lines: set[int]) -> dict[int, str]:
+def _first_written(
+    repo: Repo, path: str, versions: list[_Version], spots: Mapping[Spot, str]
+) -> dict[Spot, str]:
+    """The commit that first added each line of notebook code.
+
+    Blame does not work here. Running a notebook rewrites its saved outputs, and adding a
+    line to a cell also changes the stored form of the line above it. So we compare the
+    code in every version instead. When the same line appears several times, the second
+    one belongs to the commit where there were first two of them, and so on.
+    """
+    versions = [version for version in reversed(versions) if version.blob.strip("0")]
+    blobs = list(dict.fromkeys(version.blob for version in versions))
+    sizes = repo.sizes(blobs)
+    if any(size > repo.limits.max_notebook_bytes for size in sizes):
+        raise TooLargeError("An old version of a notebook is too large to read")
+    wanted = set(spots.values())
+    counts: dict[str, Counter[str]] = {}
+    files = [File(path, blob, size) for blob, size in zip(blobs, sizes, strict=True)]
+    for file, content in repo.read(files):
+        try:
+            counts[file.blob] = Counter(line for line in code_lines(content) if line in wanted)
+        except UnreadableNotebookError:
+            counts[file.blob] = Counter()  # A version saved with an unresolved conflict.
+
+    origins: defaultdict[str, list[str]] = defaultdict(list)
+    for version in versions:
+        for text, count in counts[version.blob].items():
+            origins[text] += [version.commit] * (count - len(origins[text]))
+    found: dict[Spot, str] = {}
+    for spot, text in spots.items():
+        if origins[text]:
+            found[spot] = origins[text].pop(0)
+    return found
+
+
+def _blame(repo: Repo, path: str, spots: Mapping[Spot, str]) -> dict[Spot, str]:
     """The commit that last changed each line. Author names come from the commit itself."""
+    lines = {line for _, line in spots}
     # Very long argument lists fail, so past this size we ask about the whole file.
     ranges = [f"-L{line},{line}" for line in sorted(lines)] if len(lines) <= 1000 else []
     output = repo.git("blame", "--porcelain", "-w", *ranges, repo.commit, "--", path)
-    found: dict[int, str] = {}
+    found: dict[Spot, str] = {}
     for row in output.split(b"\n"):
         # Code lines start with a tab, so file contents can never look like a header.
         match = _BLAME_HEADER.fullmatch(row)
         if match:
-            found[int(match[2])] = match[1].decode("ascii")
-    return {line: commit for line, commit in found.items() if line in lines}
+            found[None, int(match[2])] = match[1].decode("ascii")
+    return {spot: commit for spot, commit in found.items() if spot in spots}

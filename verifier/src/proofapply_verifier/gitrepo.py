@@ -25,12 +25,18 @@ class GitError(RuntimeError):
     """Git failed, or the repository cannot be read."""
 
 
+class TooLargeError(GitError):
+    """Reading this would go past the limits."""
+
+
 @dataclass(frozen=True)
 class Limits:
     """Upper bounds that keep a hostile or huge repository from using up the machine."""
 
     max_files: int = 20_000
     max_file_bytes: int = 5_000_000
+    max_notebook_bytes: int = 20_000_000
+    """Notebooks are larger because they store their charts and images."""
     max_total_bytes: int = 200_000_000
     timeout_seconds: int = 120
 
@@ -166,14 +172,14 @@ class Repo:
                     path = raw_path.decode("utf-8", "surrogateescape")
                     found.append(File(path, blob, int(size)))
             if len(found) > self.limits.max_files:
-                raise GitError(f"The repository has more than {self.limits.max_files} files")
+                raise TooLargeError(f"The repository has more than {self.limits.max_files} files")
             self._files = tuple(found)
         return self._files
 
     def read(self, files: Sequence[File]) -> Iterator[tuple[File, bytes]]:
-        """Yield file contents. Callers must leave out files above ``max_file_bytes``."""
+        """Yield file contents. Callers must leave out files above the size limits."""
         if sum(file.size for file in files) > self.limits.max_total_bytes:
-            raise GitError("The repository has too much code to read")
+            raise TooLargeError("The repository has too much code to read")
         for start in range(0, len(files), _READ_BATCH):
             batch = files[start : start + _READ_BATCH]
             wanted = "".join(f"{file.blob}\n" for file in batch).encode("ascii")
@@ -188,10 +194,20 @@ class Repo:
                 yield file, output[end + 1 : end + 1 + size]
                 position = end + 1 + size + 1
 
+    def sizes(self, blobs: Sequence[str]) -> list[int]:
+        wanted = "".join(f"{blob}\n" for blob in blobs).encode("ascii")
+        rows = self.git("cat-file", "--batch-check", stdin=wanted).splitlines()
+        try:
+            return [int(row.split()[2]) for row in rows]
+        except (IndexError, ValueError) as error:
+            raise GitError("Some old versions of a file are missing") from error
+
     def link(self, path: str, line: int, end_line: int) -> str | None:
         """A permanent GitHub link, or None for a repository without a web address."""
         if self.web_url is None:
             return None
         quoted = quote(path.encode("utf-8", "surrogateescape"))
         lines = f"L{line}" if line == end_line else f"L{line}-L{end_line}"
-        return f"{self.web_url}/blob/{self.commit}/{quoted}#{lines}"
+        # GitHub draws notebooks as pages without line numbers unless asked for the source.
+        view = "?plain=1" if path.lower().endswith(".ipynb") else ""
+        return f"{self.web_url}/blob/{self.commit}/{quoted}{view}#{lines}"

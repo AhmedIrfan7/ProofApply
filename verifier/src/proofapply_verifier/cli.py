@@ -72,6 +72,8 @@ def _describe(result: TechnologyResult) -> str:
         lines.append(f"Evidence: {result.evidence_total} places{note}")
         for item in result.evidence[:5]:
             place = item.link or f"{_printable(item.path)}:{item.line}"
+            if item.cell is not None:
+                place = f"{item.link or _printable(item.path)} (cell {item.cell}, line {item.line})"
             lines.append(f"  {place}  {_printable(item.symbol)} ({item.kind})")
     if result.unread:
         shown = ", ".join(_printable(path) for path in result.unread[:5])

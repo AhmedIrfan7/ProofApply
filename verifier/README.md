@@ -19,13 +19,15 @@ Give `--email` once for each address the person commits with. `--github-login` a
 |---|---|
 | **verified** | The package is imported and used in code |
 | **unsupported** | Never imported, imported but unused, only named in documents or dependency lists, or written by someone else |
-| **could not check** | A file that may use it could not be read, it is imported with `*`, the history is incomplete, a local file has the same name as the package, or none of the commits match the person's addresses |
+| **could not check** | A file that may use it could not be read, it is imported with `*`, the history is incomplete, a local file has the same name as the package, the tool often runs without an import (such as pytest), or none of the commits match the person's addresses |
 
 We never say "unsupported" about something we did not manage to look at.
 
 ## What does not count as use
 
 An import on its own, a comment or string, a type annotation, code under `if False:`, a local variable with the same name, or packages installed inside the repo.
+
+In notebooks, only Python code cells count. Text cells, saved outputs, shell commands and `!pip install` lines do not.
 
 ## Who wrote it
 
@@ -38,9 +40,13 @@ An import on its own, a comment or string, a type annotation, code under `if Fal
 
 The one-half limit is a starting point, to be tuned on ClaimBench.
 
+In notebooks, a line belongs to the commit that first added its text. Running a notebook again, saving it in another format or copying it does not change that.
+
 ## Known limits
 
-- Reads Python only. If a notebook or JavaScript file imports the package, the answer is "could not check".
+- Reads Python files and Python notebooks only. If a JavaScript file imports the package, the answer is "could not check".
+- Git can treat a very similar older file as an earlier version of the same file, so commit counts can include that file's commits.
+- In Python files, though not in notebooks, someone who copies a teammate's file can get credit for its lines.
 - Knows the technologies listed by `uv run proofapply-check --help`. Anything else is an error, never a guess.
 - Cannot tell whether a function that uses the package is ever called.
 - Misses imports made with `importlib`.
