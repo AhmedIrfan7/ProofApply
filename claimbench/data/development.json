@@ -1,0 +1,2815 @@
+{
+  "split": "development",
+  "note": "About half of these claims are false on purpose. Do not quote them as facts about these projects.",
+  "projects": [
+    {
+      "id": "whisper-website",
+      "repository": "Kabanosk/whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "licence": "MIT"
+    },
+    {
+      "id": "fastapi-langgraph-template",
+      "repository": "wassim249/fastapi-langgraph-agent-production-ready-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
+      "licence": "MIT"
+    },
+    {
+      "id": "agentforge",
+      "repository": "AhmedIrfan7/agentforge",
+      "commit": "01e49c082aa2ae63c0e47e6553406bc4df818f4e",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "lm-proxy",
+      "repository": "Nayjest/lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "licence": "MIT"
+    },
+    {
+      "id": "ragbase",
+      "repository": "curiousily/ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
+      "licence": "MIT"
+    },
+    {
+      "id": "research-assistant",
+      "repository": "AhmedIrfan7/multi-agent-research-assistant",
+      "commit": "f31b7ca4e0d0ab31e7700adfcec7fc7454a5e425",
+      "licence": "maintainer's own"
+    },
+    {
+      "id": "race-quiz-engine",
+      "repository": "AhmedIrfan7/RACE-QuizEngine",
+      "commit": "dc13ab5a57bbc9955a64a54de9ae8d08ec16bf51",
+      "licence": "maintainer's own"
+    },
+    {
+      "id": "workflow-engine",
+      "repository": "AhmedIrfan7/Enterprise_Agentic_Workflow_Engine",
+      "commit": "f02426800b8bdfd6a10d0906aa6383821749fdf7",
+      "licence": "maintainer's own"
+    },
+    {
+      "id": "langchain-graphrag",
+      "repository": "ksachdeva/langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "licence": "Apache-2.0"
+    },
+    {
+      "id": "langgraph-swarm",
+      "repository": "langchain-ai/langgraph-swarm-py",
+      "commit": "794fdb2d970ad4ade931b853498182163553d900",
+      "licence": "MIT"
+    }
+  ],
+  "claims": [
+    {
+      "id": "CB-001",
+      "project": "whisper-website",
+      "type": "technology",
+      "claim": "Transcribes audio with the faster-whisper library.",
+      "look_at": [
+        {
+          "path": "src/services/transcription.py",
+          "lines": [
+            43,
+            58
+          ]
+        },
+        {
+          "path": "src/core/model_cache.py",
+          "lines": [
+            1,
+            47
+          ]
+        }
+      ],
+      "search": "faster_whisper"
+    },
+    {
+      "id": "CB-002",
+      "project": "whisper-website",
+      "type": "technology",
+      "claim": "Loads Whisper models through the stable-ts (stable_whisper) library.",
+      "look_at": [
+        {
+          "path": "src/core/model_cache.py",
+          "lines": [
+            1,
+            47
+          ]
+        }
+      ],
+      "search": "stable_whisper"
+    },
+    {
+      "id": "CB-003",
+      "project": "whisper-website",
+      "type": "feature",
+      "claim": "Asks visitors to sign in before they can upload audio.",
+      "look_at": [
+        {
+          "path": "src/api/transcription.py",
+          "lines": [
+            1,
+            54
+          ]
+        },
+        {
+          "path": "src/main.py",
+          "lines": [
+            1,
+            11
+          ]
+        }
+      ],
+      "search": "login"
+    },
+    {
+      "id": "CB-004",
+      "project": "whisper-website",
+      "type": "technology",
+      "claim": "Stores finished transcripts in PostgreSQL.",
+      "look_at": [
+        {
+          "path": "src/services/transcription.py",
+          "lines": [
+            27,
+            40
+          ]
+        }
+      ],
+      "search": "postgres"
+    },
+    {
+      "id": "CB-005",
+      "project": "whisper-website",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-006",
+      "project": "whisper-website",
+      "type": "technology",
+      "claim": "Checks its code with ruff and pytest on every pull request.",
+      "look_at": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "lines": [
+            1,
+            34
+          ]
+        }
+      ],
+      "search": "ruff"
+    },
+    {
+      "id": "CB-007",
+      "project": "whisper-website",
+      "type": "technology",
+      "claim": "Queues transcription jobs with Celery.",
+      "look_at": [
+        {
+          "path": "src/api/transcription.py",
+          "lines": [
+            1,
+            54
+          ]
+        }
+      ],
+      "search": "celery"
+    },
+    {
+      "id": "CB-008",
+      "project": "whisper-website",
+      "type": "technology",
+      "claim": "Built its web backend with FastAPI.",
+      "look_at": [
+        {
+          "path": "src/main.py",
+          "lines": [
+            1,
+            11
+          ]
+        }
+      ],
+      "search": "FastAPI"
+    },
+    {
+      "id": "CB-009",
+      "project": "whisper-website",
+      "type": "feature",
+      "claim": "Translates subtitles with a model that runs on the same machine.",
+      "look_at": [
+        {
+          "path": "src/services/subtitles.py",
+          "lines": [
+            50,
+            60
+          ]
+        }
+      ],
+      "search": "translate"
+    },
+    {
+      "id": "CB-010",
+      "project": "whisper-website",
+      "type": "number",
+      "claim": "Offers six Whisper model sizes.",
+      "look_at": [
+        {
+          "path": "src/schemas/transcription.py",
+          "lines": [
+            10,
+            18
+          ]
+        }
+      ],
+      "search": "WhisperModelType"
+    },
+    {
+      "id": "CB-011",
+      "project": "whisper-website",
+      "type": "feature",
+      "claim": "Keeps loaded Whisper models in memory and frees the ones that have been idle.",
+      "look_at": [
+        {
+          "path": "src/core/model_cache.py",
+          "lines": [
+            69,
+            101
+          ]
+        }
+      ],
+      "search": "evict_idle"
+    },
+    {
+      "id": "CB-012",
+      "project": "whisper-website",
+      "type": "feature",
+      "claim": "Runs its Docker container as a non-root user.",
+      "look_at": [
+        {
+          "path": "Dockerfile",
+          "lines": [
+            1,
+            19
+          ]
+        }
+      ],
+      "search": "useradd"
+    },
+    {
+      "id": "CB-013",
+      "project": "whisper-website",
+      "type": "feature",
+      "claim": "Exports transcripts as SRT, VTT or plain text.",
+      "look_at": [
+        {
+          "path": "src/services/transcription.py",
+          "lines": [
+            61,
+            77
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            1,
+            20
+          ]
+        }
+      ],
+      "search": "vtt"
+    },
+    {
+      "id": "CB-014",
+      "project": "whisper-website",
+      "type": "feature",
+      "claim": "Shows the transcript live while the audio is still being processed.",
+      "look_at": [
+        {
+          "path": "src/api/transcription.py",
+          "lines": [
+            1,
+            54
+          ]
+        },
+        {
+          "path": "src/services/transcription.py",
+          "lines": [
+            43,
+            58
+          ]
+        }
+      ],
+      "search": "stream"
+    },
+    {
+      "id": "CB-015",
+      "project": "whisper-website",
+      "type": "number",
+      "claim": "Unloads a model after 30 minutes without use, by default.",
+      "look_at": [
+        {
+          "path": "src/config.py",
+          "lines": [
+            1,
+            12
+          ]
+        },
+        {
+          "path": "src/core/model_cache.py",
+          "lines": [
+            69,
+            79
+          ]
+        }
+      ],
+      "search": "model_idle_timeout_seconds"
+    },
+    {
+      "id": "CB-016",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Hashes passwords with bcrypt before storing them.",
+      "look_at": [
+        {
+          "path": "app/models/user.py",
+          "lines": [
+            21,
+            48
+          ]
+        }
+      ],
+      "search": "bcrypt"
+    },
+    {
+      "id": "CB-017",
+      "project": "fastapi-langgraph-template",
+      "type": "number",
+      "claim": "Has more than 130 models set up in its model registry.",
+      "look_at": [
+        {
+          "path": "app/services/llm/registry.py",
+          "lines": [
+            58,
+            105
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            18,
+            30
+          ]
+        }
+      ],
+      "search": "LLMRegistry"
+    },
+    {
+      "id": "CB-018",
+      "project": "fastapi-langgraph-template",
+      "type": "technology",
+      "claim": "Traces model calls with LangSmith.",
+      "look_at": [
+        {
+          "path": "app/core/observability.py",
+          "lines": [
+            1,
+            35
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            98,
+            106
+          ]
+        }
+      ],
+      "search": "langsmith"
+    },
+    {
+      "id": "CB-019",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Can stop to ask the user a question and carry on after the reply.",
+      "look_at": [
+        {
+          "path": "app/core/langgraph/tools/ask_human.py",
+          "lines": [
+            1,
+            26
+          ]
+        },
+        {
+          "path": "app/core/langgraph/graph.py",
+          "lines": [
+            300,
+            335
+          ]
+        }
+      ],
+      "search": "interrupt"
+    },
+    {
+      "id": "CB-020",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Scores answers by comparing them with a labelled set of correct answers.",
+      "look_at": [
+        {
+          "path": "evals/evaluator.py",
+          "lines": [
+            58,
+            201
+          ]
+        }
+      ],
+      "search": "_run_metric_evaluation"
+    },
+    {
+      "id": "CB-021",
+      "project": "fastapi-langgraph-template",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-022",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Moves on to another model when the current one keeps failing.",
+      "look_at": [
+        {
+          "path": "app/services/llm/service.py",
+          "lines": [
+            248,
+            361
+          ]
+        }
+      ],
+      "search": "_call_with_fallback"
+    },
+    {
+      "id": "CB-023",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Limits how often the login endpoint can be called.",
+      "look_at": [
+        {
+          "path": "app/api/v1/auth.py",
+          "lines": [
+            200,
+            215
+          ]
+        },
+        {
+          "path": "app/core/limiter.py",
+          "lines": [
+            1,
+            37
+          ]
+        }
+      ],
+      "search": "limiter.limit"
+    },
+    {
+      "id": "CB-024",
+      "project": "fastapi-langgraph-template",
+      "type": "technology",
+      "claim": "Builds its agent as a LangGraph state graph.",
+      "look_at": [
+        {
+          "path": "app/core/langgraph/graph.py",
+          "lines": [
+            222,
+            245
+          ]
+        }
+      ],
+      "search": "StateGraph"
+    },
+    {
+      "id": "CB-025",
+      "project": "fastapi-langgraph-template",
+      "type": "number",
+      "claim": "Has seven OpenAI models ready to use in its model registry.",
+      "look_at": [
+        {
+          "path": "app/services/llm/registry.py",
+          "lines": [
+            58,
+            105
+          ]
+        }
+      ],
+      "search": "LLM_CONFIGS"
+    },
+    {
+      "id": "CB-026",
+      "project": "fastapi-langgraph-template",
+      "type": "technology",
+      "claim": "Keeps long-term memories with mem0 in PostgreSQL's pgvector.",
+      "look_at": [
+        {
+          "path": "app/services/memory.py",
+          "lines": [
+            16,
+            58
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            98,
+            106
+          ]
+        }
+      ],
+      "search": "pgvector"
+    },
+    {
+      "id": "CB-027",
+      "project": "fastapi-langgraph-template",
+      "type": "technology",
+      "claim": "Publishes metrics for Prometheus.",
+      "look_at": [
+        {
+          "path": "app/core/metrics.py",
+          "lines": [
+            1,
+            54
+          ]
+        }
+      ],
+      "search": "prometheus"
+    },
+    {
+      "id": "CB-028",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Gives out refresh tokens so users can renew their login.",
+      "look_at": [
+        {
+          "path": "app/utils/auth.py",
+          "lines": [
+            22,
+            48
+          ]
+        },
+        {
+          "path": "app/api/v1/auth.py",
+          "lines": [
+            200,
+            245
+          ]
+        }
+      ],
+      "search": "refresh"
+    },
+    {
+      "id": "CB-029",
+      "project": "fastapi-langgraph-template",
+      "type": "number",
+      "claim": "Tries a failing tool step up to three times.",
+      "look_at": [
+        {
+          "path": "app/core/langgraph/graph.py",
+          "lines": [
+            222,
+            245
+          ]
+        }
+      ],
+      "search": "RetryPolicy"
+    },
+    {
+      "id": "CB-030",
+      "project": "fastapi-langgraph-template",
+      "type": "feature",
+      "claim": "Lets users sign in with a Google account.",
+      "look_at": [
+        {
+          "path": "app/api/v1/auth.py",
+          "lines": [
+            155,
+            245
+          ]
+        }
+      ],
+      "search": "router.post"
+    },
+    {
+      "id": "CB-031",
+      "project": "agentforge",
+      "type": "feature",
+      "claim": "Keeps each customer's data apart with PostgreSQL row-level security.",
+      "look_at": [
+        {
+          "path": "apps/api/migrations/rls.py",
+          "lines": [
+            26,
+            44
+          ]
+        }
+      ],
+      "search": "enable_rls"
+    },
+    {
+      "id": "CB-032",
+      "project": "agentforge",
+      "type": "feature",
+      "claim": "Combines vector and keyword results with reciprocal rank fusion.",
+      "look_at": [
+        {
+          "path": "apps/api/retrieval_fusion.py",
+          "lines": [
+            20,
+            38
+          ]
+        },
+        {
+          "path": "apps/api/agents/retriever.py",
+          "lines": [
+            224,
+            283
+          ]
+        }
+      ],
+      "search": "reciprocal_rank_fusion"
+    },
+    {
+      "id": "CB-033",
+      "project": "agentforge",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-034",
+      "project": "agentforge",
+      "type": "technology",
+      "claim": "Hashes passwords with bcrypt.",
+      "look_at": [
+        {
+          "path": "apps/api/auth/passwords.py",
+          "lines": [
+            1,
+            30
+          ]
+        }
+      ],
+      "search": "bcrypt"
+    },
+    {
+      "id": "CB-035",
+      "project": "agentforge",
+      "type": "feature",
+      "claim": "Scans uploaded files for viruses with ClamAV.",
+      "look_at": [
+        {
+          "path": "apps/api/antivirus.py",
+          "lines": [
+            43,
+            71
+          ]
+        }
+      ],
+      "search": "scan_for_viruses"
+    },
+    {
+      "id": "CB-036",
+      "project": "agentforge",
+      "type": "feature",
+      "claim": "Lets users sign in with a GitHub account.",
+      "look_at": [
+        {
+          "path": "apps/api/auth/oauth.py",
+          "lines": [
+            30,
+            115
+          ]
+        }
+      ],
+      "search": "github"
+    },
+    {
+      "id": "CB-037",
+      "project": "agentforge",
+      "type": "feature",
+      "claim": "Asks a language model to rewrite a question into several search queries.",
+      "look_at": [
+        {
+          "path": "apps/api/multi_query.py",
+          "lines": [
+            20,
+            65
+          ]
+        }
+      ],
+      "search": "expand_query"
+    },
+    {
+      "id": "CB-038",
+      "project": "agentforge",
+      "type": "number",
+      "claim": "Gives users 10 backup codes for two-factor login.",
+      "look_at": [
+        {
+          "path": "apps/api/auth/mfa.py",
+          "lines": [
+            26,
+            86
+          ]
+        }
+      ],
+      "search": "backup_code"
+    },
+    {
+      "id": "CB-039",
+      "project": "agentforge",
+      "type": "number",
+      "claim": "Offers five ways to split documents into chunks.",
+      "look_at": [
+        {
+          "path": "apps/api/embeddings_pipeline.py",
+          "lines": [
+            88,
+            100
+          ]
+        }
+      ],
+      "search": "CHUNKERS"
+    },
+    {
+      "id": "CB-040",
+      "project": "agentforge",
+      "type": "technology",
+      "claim": "Runs its agents through a LangGraph graph.",
+      "look_at": [
+        {
+          "path": "apps/api/orchestrator.py",
+          "lines": [
+            209,
+            247
+          ]
+        }
+      ],
+      "search": "StateGraph"
+    },
+    {
+      "id": "CB-041",
+      "project": "agentforge",
+      "type": "technology",
+      "claim": "Runs background jobs with Celery, using Redis as the broker.",
+      "look_at": [
+        {
+          "path": "apps/api/celery_app.py",
+          "lines": [
+            88,
+            103
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            68,
+            72
+          ]
+        }
+      ],
+      "search": "Celery("
+    },
+    {
+      "id": "CB-042",
+      "project": "agentforge",
+      "type": "technology",
+      "claim": "Stores document vectors in Pinecone.",
+      "look_at": [
+        {
+          "path": "apps/api/vectorstore/pgvector.py",
+          "lines": [
+            57,
+            115
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            68,
+            72
+          ]
+        }
+      ],
+      "search": "pinecone"
+    },
+    {
+      "id": "CB-043",
+      "project": "agentforge",
+      "type": "technology",
+      "claim": "Searches documents by keyword with Elasticsearch.",
+      "look_at": [
+        {
+          "path": "apps/api/repositories/chunk.py",
+          "lines": [
+            43,
+            100
+          ]
+        }
+      ],
+      "search": "elasticsearch"
+    },
+    {
+      "id": "CB-044",
+      "project": "agentforge",
+      "type": "feature",
+      "claim": "Runs the Whisper speech model on its own server to transcribe voice.",
+      "look_at": [
+        {
+          "path": "apps/api/voice/whisper.py",
+          "lines": [
+            43,
+            83
+          ]
+        }
+      ],
+      "search": "whisper"
+    },
+    {
+      "id": "CB-045",
+      "project": "agentforge",
+      "type": "number",
+      "claim": "Turns text into vectors with 3,072 dimensions.",
+      "look_at": [
+        {
+          "path": "apps/api/embeddings/openai.py",
+          "lines": [
+            40,
+            66
+          ]
+        }
+      ],
+      "search": "dimensions"
+    },
+    {
+      "id": "CB-046",
+      "project": "lm-proxy",
+      "type": "number",
+      "claim": "Allows 100 requests per minute when the rate limiter runs with its default settings.",
+      "look_at": [
+        {
+          "path": "lm_proxy/handlers/rate_limiter.py",
+          "lines": [
+            24,
+            43
+          ]
+        }
+      ],
+      "search": "max_requests"
+    },
+    {
+      "id": "CB-047",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Writes a log of requests to a SQL database, using the code in this repository.",
+      "look_at": [
+        {
+          "path": "lm_proxy/loggers.py",
+          "lines": [
+            60,
+            93
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            689,
+            699
+          ]
+        }
+      ],
+      "search": "sqlalchemy"
+    },
+    {
+      "id": "CB-048",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Tells clients how long to wait when they go over the rate limit.",
+      "look_at": [
+        {
+          "path": "lm_proxy/handlers/rate_limiter.py",
+          "lines": [
+            60,
+            87
+          ]
+        }
+      ],
+      "search": "Retry-After"
+    },
+    {
+      "id": "CB-049",
+      "project": "lm-proxy",
+      "type": "number",
+      "claim": "Offers five ways to group requests for rate limiting.",
+      "look_at": [
+        {
+          "path": "lm_proxy/handlers/rate_limiter.py",
+          "lines": [
+            16,
+            58
+          ]
+        }
+      ],
+      "search": "RateLimitScope"
+    },
+    {
+      "id": "CB-050",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Includes a web dashboard for managing API keys.",
+      "look_at": [
+        {
+          "path": "lm_proxy/app.py",
+          "lines": [
+            52,
+            68
+          ]
+        }
+      ],
+      "search": "dashboard"
+    },
+    {
+      "id": "CB-051",
+      "project": "lm-proxy",
+      "type": "technology",
+      "claim": "Talks to model providers through LiteLLM.",
+      "look_at": [
+        {
+          "path": "lm_proxy/core.py",
+          "lines": [
+            1,
+            40
+          ]
+        },
+        {
+          "path": "lm_proxy/strategies/fallback.py",
+          "lines": [
+            1,
+            40
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            63,
+            71
+          ]
+        }
+      ],
+      "search": "litellm"
+    },
+    {
+      "id": "CB-052",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Picks a provider by matching the model name against wildcard patterns.",
+      "look_at": [
+        {
+          "path": "lm_proxy/core.py",
+          "lines": [
+            50,
+            68
+          ]
+        }
+      ],
+      "search": "fnmatch"
+    },
+    {
+      "id": "CB-053",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Tries the next provider when the first one fails, if fallback is set up.",
+      "look_at": [
+        {
+          "path": "lm_proxy/strategies/fallback.py",
+          "lines": [
+            39,
+            69
+          ]
+        }
+      ],
+      "search": "Fallback"
+    },
+    {
+      "id": "CB-054",
+      "project": "lm-proxy",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-055",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Reads its settings from TOML, YAML, JSON or Python files.",
+      "look_at": [
+        {
+          "path": "pyproject.toml",
+          "lines": [
+            67,
+            72
+          ]
+        },
+        {
+          "path": "lm_proxy/config_loaders/__init__.py",
+          "lines": [
+            1,
+            13
+          ]
+        }
+      ],
+      "search": "config_loaders"
+    },
+    {
+      "id": "CB-056",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Serves an OpenAI-compatible embeddings endpoint.",
+      "look_at": [
+        {
+          "path": "lm_proxy/app.py",
+          "lines": [
+            52,
+            68
+          ]
+        }
+      ],
+      "search": "embeddings"
+    },
+    {
+      "id": "CB-057",
+      "project": "lm-proxy",
+      "type": "technology",
+      "claim": "Counts requests for rate limiting in Redis.",
+      "look_at": [
+        {
+          "path": "lm_proxy/handlers/rate_limiter.py",
+          "lines": [
+            24,
+            87
+          ]
+        }
+      ],
+      "search": "redis"
+    },
+    {
+      "id": "CB-058",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Streams model answers to the client as they arrive.",
+      "look_at": [
+        {
+          "path": "lm_proxy/core.py",
+          "lines": [
+            101,
+            180
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            63,
+            71
+          ]
+        }
+      ],
+      "search": "StreamingResponse"
+    },
+    {
+      "id": "CB-059",
+      "project": "lm-proxy",
+      "type": "technology",
+      "claim": "Serves an OpenAI-compatible chat completions endpoint with FastAPI.",
+      "look_at": [
+        {
+          "path": "lm_proxy/app.py",
+          "lines": [
+            52,
+            68
+          ]
+        }
+      ],
+      "search": "add_api_route"
+    },
+    {
+      "id": "CB-060",
+      "project": "lm-proxy",
+      "type": "feature",
+      "claim": "Checks API keys against a company LDAP directory.",
+      "look_at": [
+        {
+          "path": "lm_proxy/api_key_check/__init__.py",
+          "lines": [
+            1,
+            7
+          ]
+        },
+        {
+          "path": "lm_proxy/api_key_check/with_request.py",
+          "lines": [
+            1,
+            79
+          ]
+        }
+      ],
+      "search": "ldap"
+    },
+    {
+      "id": "CB-061",
+      "project": "ragbase",
+      "type": "feature",
+      "claim": "Shows the answer in the chat window while it is still being written.",
+      "look_at": [
+        {
+          "path": "ragbase/chain.py",
+          "lines": [
+            72,
+            86
+          ]
+        },
+        {
+          "path": "app.py",
+          "lines": [
+            39,
+            58
+          ]
+        }
+      ],
+      "search": "astream_events"
+    },
+    {
+      "id": "CB-062",
+      "project": "ragbase",
+      "type": "number",
+      "claim": "Splits documents into chunks of at most 512 characters.",
+      "look_at": [
+        {
+          "path": "ragbase/ingestor.py",
+          "lines": [
+            14,
+            41
+          ]
+        }
+      ],
+      "search": "chunk_size"
+    },
+    {
+      "id": "CB-063",
+      "project": "ragbase",
+      "type": "technology",
+      "claim": "Stores document vectors in ChromaDB.",
+      "look_at": [
+        {
+          "path": "ragbase/ingestor.py",
+          "lines": [
+            1,
+            41
+          ]
+        }
+      ],
+      "search": "chroma"
+    },
+    {
+      "id": "CB-064",
+      "project": "ragbase",
+      "type": "technology",
+      "claim": "Built its chat interface with Streamlit.",
+      "look_at": [
+        {
+          "path": "app.py",
+          "lines": [
+            30,
+            98
+          ]
+        }
+      ],
+      "search": "streamlit"
+    },
+    {
+      "id": "CB-065",
+      "project": "ragbase",
+      "type": "feature",
+      "claim": "Splits documents by meaning first, then by length.",
+      "look_at": [
+        {
+          "path": "ragbase/ingestor.py",
+          "lines": [
+            14,
+            41
+          ]
+        }
+      ],
+      "search": "SemanticChunker"
+    },
+    {
+      "id": "CB-066",
+      "project": "ragbase",
+      "type": "feature",
+      "claim": "Keeps the chat history after the app is restarted.",
+      "look_at": [
+        {
+          "path": "ragbase/session_history.py",
+          "lines": [
+            1,
+            9
+          ]
+        }
+      ],
+      "search": "get_session_history"
+    },
+    {
+      "id": "CB-067",
+      "project": "ragbase",
+      "type": "number",
+      "claim": "Limits a conversation to six messages.",
+      "look_at": [
+        {
+          "path": "ragbase/config.py",
+          "lines": [
+            24,
+            29
+          ]
+        },
+        {
+          "path": "app.py",
+          "lines": [
+            115,
+            132
+          ]
+        }
+      ],
+      "search": "CONVERSATION_MESSAGES_LIMIT"
+    },
+    {
+      "id": "CB-068",
+      "project": "ragbase",
+      "type": "technology",
+      "claim": "Stores document vectors in Qdrant.",
+      "look_at": [
+        {
+          "path": "ragbase/ingestor.py",
+          "lines": [
+            26,
+            41
+          ]
+        }
+      ],
+      "search": "Qdrant"
+    },
+    {
+      "id": "CB-069",
+      "project": "ragbase",
+      "type": "feature",
+      "claim": "Accepts Word documents as well as PDFs.",
+      "look_at": [
+        {
+          "path": "app.py",
+          "lines": [
+            61,
+            75
+          ]
+        }
+      ],
+      "search": "file_uploader"
+    },
+    {
+      "id": "CB-070",
+      "project": "ragbase",
+      "type": "technology",
+      "claim": "Can use Anthropic's Claude as the answering model.",
+      "look_at": [
+        {
+          "path": "ragbase/model.py",
+          "lines": [
+            1,
+            23
+          ]
+        }
+      ],
+      "search": "anthropic"
+    },
+    {
+      "id": "CB-071",
+      "project": "ragbase",
+      "type": "technology",
+      "claim": "Reranks search results with FlashRank.",
+      "look_at": [
+        {
+          "path": "ragbase/retriever.py",
+          "lines": [
+            23,
+            37
+          ]
+        },
+        {
+          "path": "ragbase/model.py",
+          "lines": [
+            26,
+            31
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            64,
+            73
+          ]
+        }
+      ],
+      "search": "Flashrank"
+    },
+    {
+      "id": "CB-072",
+      "project": "ragbase",
+      "type": "feature",
+      "claim": "Filters the retrieved passages with a language model before answering, without any settings changed.",
+      "look_at": [
+        {
+          "path": "ragbase/retriever.py",
+          "lines": [
+            23,
+            37
+          ]
+        },
+        {
+          "path": "ragbase/config.py",
+          "lines": [
+            15,
+            29
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            50,
+            64
+          ]
+        }
+      ],
+      "search": "USE_CHAIN_FILTER"
+    },
+    {
+      "id": "CB-073",
+      "project": "ragbase",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-074",
+      "project": "ragbase",
+      "type": "technology",
+      "claim": "Creates embeddings with OpenAI's embedding API.",
+      "look_at": [
+        {
+          "path": "ragbase/model.py",
+          "lines": [
+            26,
+            31
+          ]
+        },
+        {
+          "path": "ragbase/config.py",
+          "lines": [
+            15,
+            22
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            64,
+            73
+          ]
+        }
+      ],
+      "search": "embeddings"
+    },
+    {
+      "id": "CB-075",
+      "project": "ragbase",
+      "type": "number",
+      "claim": "Retrieves the five most similar passages for each question.",
+      "look_at": [
+        {
+          "path": "ragbase/retriever.py",
+          "lines": [
+            14,
+            37
+          ]
+        }
+      ],
+      "search": "search_kwargs"
+    },
+    {
+      "id": "CB-076",
+      "project": "research-assistant",
+      "type": "technology",
+      "claim": "Built its web page with Vue.",
+      "look_at": [
+        {
+          "path": "frontend/package.json",
+          "lines": [
+            1,
+            22
+          ]
+        },
+        {
+          "path": "frontend/src/App.jsx",
+          "lines": [
+            1,
+            12
+          ]
+        }
+      ],
+      "search": "vue"
+    },
+    {
+      "id": "CB-077",
+      "project": "research-assistant",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-078",
+      "project": "research-assistant",
+      "type": "feature",
+      "claim": "Sends the answer to the browser piece by piece with server-sent events.",
+      "look_at": [
+        {
+          "path": "backend/main.py",
+          "lines": [
+            164,
+            200
+          ]
+        }
+      ],
+      "search": "text/event-stream"
+    },
+    {
+      "id": "CB-079",
+      "project": "research-assistant",
+      "type": "number",
+      "claim": "Skips the validation step when the confidence score is at least 6 out of 10.",
+      "look_at": [
+        {
+          "path": "backend/graph/builder.py",
+          "lines": [
+            34,
+            56
+          ]
+        },
+        {
+          "path": "backend/config.py",
+          "lines": [
+            9,
+            22
+          ]
+        }
+      ],
+      "search": "CONFIDENCE_THRESHOLD"
+    },
+    {
+      "id": "CB-080",
+      "project": "research-assistant",
+      "type": "number",
+      "claim": "Stops waiting for a non-streamed chat answer after 120 seconds.",
+      "look_at": [
+        {
+          "path": "backend/main.py",
+          "lines": [
+            116,
+            149
+          ]
+        }
+      ],
+      "search": "wait_for"
+    },
+    {
+      "id": "CB-081",
+      "project": "research-assistant",
+      "type": "feature",
+      "claim": "Stops to ask the user for details when a question is unclear.",
+      "look_at": [
+        {
+          "path": "backend/graph/nodes.py",
+          "lines": [
+            79,
+            101
+          ]
+        },
+        {
+          "path": "backend/graph/builder.py",
+          "lines": [
+            20,
+            31
+          ]
+        }
+      ],
+      "search": "human_clarification"
+    },
+    {
+      "id": "CB-082",
+      "project": "research-assistant",
+      "type": "feature",
+      "claim": "Passes the earlier findings back to the research agent when it has to try again.",
+      "look_at": [
+        {
+          "path": "backend/agents/research.py",
+          "lines": [
+            109,
+            138
+          ]
+        },
+        {
+          "path": "backend/graph/nodes.py",
+          "lines": [
+            103,
+            121
+          ]
+        }
+      ],
+      "search": "previous_findings"
+    },
+    {
+      "id": "CB-083",
+      "project": "research-assistant",
+      "type": "feature",
+      "claim": "Looks up earlier research in a vector database.",
+      "look_at": [
+        {
+          "path": "backend/agents/research.py",
+          "lines": [
+            44,
+            78
+          ]
+        }
+      ],
+      "search": "vector"
+    },
+    {
+      "id": "CB-084",
+      "project": "research-assistant",
+      "type": "technology",
+      "claim": "Searches the web with SerpAPI.",
+      "look_at": [
+        {
+          "path": "backend/tools/search.py",
+          "lines": [
+            29,
+            75
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            36,
+            46
+          ]
+        }
+      ],
+      "search": "serpapi"
+    },
+    {
+      "id": "CB-085",
+      "project": "research-assistant",
+      "type": "feature",
+      "claim": "Runs its research and validation agents at the same time.",
+      "look_at": [
+        {
+          "path": "backend/graph/builder.py",
+          "lines": [
+            90,
+            131
+          ]
+        }
+      ],
+      "search": "add_conditional_edges"
+    },
+    {
+      "id": "CB-086",
+      "project": "research-assistant",
+      "type": "number",
+      "claim": "Allows up to five validation attempts for each question.",
+      "look_at": [
+        {
+          "path": "backend/graph/builder.py",
+          "lines": [
+            59,
+            86
+          ]
+        },
+        {
+          "path": "backend/config.py",
+          "lines": [
+            9,
+            22
+          ]
+        }
+      ],
+      "search": "MAX_VALIDATION_ATTEMPTS"
+    },
+    {
+      "id": "CB-087",
+      "project": "research-assistant",
+      "type": "technology",
+      "claim": "Saves conversations in MongoDB.",
+      "look_at": [
+        {
+          "path": "backend/graph/builder.py",
+          "lines": [
+            134,
+            152
+          ]
+        },
+        {
+          "path": "backend/conversation.py",
+          "lines": [
+            38,
+            60
+          ]
+        }
+      ],
+      "search": "mongo"
+    },
+    {
+      "id": "CB-088",
+      "project": "research-assistant",
+      "type": "technology",
+      "claim": "Calls Claude models through Anthropic's Python SDK.",
+      "look_at": [
+        {
+          "path": "backend/agents/synthesis.py",
+          "lines": [
+            31,
+            79
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            36,
+            46
+          ]
+        }
+      ],
+      "search": "Anthropic("
+    },
+    {
+      "id": "CB-089",
+      "project": "research-assistant",
+      "type": "feature",
+      "claim": "Reads PDF files that the user uploads.",
+      "look_at": [
+        {
+          "path": "backend/main.py",
+          "lines": [
+            79,
+            92
+          ]
+        },
+        {
+          "path": "backend/main.py",
+          "lines": [
+            164,
+            200
+          ]
+        }
+      ],
+      "search": "pdf"
+    },
+    {
+      "id": "CB-090",
+      "project": "research-assistant",
+      "type": "technology",
+      "claim": "Connects its agents with LangGraph.",
+      "look_at": [
+        {
+          "path": "backend/graph/builder.py",
+          "lines": [
+            90,
+            152
+          ]
+        }
+      ],
+      "search": "StateGraph"
+    },
+    {
+      "id": "CB-091",
+      "project": "race-quiz-engine",
+      "type": "feature",
+      "claim": "Trains a label propagation model with only part of the labels visible.",
+      "look_at": [
+        {
+          "path": "src/unsupervised_models.py",
+          "lines": [
+            113,
+            137
+          ]
+        }
+      ],
+      "search": "LabelPropagation"
+    },
+    {
+      "id": "CB-092",
+      "project": "race-quiz-engine",
+      "type": "technology",
+      "claim": "Built its interface with Streamlit.",
+      "look_at": [
+        {
+          "path": "ui/app.py",
+          "lines": [
+            1,
+            70
+          ]
+        }
+      ],
+      "search": "streamlit"
+    },
+    {
+      "id": "CB-093",
+      "project": "race-quiz-engine",
+      "type": "feature",
+      "claim": "Combines three classifiers with a weighted soft vote.",
+      "look_at": [
+        {
+          "path": "src/ensemble.py",
+          "lines": [
+            7,
+            40
+          ]
+        }
+      ],
+      "search": "soft_vote"
+    },
+    {
+      "id": "CB-094",
+      "project": "race-quiz-engine",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-095",
+      "project": "race-quiz-engine",
+      "type": "number",
+      "claim": "Creates five wrong options for each question by default.",
+      "look_at": [
+        {
+          "path": "src/distractor_generator.py",
+          "lines": [
+            216,
+            289
+          ]
+        }
+      ],
+      "search": "n_distractors"
+    },
+    {
+      "id": "CB-096",
+      "project": "race-quiz-engine",
+      "type": "feature",
+      "claim": "Clusters its training data with DBSCAN.",
+      "look_at": [
+        {
+          "path": "src/unsupervised_models.py",
+          "lines": [
+            1,
+            40
+          ]
+        }
+      ],
+      "search": "DBSCAN"
+    },
+    {
+      "id": "CB-097",
+      "project": "race-quiz-engine",
+      "type": "feature",
+      "claim": "Scores generated text with BLEU, ROUGE and METEOR.",
+      "look_at": [
+        {
+          "path": "src/nlg_evaluation.py",
+          "lines": [
+            1,
+            58
+          ]
+        }
+      ],
+      "search": "bleu"
+    },
+    {
+      "id": "CB-098",
+      "project": "race-quiz-engine",
+      "type": "number",
+      "claim": "Fits its Gaussian mixture model on up to 50,000 rows.",
+      "look_at": [
+        {
+          "path": "src/unsupervised_models.py",
+          "lines": [
+            74,
+            90
+          ]
+        }
+      ],
+      "search": "GaussianMixture"
+    },
+    {
+      "id": "CB-099",
+      "project": "race-quiz-engine",
+      "type": "feature",
+      "claim": "Turns text into TF-IDF features.",
+      "look_at": [
+        {
+          "path": "src/preprocessing.py",
+          "lines": [
+            97,
+            110
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            1,
+            10
+          ]
+        }
+      ],
+      "search": "tfidf"
+    },
+    {
+      "id": "CB-100",
+      "project": "race-quiz-engine",
+      "type": "number",
+      "claim": "Gives up to three hints for a question, from general to specific.",
+      "look_at": [
+        {
+          "path": "src/hint_generator.py",
+          "lines": [
+            178,
+            219
+          ]
+        }
+      ],
+      "search": "generate_graduated_hints"
+    },
+    {
+      "id": "CB-101",
+      "project": "race-quiz-engine",
+      "type": "technology",
+      "claim": "Fine-tunes a BERT model to answer the questions.",
+      "look_at": [
+        {
+          "path": "src/model_a_train.py",
+          "lines": [
+            1,
+            48
+          ]
+        },
+        {
+          "path": "requirements.txt",
+          "lines": [
+            1,
+            9
+          ]
+        }
+      ],
+      "search": "bert"
+    },
+    {
+      "id": "CB-102",
+      "project": "race-quiz-engine",
+      "type": "technology",
+      "claim": "Trains logistic regression, SVM and naive Bayes models with scikit-learn.",
+      "look_at": [
+        {
+          "path": "src/model_a_train.py",
+          "lines": [
+            1,
+            48
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            1,
+            10
+          ]
+        }
+      ],
+      "search": "sklearn"
+    },
+    {
+      "id": "CB-103",
+      "project": "race-quiz-engine",
+      "type": "technology",
+      "claim": "Serves its predictions through a Flask API.",
+      "look_at": [
+        {
+          "path": "src/inference.py",
+          "lines": [
+            1,
+            31
+          ]
+        },
+        {
+          "path": "ui/app.py",
+          "lines": [
+            1,
+            70
+          ]
+        }
+      ],
+      "search": "flask"
+    },
+    {
+      "id": "CB-104",
+      "project": "race-quiz-engine",
+      "type": "technology",
+      "claim": "Ranks wrong answer options with XGBoost.",
+      "look_at": [
+        {
+          "path": "src/distractor_generator.py",
+          "lines": [
+            151,
+            161
+          ]
+        }
+      ],
+      "search": "xgboost"
+    },
+    {
+      "id": "CB-105",
+      "project": "race-quiz-engine",
+      "type": "feature",
+      "claim": "Avoids wrong answer options that repeat the words of options already chosen.",
+      "look_at": [
+        {
+          "path": "src/distractor_generator.py",
+          "lines": [
+            194,
+            213
+          ]
+        },
+        {
+          "path": "src/distractor_generator.py",
+          "lines": [
+            249,
+            275
+          ]
+        }
+      ],
+      "search": "apply_diversity_penalty"
+    },
+    {
+      "id": "CB-106",
+      "project": "workflow-engine",
+      "type": "technology",
+      "claim": "Runs a LangChain agent that can call tools.",
+      "look_at": [
+        {
+          "path": "backend/app/core/agents/base_agent.py",
+          "lines": [
+            19,
+            67
+          ]
+        }
+      ],
+      "search": "AgentExecutor"
+    },
+    {
+      "id": "CB-107",
+      "project": "workflow-engine",
+      "type": "feature",
+      "claim": "Sends the agent's output to the browser over a WebSocket while it runs.",
+      "look_at": [
+        {
+          "path": "backend/app/core/agents/ws_callback.py",
+          "lines": [
+            20,
+            69
+          ]
+        },
+        {
+          "path": "backend/app/api/v1/endpoints/websocket.py",
+          "lines": [
+            15,
+            72
+          ]
+        }
+      ],
+      "search": "WebSocketStreamingCallback"
+    },
+    {
+      "id": "CB-108",
+      "project": "workflow-engine",
+      "type": "number",
+      "claim": "Stops the agent after 15 steps.",
+      "look_at": [
+        {
+          "path": "backend/app/core/agents/base_agent.py",
+          "lines": [
+            46,
+            57
+          ]
+        }
+      ],
+      "search": "max_iterations"
+    },
+    {
+      "id": "CB-109",
+      "project": "workflow-engine",
+      "type": "technology",
+      "claim": "Supports Amazon Bedrock as a model provider.",
+      "look_at": [
+        {
+          "path": "backend/app/core/agents/llm_factory.py",
+          "lines": [
+            17,
+            41
+          ]
+        }
+      ],
+      "search": "bedrock"
+    },
+    {
+      "id": "CB-110",
+      "project": "workflow-engine",
+      "type": "technology",
+      "claim": "Schedules its workflows with Apache Airflow.",
+      "look_at": [
+        {
+          "path": "backend/app/services/workflow_service.py",
+          "lines": [
+            42,
+            83
+          ]
+        },
+        {
+          "path": "backend/app/api/v1/endpoints/workflows.py",
+          "lines": [
+            18,
+            37
+          ]
+        }
+      ],
+      "search": "airflow"
+    },
+    {
+      "id": "CB-111",
+      "project": "workflow-engine",
+      "type": "feature",
+      "claim": "Waits longer between each retry when a workflow run fails.",
+      "look_at": [
+        {
+          "path": "backend/app/utils/retry.py",
+          "lines": [
+            10,
+            40
+          ]
+        },
+        {
+          "path": "backend/app/services/workflow_service.py",
+          "lines": [
+            76,
+            83
+          ]
+        }
+      ],
+      "search": "async_retry"
+    },
+    {
+      "id": "CB-112",
+      "project": "workflow-engine",
+      "type": "feature",
+      "claim": "Sends a Slack message when a workflow finishes.",
+      "look_at": [
+        {
+          "path": "backend/app/services/workflow_service.py",
+          "lines": [
+            84,
+            110
+          ]
+        }
+      ],
+      "search": "slack"
+    },
+    {
+      "id": "CB-113",
+      "project": "workflow-engine",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-114",
+      "project": "workflow-engine",
+      "type": "technology",
+      "claim": "Searches uploaded documents with a FAISS index.",
+      "look_at": [
+        {
+          "path": "backend/app/core/memory/vector_store.py",
+          "lines": [
+            19,
+            54
+          ]
+        },
+        {
+          "path": "backend/app/core/tools/vector_tool.py",
+          "lines": [
+            8,
+            30
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            68,
+            84
+          ]
+        }
+      ],
+      "search": "FAISS"
+    },
+    {
+      "id": "CB-115",
+      "project": "workflow-engine",
+      "type": "number",
+      "claim": "Splits uploaded documents into chunks of 500 characters.",
+      "look_at": [
+        {
+          "path": "backend/app/services/vector_service.py",
+          "lines": [
+            18,
+            48
+          ]
+        }
+      ],
+      "search": "_CHUNK_SIZE"
+    },
+    {
+      "id": "CB-116",
+      "project": "workflow-engine",
+      "type": "technology",
+      "claim": "Stores its workflows in SQLite by default.",
+      "look_at": [
+        {
+          "path": "backend/app/config.py",
+          "lines": [
+            30,
+            40
+          ]
+        },
+        {
+          "path": "backend/app/database.py",
+          "lines": [
+            1,
+            29
+          ]
+        }
+      ],
+      "search": "DATABASE_URL"
+    },
+    {
+      "id": "CB-117",
+      "project": "workflow-engine",
+      "type": "feature",
+      "claim": "Lets the agent run Python code that it writes.",
+      "look_at": [
+        {
+          "path": "backend/app/core/tools/registry.py",
+          "lines": [
+            1,
+            22
+          ]
+        }
+      ],
+      "search": "python"
+    },
+    {
+      "id": "CB-118",
+      "project": "workflow-engine",
+      "type": "feature",
+      "claim": "Estimates what each run costs in US dollars.",
+      "look_at": [
+        {
+          "path": "backend/app/core/agents/llm_factory.py",
+          "lines": [
+            9,
+            48
+          ]
+        },
+        {
+          "path": "backend/app/core/agents/token_tracker.py",
+          "lines": [
+            40,
+            52
+          ]
+        }
+      ],
+      "search": "estimate_cost"
+    },
+    {
+      "id": "CB-119",
+      "project": "workflow-engine",
+      "type": "technology",
+      "claim": "Creates document embeddings with OpenAI's embedding models.",
+      "look_at": [
+        {
+          "path": "backend/app/core/memory/vector_store.py",
+          "lines": [
+            15,
+            28
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            68,
+            84
+          ]
+        }
+      ],
+      "search": "OpenAIEmbeddings"
+    },
+    {
+      "id": "CB-120",
+      "project": "workflow-engine",
+      "type": "number",
+      "claim": "Gives the agent 12 built-in tools.",
+      "look_at": [
+        {
+          "path": "backend/app/core/tools/registry.py",
+          "lines": [
+            1,
+            22
+          ]
+        },
+        {
+          "path": "backend/app/core/tools/file_tools.py",
+          "lines": [
+            100,
+            104
+          ]
+        }
+      ],
+      "search": "TOOL_IDS"
+    },
+    {
+      "id": "CB-121",
+      "project": "langchain-graphrag",
+      "type": "technology",
+      "claim": "Can use Google's Gemini models in its example app.",
+      "look_at": [
+        {
+          "path": "examples/simple-app/app/common.py",
+          "lines": [
+            35,
+            45
+          ]
+        },
+        {
+          "path": "examples/simple-app/app/common.py",
+          "lines": [
+            93,
+            150
+          ]
+        }
+      ],
+      "search": "gemini"
+    },
+    {
+      "id": "CB-122",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Supports both local and global search.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/query/local_search/search.py",
+          "lines": [
+            1,
+            42
+          ]
+        },
+        {
+          "path": "src/langchain_graphrag/query/global_search/search.py",
+          "lines": [
+            15,
+            58
+          ]
+        }
+      ],
+      "search": "GlobalSearch"
+    },
+    {
+      "id": "CB-123",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Groups related entities into communities with the Leiden algorithm.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/graph_clustering/leiden_community_detector.py",
+          "lines": [
+            21,
+            66
+          ]
+        }
+      ],
+      "search": "hierarchical_leiden"
+    },
+    {
+      "id": "CB-124",
+      "project": "langchain-graphrag",
+      "type": "number",
+      "claim": "Limits a community to 50 members by default.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/graph_clustering/leiden_community_detector.py",
+          "lines": [
+            21,
+            41
+          ]
+        }
+      ],
+      "search": "max_cluster_size"
+    },
+    {
+      "id": "CB-125",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Joins the graphs from each piece of text into one and adds up the weights of repeated links.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/graph_generation/graphs_merger.py",
+          "lines": [
+            16,
+            75
+          ]
+        }
+      ],
+      "search": "merge_attributes"
+    },
+    {
+      "id": "CB-126",
+      "project": "langchain-graphrag",
+      "type": "number",
+      "claim": "Creates graph embeddings with 1,536 dimensions by default.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/embedding_generation/graph/node2vec.py",
+          "lines": [
+            11,
+            54
+          ]
+        }
+      ],
+      "search": "dimensions"
+    },
+    {
+      "id": "CB-127",
+      "project": "langchain-graphrag",
+      "type": "technology",
+      "claim": "Uses LlamaIndex to build its index.",
+      "look_at": [
+        {
+          "path": "pyproject.toml",
+          "lines": [
+            1,
+            20
+          ]
+        },
+        {
+          "path": "src/langchain_graphrag/indexing/simple_indexer.py",
+          "lines": [
+            1,
+            40
+          ]
+        }
+      ],
+      "search": "llama"
+    },
+    {
+      "id": "CB-128",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Writes community reports from fixed templates, without calling a language model.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/report_generation/generator.py",
+          "lines": [
+            14,
+            45
+          ]
+        }
+      ],
+      "search": "CommunityReportGenerator"
+    },
+    {
+      "id": "CB-129",
+      "project": "langchain-graphrag",
+      "type": "technology",
+      "claim": "Represents its knowledge graph with NetworkX.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/graph_generation/graphs_merger.py",
+          "lines": [
+            64,
+            102
+          ]
+        }
+      ],
+      "search": "networkx"
+    },
+    {
+      "id": "CB-130",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Supports DRIFT search.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/query/global_search/search.py",
+          "lines": [
+            15,
+            58
+          ]
+        },
+        {
+          "path": "src/langchain_graphrag/query/local_search/search.py",
+          "lines": [
+            1,
+            42
+          ]
+        }
+      ],
+      "search": "drift"
+    },
+    {
+      "id": "CB-131",
+      "project": "langchain-graphrag",
+      "type": "technology",
+      "claim": "Keeps its knowledge graph in a Neo4j database.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/graph_generation/graphs_merger.py",
+          "lines": [
+            64,
+            102
+          ]
+        }
+      ],
+      "search": "neo4j"
+    },
+    {
+      "id": "CB-132",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Answers global questions by collecting key points from the community reports, then combining them.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/query/global_search/search.py",
+          "lines": [
+            15,
+            58
+          ]
+        },
+        {
+          "path": "src/langchain_graphrag/query/global_search/key_points_generator/generator.py",
+          "lines": [
+            16,
+            42
+          ]
+        }
+      ],
+      "search": "KeyPointsAggregator"
+    },
+    {
+      "id": "CB-133",
+      "project": "langchain-graphrag",
+      "type": "technology",
+      "claim": "Caches model answers in SQLite in its example app.",
+      "look_at": [
+        {
+          "path": "examples/simple-app/app/common.py",
+          "lines": [
+            93,
+            125
+          ]
+        }
+      ],
+      "search": "SQLiteCache"
+    },
+    {
+      "id": "CB-134",
+      "project": "langchain-graphrag",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-135",
+      "project": "langchain-graphrag",
+      "type": "feature",
+      "claim": "Finds duplicate entities by comparing their embeddings.",
+      "look_at": [
+        {
+          "path": "src/langchain_graphrag/indexing/graph_generation/graphs_merger.py",
+          "lines": [
+            33,
+            75
+          ]
+        }
+      ],
+      "search": "duplicate"
+    },
+    {
+      "id": "CB-136",
+      "project": "langgraph-swarm",
+      "type": "number",
+      "claim": "Uses five agents in its customer support example.",
+      "look_at": [
+        {
+          "path": "examples/customer_support/src/agent/customer_support.py",
+          "lines": [
+            85,
+            131
+          ]
+        }
+      ],
+      "search": "create_agent"
+    },
+    {
+      "id": "CB-137",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Gives agents a tool that hands the conversation over to another agent.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/handoff.py",
+          "lines": [
+            43,
+            96
+          ]
+        }
+      ],
+      "search": "create_handoff_tool"
+    },
+    {
+      "id": "CB-138",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Runs all of its agents at the same time and merges their answers.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            72,
+            167
+          ]
+        }
+      ],
+      "search": "parallel"
+    },
+    {
+      "id": "CB-139",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Raises an error when the default agent is not one of the given agents.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            255,
+            289
+          ]
+        }
+      ],
+      "search": "default_active_agent"
+    },
+    {
+      "id": "CB-140",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Books real flights through an airline API in its customer support example.",
+      "look_at": [
+        {
+          "path": "examples/customer_support/src/agent/customer_support.py",
+          "lines": [
+            15,
+            84
+          ]
+        }
+      ],
+      "search": "book_flight"
+    },
+    {
+      "id": "CB-141",
+      "project": "langgraph-swarm",
+      "type": "technology",
+      "claim": "Checks its types with mypy.",
+      "look_at": [
+        {
+          "path": "pyproject.toml",
+          "lines": [
+            18,
+            57
+          ]
+        },
+        {
+          "path": "Makefile",
+          "lines": [
+            20,
+            40
+          ]
+        }
+      ],
+      "search": "mypy"
+    },
+    {
+      "id": "CB-142",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Sends each new message to the agent that was active last.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            72,
+            167
+          ]
+        }
+      ],
+      "search": "add_active_agent_router"
+    },
+    {
+      "id": "CB-143",
+      "project": "langgraph-swarm",
+      "type": "technology",
+      "claim": "Built on top of CrewAI.",
+      "look_at": [
+        {
+          "path": "pyproject.toml",
+          "lines": [
+            5,
+            25
+          ]
+        },
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            1,
+            24
+          ]
+        }
+      ],
+      "search": "crewai"
+    },
+    {
+      "id": "CB-144",
+      "project": "langgraph-swarm",
+      "type": "technology",
+      "claim": "Keeps track of the active agent in Redis.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            1,
+            70
+          ]
+        },
+        {
+          "path": "README.md",
+          "lines": [
+            89,
+            125
+          ]
+        }
+      ],
+      "search": "active_agent"
+    },
+    {
+      "id": "CB-145",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Includes a customer support example with separate flight and hotel agents.",
+      "look_at": [
+        {
+          "path": "examples/customer_support/src/agent/customer_support.py",
+          "lines": [
+            85,
+            131
+          ]
+        }
+      ],
+      "search": "flight_assistant"
+    },
+    {
+      "id": "CB-146",
+      "project": "langgraph-swarm",
+      "type": "role",
+      "claim": "AhmedIrfan7 contributed code to this project.",
+      "look_at": [],
+      "person": "AhmedIrfan7"
+    },
+    {
+      "id": "CB-147",
+      "project": "langgraph-swarm",
+      "type": "number",
+      "claim": "Supports Python 3.9 in the library itself.",
+      "look_at": [
+        {
+          "path": "pyproject.toml",
+          "lines": [
+            5,
+            25
+          ]
+        }
+      ],
+      "search": "requires-python"
+    },
+    {
+      "id": "CB-148",
+      "project": "langgraph-swarm",
+      "type": "technology",
+      "claim": "Built on LangGraph's StateGraph.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            1,
+            24
+          ]
+        },
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            255,
+            289
+          ]
+        }
+      ],
+      "search": "StateGraph"
+    },
+    {
+      "id": "CB-149",
+      "project": "langgraph-swarm",
+      "type": "number",
+      "claim": "Gives up on a web page after 10 seconds in its research example.",
+      "look_at": [
+        {
+          "path": "examples/research/src/agent/utils.py",
+          "lines": [
+            1,
+            48
+          ]
+        }
+      ],
+      "search": "timeout"
+    },
+    {
+      "id": "CB-150",
+      "project": "langgraph-swarm",
+      "type": "feature",
+      "claim": "Uses a supervisor agent that decides which agent works next.",
+      "look_at": [
+        {
+          "path": "langgraph_swarm/swarm.py",
+          "lines": [
+            170,
+            289
+          ]
+        },
+        {
+          "path": "langgraph_swarm/handoff.py",
+          "lines": [
+            43,
+            96
+          ]
+        }
+      ],
+      "search": "supervisor"
+    }
+  ]
+}

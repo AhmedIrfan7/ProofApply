@@ -24,7 +24,7 @@ A README or a dependency list never counts as proof. An LLM can flag a claim, bu
 
 ## How often is it wrong?
 
-**Being measured.** AI checking makes mistakes, so we are building ClaimBench, a labelled test set, and will publish the error rate whatever it turns out to be.
+**Being measured.** AI checking makes mistakes, so we are building [ClaimBench](claimbench/README.md), a labelled test set, and will publish the error rate whatever it turns out to be.
 
 ## What it will never do
 

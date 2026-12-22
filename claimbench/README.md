@@ -1,0 +1,99 @@
+# ClaimBench
+
+Claims about real projects, each with a label that says whether the code supports it. We use them to measure how often ProofApply gets a claim wrong.
+
+> **Status:** the first 150 claims are written and waiting for labels. There is no error rate yet.
+
+**About half of these claims are false on purpose.** Do not quote them as facts about the projects.
+
+## Label the claims
+
+You need Python 3.12 or newer. From the main folder of the repository:
+
+```bash
+python3 claimbench/label.py
+```
+
+Your browser opens a page that shows one claim at a time, with links to the code. Click an answer or press its number:
+
+| Answer | Saved as | Choose it when |
+|---|---|---|
+| 1. Yes | `supported` | The code shows it |
+| 2. Only the docs say so | `docs_only` | The README or other docs say it, but you can't find it in the code |
+| 3. No | `not_supported` | The code shows something else, or nothing |
+| 4. I can't tell | `unsure` | The claim or the code is unclear |
+
+Each answer is saved right away in `claimbench/labels/`. You can stop at any time and carry on later. The page runs only on your computer.
+
+### Rules for each type of claim
+
+| Type | Answer yes only if |
+|---|---|
+| Technology | The code really uses it. A name in a list of dependencies is not enough |
+| Feature | The code does it. Unless the claim says otherwise, go by the default settings |
+| Number | The number is right |
+| Role | The commit list shows commits by that person |
+
+Judge the version the links point to, not the newest one. The search link is the exception: GitHub only searches the newest version, so check what you find against the linked version.
+
+The links are places to start, not proof. False claims have them too. Please label the claims without looking at what the checker says or at anyone else's answers.
+
+A second person uses their own file:
+
+```bash
+python3 claimbench/label.py --name second
+```
+
+Use a neutral name like `second`, because label files are public.
+
+## What is in the first set
+
+`data/development.json` has 15 claims about each of 10 projects, all fixed to one commit.
+
+| Project | Licence |
+|---|---|
+| [agentforge](https://github.com/AhmedIrfan7/agentforge) | Apache-2.0 |
+| [RACE-QuizEngine](https://github.com/AhmedIrfan7/RACE-QuizEngine) | Maintainer's own |
+| [multi-agent-research-assistant](https://github.com/AhmedIrfan7/multi-agent-research-assistant) | Maintainer's own |
+| [Enterprise_Agentic_Workflow_Engine](https://github.com/AhmedIrfan7/Enterprise_Agentic_Workflow_Engine) | Maintainer's own |
+| [fastapi-langgraph-agent-production-ready-template](https://github.com/wassim249/fastapi-langgraph-agent-production-ready-template) | MIT |
+| [langgraph-swarm-py](https://github.com/langchain-ai/langgraph-swarm-py) | MIT |
+| [langchain-graphrag](https://github.com/ksachdeva/langchain-graphrag) | Apache-2.0 |
+| [ragbase](https://github.com/curiousily/ragbase) | MIT |
+| [lm-proxy](https://github.com/Nayjest/lm-proxy) | MIT |
+| [whisper-website](https://github.com/Kabanosk/whisper-website) | MIT |
+
+| Type | Claims |
+|---|---|
+| Feature | 64 |
+| Technology | 49 |
+| Number | 27 |
+| Role | 10 |
+
+We link to these projects and do not copy their code. They have not reviewed or approved the claims.
+
+## Known limits
+
+- An AI model helped to write the claims, and the false ones are changed on purpose. They may be easier or harder to judge than claims from real CVs.
+- Every role claim is about the maintainer. The true ones are about the maintainer's own projects, so this type is easy for now.
+- All 10 projects use Python.
+- Only a few claims are backed by the docs alone.
+
+## Rules for the data
+
+1. **Two sets.** We may change the checker using the development set. The held-out set is never used for that, and shares no project with the development set.
+2. **Permission.** We use the maintainer's projects, open-source projects with a permissive licence, and students' projects only with written consent.
+3. **No student data here.** Students' claims, code and names are never committed.
+4. **Answers stay separate.** The claims file has no field for the answer, and the checks refuse one.
+5. **Claims do not change after labelling.** A corrected claim gets a new id.
+
+## Check your changes
+
+```bash
+cd claimbench
+uv sync
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+```
