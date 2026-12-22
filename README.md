@@ -4,7 +4,7 @@
 
 ProofApply reads a job post, researches the company, and drafts a tailored CV, email and LinkedIn message. Every technical claim links to your code or is labelled self-reported.
 
-> **Status: planning finished, code starting.** There is nothing to run yet. Closed beta planned for March 2027.
+> **Status: early development.** The first piece, a [checker for technology claims](verifier/README.md), works from the command line. The app itself does not exist yet. Closed beta planned for March 2027.
 
 ## Why
 

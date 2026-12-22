@@ -1,0 +1,41 @@
+[project]
+name = "proofapply-verifier"
+version = "0.1.0"
+description = "Checks technical claims against real code at a fixed commit."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+# No runtime dependencies on purpose. The verifier must stay independent of
+# LangGraph, Azure and every LLM provider (decision D5).
+dependencies = []
+
+[project.scripts]
+proofapply-check = "proofapply_verifier.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
+
+[build-system]
+requires = ["hatchling>=1.33"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/proofapply_verifier"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S603", "S607"]
+
+[tool.mypy]
+strict = true
+packages = ["proofapply_verifier"]
