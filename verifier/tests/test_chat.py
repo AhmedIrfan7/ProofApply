@@ -108,6 +108,13 @@ def test_failures_are_clear_and_never_show_the_key(
     assert KEY not in str(caught.value)
 
 
+def test_longest_answer_is_sent_only_if_set(server: Server) -> None:
+    for most in (None, 500):
+        server.body = reply("hello")
+        Chat("small", {}, address(server), most_tokens=most)("Rules", "Question")
+        assert server.requests[-1][2].get("max_completion_tokens") == most
+
+
 def test_question_that_was_cut_is_an_error(server: Server) -> None:
     server.body = reply("sure")
     with pytest.raises(ChatError, match="did not read the whole question"):

@@ -31,7 +31,7 @@ uv run proofapply serve --model gemma4:e4b
 
 Your work is saved in `proofapply.db`, so you can close the page and come back. The start page lists your applications. There you can note which ones you sent and what came of them, or delete one. Deleting removes its text from the file too.
 
-**This is for one person on their own computer.** There are no accounts yet, so it only answers requests from the same computer.
+**This is for one person on their own computer.** It has no sign-in, so it only answers requests from the same computer. To run it for other people, use the [hosted version](../docs/hosting.md).
 
 ### Screenshots of a job post
 
@@ -130,8 +130,21 @@ Give `--repo` up to 8 times.
 ## Development
 
 ```bash
+uv sync --extra hosted
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 ```
+
+The tests of the hosted version need a Postgres that holds nothing important, because they empty its tables:
+
+```bash
+docker run --rm -d --name proofapply-test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17
+```
+
+```bash
+PROOFAPPLY_TEST_DATABASE=postgresql://postgres:test@127.0.0.1:55432/postgres uv run pytest
+```
+
+Without this setting, they are skipped.

@@ -1,16 +1,19 @@
-"""The web API. For one person on their own computer: it has no accounts yet."""
+"""The web API. What happens in it is decided at the desk of whoever asks."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from proofapply_verifier.chat import ChatError
@@ -19,14 +22,17 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .apart import Tell
 from .application import NotApprovedError
-from .desk import Desk, NotNowError, Status, View
+from .crew import Crew, NotNowError
+from .desk import Desk, Status, View
+from .door import Door
 from .export import email, export, linkedin
 from .graph import Tools
 from .job import Job, Need
-from .ledger import Claim, Skill
+from .ledger import Claim, Skill, passages
 from .profile import Profile
 from .research import Company
 from .screenshot import MAX_PICTURES
+from .shelf import LocalShelf
 from .tracker import Stage
 from .write import DraftProject
 
@@ -77,6 +83,35 @@ class Summary(BaseModel):
     company: str
 
 
+class PassageView(BaseModel):
+    where: str
+    text: str
+    link: str | None
+
+
+class ClaimView(BaseModel):
+    id: str
+    project: str
+    text: str
+    reason: str
+    role: str | None
+    passages: list[PassageView]
+
+    @classmethod
+    def of(cls, claim: Claim) -> ClaimView:
+        return cls(
+            id=claim.id,
+            project=claim.project,
+            text=claim.text,
+            reason=claim.reason,
+            role=claim.role,
+            passages=[
+                PassageView(where=item.where, text=item.text, link=item.link)
+                for item in passages(claim.evidence)
+            ],
+        )
+
+
 class DraftView(BaseModel):
     projects: list[DraftProject]
     skills: list[Skill]
@@ -90,10 +125,10 @@ class ApplicationView(BaseModel):
     status: Status
     progress: str
     job: Job | None
-    claims: list[Claim]
+    claims: list[ClaimView]
     """Claims that are in the draft, in order."""
     undecided: list[str]
-    turned_down: list[Claim]
+    turned_down: list[ClaimView]
     """Suggestions that did not pass the check, so the student can see what is missing."""
     left_out: list[str]
     gaps: list[Need]
@@ -101,9 +136,12 @@ class ApplicationView(BaseModel):
     draft: DraftView | None
 
 
+_ALLOWED = (
+    "default-src 'self'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline';"
+    " object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+_INLINE = re.compile(rb"<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>", re.DOTALL)
 _HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline';"
-    " script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
@@ -111,28 +149,71 @@ _HEADERS = {
 
 
 def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None = None) -> FastAPI:
-    desk = Desk(database, tools)
+    """The website for one person on their own computer. It needs no accounts."""
+    shelf, crew = LocalShelf(database), Crew()
+    desk = Desk(shelf, tools, crew)
+
+    def close() -> None:
+        crew.close()
+        shelf.close()
+
+    app = new_app(lambda _: desk, close, ["127.0.0.1", "localhost"])
+
+    @app.get("/api/me")
+    def me() -> dict[str, bool]:
+        return {"hosted": False}
+
+    add_site(app, site)
+    return app
+
+
+def _desk(request: Request) -> Desk:
+    """The desk of the student who sent this request."""
+    desk: Desk = request.app.state.desk(request)
+    return desk
+
+
+TheirDesk = Annotated[Desk, Depends(_desk)]
+
+
+def new_app(
+    desk: Callable[[Request], Desk],
+    close: Callable[[], None],
+    hosts: Sequence[str],
+    origin: str | None = None,
+) -> FastAPI:
+    """With ``origin``, every change has to come from a page of exactly that website."""
 
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
         yield
-        desk.close()
+        close()
 
     app = FastAPI(title="ProofApply", lifespan=life, docs_url=None, redoc_url=None)
+    app.state.desk = desk
+    app.state.allowed = _ALLOWED.format(scripts="")
 
     @app.middleware("http")
     async def protect(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        origin = request.headers.get("origin")
-        if request.method != "GET" and origin and urlsplit(origin).netloc != request.url.netloc:
+        sender = request.headers.get("origin")
+        if origin:
+            allowed = sender == origin
+        else:
+            allowed = not sender or urlsplit(sender).netloc == request.url.netloc
+        if request.method not in ("GET", "HEAD") and not allowed:
             return JSONResponse({"detail": "Requests from other websites are not allowed"}, 403)
         response = await call_next(request)
         response.headers.update(_HEADERS)
+        response.headers["Content-Security-Policy"] = app.state.allowed
+        if origin:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     # Stops other websites from reaching this server through an address of their own.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(hosts))
+    app.add_middleware(Door)  # Added last, so it comes first.
 
     def failed(status: int) -> Callable[[Request, Exception], Response]:
         return lambda _, error: JSONResponse({"detail": str(error)}, status)
@@ -146,20 +227,20 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
     # Ordinary functions, so that slow work does not block the server.
 
     @app.post("/api/applications", status_code=201)
-    def start(new: NewApplication) -> dict[str, str]:
+    def start(desk: TheirDesk, new: NewApplication) -> dict[str, str]:
         return {"id": desk.start(new.post, new.profile, new.repositories)}
 
     @app.post("/api/screenshots")
-    def read_pictures(new: Pictures) -> dict[str, str]:
+    def read_pictures(desk: TheirDesk, new: Pictures) -> dict[str, str]:
         return {"post": desk.read_pictures(new.pictures)}
 
     @app.get("/api/details")
-    def last_details() -> Details | None:
+    def last_details(desk: TheirDesk) -> Details | None:
         last = desk.last_details()
         return Details(profile=last[0], repositories=last[1]) if last else None
 
     @app.get("/api/applications")
-    def show_all() -> list[Summary]:
+    def show_all(desk: TheirDesk) -> list[Summary]:
         return [
             Summary(
                 id=entry.id,
@@ -173,31 +254,31 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
         ]
 
     @app.post("/api/applications/{name}/stage", status_code=204)
-    def move(name: uuid.UUID, to: Move) -> None:
+    def move(desk: TheirDesk, name: uuid.UUID, to: Move) -> None:
         desk.move(str(name), to.stage)
 
     @app.delete("/api/applications/{name}", status_code=204)
-    def delete(name: uuid.UUID) -> None:
+    def delete(desk: TheirDesk, name: uuid.UUID) -> None:
         desk.delete(str(name))
 
     @app.get("/api/applications/{name}")
-    def show(name: uuid.UUID) -> ApplicationView:
+    def show(desk: TheirDesk, name: uuid.UUID) -> ApplicationView:
         return _view(desk.view(str(name)))
 
     @app.post("/api/applications/{name}/needs", status_code=202)
-    def confirm(name: uuid.UUID, needs: Needs) -> None:
+    def confirm(desk: TheirDesk, name: uuid.UUID, needs: Needs) -> None:
         desk.confirm(str(name), needs.keep)
 
     @app.post("/api/applications/{name}/claims", status_code=202)
-    def decide(name: uuid.UUID, decisions: Decisions) -> None:
+    def decide(desk: TheirDesk, name: uuid.UUID, decisions: Decisions) -> None:
         desk.decide(str(name), decisions.claims, keep_opening=decisions.keep_opening)
 
     @app.post("/api/applications/{name}/retry", status_code=202)
-    def retry(name: uuid.UUID) -> None:
+    def retry(desk: TheirDesk, name: uuid.UUID) -> None:
         desk.retry(str(name))
 
     @app.get("/api/applications/{name}/files/{file}")
-    def download(name: uuid.UUID, file: str) -> Response:
+    def download(desk: TheirDesk, name: uuid.UUID, file: str) -> Response:
         application = desk.view(str(name)).application
         if application is None:
             raise HTTPException(404, "Not found")
@@ -210,9 +291,24 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
             headers={"Content-Disposition": f'attachment; filename="{file}"'},
         )
 
-    if site:
-        app.mount("/", StaticFiles(directory=site, html=True))
     return app
+
+
+def add_site(app: FastAPI, site: Path | None) -> None:
+    """Comes last, because it answers every address that nothing else has answered."""
+    if site is None:
+        return
+    # Our pages hold short scripts. Browsers run exactly these and no others, so text from a
+    # job post or a project can never become a script, whatever else goes wrong.
+    scripts = {
+        base64.b64encode(hashlib.sha256(script).digest()).decode()
+        for page in site.rglob("*.html")
+        for script in _INLINE.findall(page.read_bytes())
+    }
+    app.state.allowed = _ALLOWED.format(
+        scripts="".join(f" 'sha256-{script}'" for script in sorted(scripts))
+    )
+    app.mount("/", StaticFiles(directory=site, html=True))
 
 
 def _view(view: View) -> ApplicationView:
@@ -237,9 +333,11 @@ def _view(view: View) -> ApplicationView:
     ready = view.status is Status.READY
     return shown.model_copy(
         update={
-            "claims": [application.claim(name) for name in draft.claim_ids],
+            "claims": [ClaimView.of(application.claim(name)) for name in draft.claim_ids],
             "undecided": [claim.id for claim in application.undecided],
-            "turned_down": [claim for claim in application.claims if not claim.passed],
+            "turned_down": [
+                ClaimView.of(claim) for claim in application.claims if not claim.passed
+            ],
             "left_out": list(application.left_out),
             "gaps": list(application.gaps),
             "company": application.company,

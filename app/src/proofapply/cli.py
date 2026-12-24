@@ -6,6 +6,7 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from importlib.util import find_spec
 from pathlib import Path
 
 from proofapply_verifier import GitError
@@ -16,6 +17,7 @@ from .application import Application, NotApprovedError
 from .ask import ChatModel
 from .export import export
 from .flow import open_projects, prepare
+from .ledger import passages
 from .profile import load_profile
 from .search import Search, Tavily
 
@@ -58,7 +60,20 @@ def _parser() -> argparse.ArgumentParser:
         "--data", type=Path, default=Path("proofapply.db"), help="where your work is saved"
     )
     serve.add_argument("--site", type=Path, default=_SITE, help="the built website")
+    _add_hosted(commands)
     return parser
+
+
+def _add_hosted(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Only if the parts for many students are installed. One computer does not need them."""
+    if find_spec("psycopg") is None:
+        return
+    from .hosted.cli import add_commands, add_host_options
+
+    host = commands.add_parser("host", help="run the website for many students")
+    _add_models(host)
+    add_host_options(host, _SITE)
+    add_commands(commands)
 
 
 def _add_models(parser: argparse.ArgumentParser) -> None:
@@ -70,13 +85,26 @@ def _add_models(parser: argparse.ArgumentParser) -> None:
 
 def main(arguments: Sequence[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
-    run = {"draft": _draft, "review": _review, "export": _export, "serve": _serve}[options.command]
     try:
-        run(options)
+        _run(options)
     except (ChatError, GitError, NotApprovedError, OSError, ValueError) as error:
         print(f"Error: {_printable(str(error))}", file=sys.stderr)
         return 2
     return 0
+
+
+def _run(options: argparse.Namespace) -> None:
+    ours = {"draft": _draft, "review": _review, "export": _export, "serve": _serve}
+    if options.command in ours:
+        ours[options.command](options)
+        return
+    from .hosted import cli as hosted
+
+    if options.command == "host":
+        _check_site(options.site)
+        hosted.host(options, lambda: _models(options), _search())
+    else:
+        {"database": hosted.database, "invites": hosted.invites}[options.command](options)
 
 
 def _draft(options: argparse.Namespace) -> None:
@@ -132,14 +160,18 @@ def _serve(options: argparse.Namespace) -> None:
     from .graph import Tools
     from .web import create_app
 
-    if not (options.site / "index.html").is_file():
-        raise ValueError(f"No website in {options.site}. Build it first: see web/README.md")
+    _check_site(options.site)
     _models(options)  # Fail now if an address is wrong.
     app = create_app(
         options.data, lambda tell: Tools(*_models(options), tell, search=_search()), options.site
     )
     print(f"Open http://127.0.0.1:{options.port}")
     uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning")
+
+
+def _check_site(site: Path) -> None:
+    if not (site / "index.html").is_file():
+        raise ValueError(f"No website in {site}. Build it first: see web/README.md")
 
 
 def _review(options: argparse.Namespace) -> None:
@@ -150,9 +182,10 @@ def _review(options: argparse.Namespace) -> None:
         print(f"  Result: {claim.verdict} ({_printable(claim.reason)})")
         if claim.role:
             print(f"  Your part: {claim.role}")
-        for place in claim.evidence:
-            print(f"    {_printable(place.link or f'{place.path}:{place.line}')}")
-            print(f"      {_printable(place.text)}")
+        for passage in passages(claim.evidence):
+            print(f"    {_printable(passage.link or passage.where)}")
+            for line in passage.text.splitlines():
+                print(f"      {_printable(line)}")
         yes = input("Is this true, and can you explain it in an interview? [y/N] ")
         if yes.strip().lower() in ("y", "yes"):
             application = application.approve(claim.id)

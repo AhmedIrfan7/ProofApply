@@ -15,4 +15,4 @@ Then start the app from the `app` folder and open the address it prints:
 uv run proofapply serve --model gemma4:e4b
 ```
 
-**This is for one person on their own computer.** There are no accounts yet, so it only answers requests from the same computer.
+The same pages also work for the [hosted version](../docs/hosting.md). They ask the API which one it is, and show the sign-in only there.

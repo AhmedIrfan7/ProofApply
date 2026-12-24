@@ -8,23 +8,15 @@ export type Need = {
   technologies: string[];
 };
 
-export type Place = {
-  path: string;
-  cell: number | null;
-  line: number;
-  text: string;
-  link: string | null;
-};
+export type Passage = { where: string; text: string; link: string | null };
 
 export type Claim = {
   id: string;
   project: string;
   text: string;
-  needs: string[];
-  verdict: string;
   reason: string;
   role: string | null;
-  evidence: Place[];
+  passages: Passage[];
 };
 
 export type Skill = { technology: string; project: string; path: string; link: string | null };
@@ -87,6 +79,28 @@ export type Summary = {
 
 export type Details = { profile: Profile; repositories: string[] };
 
+/** Who is signed in. On your own computer there are no accounts. */
+export type Me =
+  | { hosted: false }
+  | {
+      hosted: true;
+      services: string[];
+      login: string | null;
+      name: string;
+      emails: string[];
+      repositories: string[];
+      /** Free applications that are left. Null without an invite. */
+      free: number | null;
+    };
+
+export type OwnKey = { service: string; model: string; key: string };
+
+/** Only here, in the memory of this page. Closing or reloading the page forgets it. */
+let ownKey: OwnKey | null = null;
+export const setOwnKey = (key: OwnKey | null) => {
+  ownKey = key;
+};
+
 const BASE = "/api/applications";
 
 async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
@@ -102,7 +116,7 @@ async function send<T>(address: string, body?: unknown, method = "POST"): Promis
         ? undefined
         : {
             method,
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...keyHeaders(address) },
             body: JSON.stringify(body),
           },
     );
@@ -113,6 +127,12 @@ async function send<T>(address: string, body?: unknown, method = "POST"): Promis
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) throw new Error(explain(data?.detail));
   return data as T;
+}
+
+/** The key goes along only where an AI model is asked. */
+function keyHeaders(address: string): Record<string, string> {
+  if (!ownKey || !/(applications|needs|retry|screenshots)$/.test(address)) return {};
+  return { "X-Service": ownKey.service, "X-Model": ownKey.model, "X-Own-Key": ownKey.key };
 }
 
 /** The server sends either a sentence or a list of fields that are wrong. */
@@ -130,6 +150,10 @@ function explain(detail: unknown): string {
   return "Something went wrong";
 }
 
+export const me = () => send<Me>("/api/me");
+export const signOut = () => send<null>("/api/sign-out", {});
+export const sendInvite = (code: string) => send<null>("/api/invite", { code });
+export const deleteEverything = () => send<null>("/api/me", {}, "DELETE");
 export const lastDetails = () => send<Details | null>("/api/details");
 export const readPictures = (pictures: string[]) =>
   send<{ post: string }>("/api/screenshots", { pictures });

@@ -29,13 +29,20 @@ class ChatModel:
     model: str
     url: str = LOCAL
     key: str | None = field(default=None, repr=False)
+    most_tokens: int | None = None
     tokens_in: int = field(default=0, init=False)
     tokens_out: int = field(default=0, init=False)
 
     def __call__[T: Reply](
         self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
     ) -> T:
-        chat = Chat(self.model, shape.model_json_schema(), self.url, self.key)
+        chat = Chat(
+            self.model,
+            shape.model_json_schema(),
+            self.url,
+            self.key,
+            most_tokens=self.most_tokens,
+        )
         try:
             for _ in range(_TRIES):
                 try:

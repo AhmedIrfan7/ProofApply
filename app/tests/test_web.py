@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import threading
 import time
@@ -246,6 +247,46 @@ def test_running_work_cannot_be_deleted(make_project, tmp_path: Path) -> None:
         assert server.client.delete(f"/api/applications/{name}").status_code == 409
         go.set()
         assert server.wait(name)["status"] == "confirm needs"
+
+
+def test_waiting_work_survives_a_stop(make_project, tmp_path: Path) -> None:
+    go, project, database = threading.Event(), make_project(), tmp_path / "work.db"
+
+    class Waiting(Script):
+        def __call__(self, *question: Any) -> Any:
+            go.wait(10)
+            return super().__call__(*question)
+
+    first = Server(database, project, Waiting(*script(LIMIT).answers))
+    with first.client:
+        names = [first.post("", NEW).json()["id"] for _ in range(2)]
+        threading.Timer(0.2, go.set).start()  # The second one never gets its turn.
+    second = Server(database, project, script(LIMIT))
+    with second.client:
+        shown = {
+            item["id"]: item["status"] for item in second.client.get("/api/applications").json()
+        }
+        assert shown == {names[0]: "confirm needs", names[1]: "failed"}
+        assert second.post(f"/{names[1]}/retry").status_code == 202
+        assert second.wait(names[1])["status"] == "confirm needs"
+
+
+def test_only_our_own_scripts_may_run(make_project, tmp_path: Path) -> None:
+    site = tmp_path / "site"
+    (site / "privacy").mkdir(parents=True)
+    (site / "index.html").write_text('<script src="/a.js"></script><script id="x">one()</script>')
+    (site / "privacy" / "index.html").write_text("<script>two()</script>")
+    client = TestClient(
+        create_app(tmp_path / "work.db", lambda tell: Tools(script(), judge, tell), site),
+        base_url="http://127.0.0.1",
+    )
+    with client:
+        policy = client.get("/privacy/").headers["content-security-policy"]
+    rule = next(part for part in policy.split("; ") if part.startswith("script-src"))
+    hashes = [
+        base64.b64encode(hashlib.sha256(text).digest()).decode() for text in (b"one()", b"two()")
+    ]
+    assert rule == "script-src 'self' " + " ".join(sorted(f"'sha256-{item}'" for item in hashes))
 
 
 NEWS = Page(

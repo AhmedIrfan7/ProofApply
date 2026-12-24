@@ -10,10 +10,12 @@ from functools import partial
 from pathlib import Path
 
 from proofapply_verifier import Ask, Repo, has_commits
+from proofapply_verifier.chat import Chat
+from pydantic import BaseModel
 
-from .apart import Tell, run_apart
+from .apart import Bounds, Tell, run_apart
 from .application import Application
-from .ask import AskModel
+from .ask import AskModel, ChatModel
 from .investigate import Budget, investigate
 from .job import Job, read_job
 from .ledger import Ledger, Project, find_skills
@@ -57,10 +59,47 @@ def collect_apart(
     judge: Ask,
     budget: Budget | None,
     tell: Tell,
+    *,
+    bounds: Bounds | None = None,
 ) -> Ledger:
     """Copy the projects and work on them in a separate process with hard limits."""
+    heard: list[_Used] = []
+
+    def hear(text: str) -> None:
+        if text.startswith(_USED):
+            heard.append(_Used.model_validate_json(text.removeprefix(_USED)))
+        else:
+            tell(text)
+
     work = partial(_collect, job, profile, addresses, ask, judge, budget)
-    return Ledger.model_validate_json(run_apart(work, tell))
+    try:
+        return Ledger.model_validate_json(run_apart(work, hear, bounds))
+    finally:
+        # The other process had copies of the two models, so ours have counted nothing yet.
+        used = heard[-1] if heard else _MOST_USED
+        for model, tokens in ((ask, used.ask), (judge, used.judge)):
+            if isinstance(model, ChatModel | Chat):
+                model.tokens_in += tokens[0]
+                model.tokens_out += tokens[1]
+
+
+class _Used(BaseModel):
+    """Tokens in and out."""
+
+    ask: tuple[int, int]
+    judge: tuple[int, int]
+
+    @classmethod
+    def by(cls, ask: object, judge: object) -> _Used:
+        def count(model: object) -> tuple[int, int]:
+            return getattr(model, "tokens_in", 0), getattr(model, "tokens_out", 0)
+
+        return cls(ask=count(ask), judge=count(judge))
+
+
+_USED = "\0used "
+_MOST_USED = _Used(ask=(150_000, 50_000), judge=(150_000, 50_000))
+"""When the process was stopped before it could tell us. Better too much than too little."""
 
 
 def _collect(
@@ -72,9 +111,18 @@ def _collect(
     budget: Budget | None,
     tell: Tell,
 ) -> str:
-    tell("Copying the projects")
-    with open_projects(addresses) as projects:
-        return collect(job, profile, projects, ask, judge, budget, tell).model_dump_json()
+    before = _Used.by(ask, judge)
+    try:
+        tell("Copying the projects")
+        with open_projects(addresses) as projects:
+            return collect(job, profile, projects, ask, judge, budget, tell).model_dump_json()
+    finally:
+        after = _Used.by(ask, judge)
+        new = _Used(
+            ask=(after.ask[0] - before.ask[0], after.ask[1] - before.ask[1]),
+            judge=(after.judge[0] - before.judge[0], after.judge[1] - before.judge[1]),
+        )
+        tell(_USED + new.model_dump_json())
 
 
 def prepare(

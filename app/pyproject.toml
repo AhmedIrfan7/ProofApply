@@ -20,6 +20,12 @@ dependencies = [
 [project.scripts]
 proofapply = "proofapply.cli:main"
 
+[project.optional-dependencies]
+hosted = [
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "psycopg[binary,pool]>=3.3.11",
+]
+
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",

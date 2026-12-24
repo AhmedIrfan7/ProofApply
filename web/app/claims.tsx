@@ -99,13 +99,10 @@ function ClaimText({ claim }: { claim: Claim }) {
         {claim.role && `. Your part: ${claim.role}`}
       </p>
       <ul className="code">
-        {claim.evidence.map((place) => (
-          <li key={`${place.path} ${place.cell} ${place.line}`}>
-            <SafeLink href={place.link}>
-              {place.path}
-              {place.cell !== null && `, cell ${place.cell}`}, line {place.line}
-            </SafeLink>
-            <pre>{place.text}</pre>
+        {claim.passages.map((passage) => (
+          <li key={passage.where}>
+            <SafeLink href={passage.link}>{passage.where}</SafeLink>
+            <pre>{passage.text}</pre>
           </li>
         ))}
       </ul>

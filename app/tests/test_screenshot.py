@@ -57,7 +57,7 @@ def test_ai_is_not_read_as_a_name(seen: str, meant: str | None) -> None:
         ([], "Choose 1 to 8 pictures"),
         ([PNG] * (MAX_PICTURES + 1), "Choose 1 to 8 pictures"),
         ([PNG, b"<svg onload='x()'/>"], "Only PNG and JPEG"),
-        ([JPEG + b"x" * MAX_PICTURE_BYTES], "at most 3 MB"),
+        ([JPEG + b"x" * MAX_PICTURE_BYTES], "at most 2 MB"),
     ],
 )
 def test_bad_pictures_never_reach_the_model(pictures: list[bytes], problem: str) -> None:
