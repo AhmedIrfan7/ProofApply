@@ -27,7 +27,7 @@ from proofapply_verifier import (
     verify_claim,
 )
 from proofapply_verifier.chat import LOCAL, Chat, ChatError
-from proofapply_verifier.technologies import known_technologies
+from proofapply_verifier.technologies import technologies_in
 from proofapply_verifier.verify import ANSWER_SCHEMA
 
 from claims import Claim, Project, load
@@ -84,18 +84,11 @@ def open_project(project: Project, folder: Path) -> Repo:
     return Repo.open(path, project.commit)
 
 
-def named_technologies(text: str) -> Iterator[str]:
-    for name in known_technologies():
-        word = name.removesuffix(" SDK").removesuffix(" client")
-        if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text, re.IGNORECASE):
-            yield name
-
-
 def check(repo: Repo, claim: Claim) -> Verdict | None:
     """Verified only if every technology that the claim names is verified."""
     if claim.type != "technology":
         return None
-    verdicts = [check_technology(repo, name).verdict for name in named_technologies(claim.text)]
+    verdicts = [check_technology(repo, name).verdict for name in technologies_in(claim.text)]
     if not verdicts:
         return None
     return next((v for v in verdicts if v is not Verdict.VERIFIED), Verdict.VERIFIED)
@@ -121,7 +114,7 @@ def judge(repo: Repo, index: Index, claim: Claim, ask: Ask) -> tuple[ClaimResult
         replies.append(ask(instructions, message))
         return replies[-1]
 
-    tools = list(named_technologies(claim.text)) if claim.type == "technology" else []
+    tools = technologies_in(claim.text) if claim.type == "technology" else ()
     result = verify_claim(repo, index, claim.text, listen, technologies=tools)
     if not replies:
         # A fixed rule answered first. Ask anyway, to see what the model would have said.

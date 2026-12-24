@@ -1,11 +1,11 @@
 """Checks technical claims against real code at a fixed commit."""
 
-from .authorship import Authorship, Candidate, Role
+from .authorship import Authorship, Candidate, Role, has_commits
 from .check import Reason, TechnologyResult, Verdict, check_technology
 from .gitrepo import GitError, Limits, Repo
 from .index import Hit, Index, Piece, PieceKind, build_index
 from .technologies import UnknownTechnologyError
-from .verify import Ask, ClaimReason, ClaimResult, Proof, verify_claim
+from .verify import Ask, ClaimReason, ClaimResult, Proof, show_code, verify_claim
 
 __all__ = [
     "Ask",
@@ -28,5 +28,7 @@ __all__ = [
     "Verdict",
     "build_index",
     "check_technology",
+    "has_commits",
+    "show_code",
     "verify_claim",
 ]

@@ -1,0 +1,194 @@
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from conftest import APP, LIMIT, POST, Script, judge
+from proofapply_verifier import Role
+from pypdf import PdfReader
+
+from proofapply import cli
+from proofapply.application import Application, NotApprovedError
+from proofapply.export import LINKEDIN_LIMIT, export
+from proofapply.flow import NoCommitsError, open_projects, prepare
+from proofapply.job import Need
+from proofapply.profile import load_profile
+
+
+def script(*claims: str) -> Script:
+    ideas = [{"project": "sara/demo", "claim": text, "needs": ["N1"]} for text in claims]
+    return Script(
+        {
+            "title": "Junior AI Engineer",
+            "company": "Acme Labs",
+            "needs": [
+                {
+                    "summary": "APIs",
+                    "quote": "build APIs with FastAPI",
+                    "required": True,
+                    "technologies": ["FastAPI"],
+                }
+            ],
+        },
+        {
+            "claims": [],
+            "searches": [{"project": "sara/demo", "words": "limit"}],
+            "finished": False,
+        },
+        {"claims": ideas, "searches": [], "finished": False},
+        {"claims": [], "searches": [], "finished": True},
+        {
+            "projects": [{"project": "sara/demo", "claims": ["C1", "C2"]}],
+            "skills": ["FastAPI"],
+            "email_claims": ["C1"],
+            "opening": "Agents that people can trust are worth building.",
+        },
+    )
+
+
+@pytest.fixture
+def application(make_project, profile) -> Application:
+    model = script(LIMIT, 'Raises an error with "too many requests" #link("x")[*y*].')
+    return prepare(POST, profile, [make_project()], model, judge)
+
+
+def text_of(pdf: bytes) -> str:
+    return " ".join("".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages).split())
+
+
+def approve_all(application: Application) -> Application:
+    for name in application.draft.claim_ids:
+        application = application.approve(name)
+    return application
+
+
+def test_nothing_is_exported_without_approval(application: Application) -> None:
+    assert [claim.id for claim in application.undecided] == ["C1", "C2"]
+    with pytest.raises(NotApprovedError, match="C1, C2"):
+        export(application)
+    with pytest.raises(NotApprovedError, match="C2"):
+        export(application.approve("C1"))
+
+
+def test_approved_application_is_exported(application: Application) -> None:
+    files = export(approve_all(application))
+    cv = text_of(files["cv.pdf"])
+    for text in ("Sara Khan", LIMIT, "FastAPI", "BS Computer Science", "github.com/sara/demo"):
+        assert text in cv
+    # Text from code or a model is never treated as layout.
+    assert '#link("x")[*y*]' in cv
+    report = text_of(files["evidence.pdf"])
+    assert "MAX_REQUESTS = 10" in report
+    assert "We did not check them" in report
+    email = files["email.txt"].decode()
+    assert email.startswith("Subject: Application for Junior AI Engineer: Sara Khan\n")
+    assert f"- demo: {LIMIT}\n  https://github.com/sara/demo/blob/" in email
+    assert "My project demo limits each user to 10 requests." in files["linkedin.txt"].decode()
+    assert len(files["linkedin.txt"].decode()) <= LINKEDIN_LIMIT
+
+
+def test_rejected_claim_disappears_everywhere(application: Application) -> None:
+    files = export(application.approve("C2").reject("C1"))
+    assert LIMIT not in text_of(files["cv.pdf"]) + text_of(files["evidence.pdf"])
+    texts = files["email.txt"].decode() + files["linkedin.txt"].decode()
+    assert LIMIT.lower() not in texts.lower()
+
+
+def test_student_hears_what_the_application_does_not_show(make_project, profile) -> None:
+    def need(number: int, *technologies: str) -> Need:
+        name = f"N{number}"
+        return Need(id=name, summary=name, quote="x", required=True, technologies=technologies)
+
+    needs = (need(1), need(2, "redis", "Kafka"), need(3, "FAISS"), need(4))
+    app = APP + "\n\nimport redis\n\nstore = redis.Redis()\n"
+    application = prepare(POST, profile, [make_project(app__py=app)], script(LIMIT), judge)
+    application = application.model_copy(
+        update={"job": application.job.model_copy(update={"needs": needs})}
+    )
+    assert "Redis" in {skill.technology for skill in application.skills}
+    assert [need.id for need in application.gaps] == ["N3", "N4"]
+    assert [need.id for need in application.reject("C1").gaps] == ["N1", "N3", "N4"]
+
+
+def test_an_approval_is_only_for_what_was_shown(application: Application, tmp_path: Path) -> None:
+    approved = approve_all(application)
+    path = tmp_path / "application.json"
+    approved.save(path)
+    assert Application.load(path) == approved
+
+    path.write_text(path.read_text().replace(LIMIT, "Limits each user to 99 requests."))
+    with pytest.raises(NotApprovedError, match="C1"):
+        export(Application.load(path))
+
+
+def test_claims_that_did_not_pass_cannot_be_approved(make_project, profile) -> None:
+    model = script("Limits each user to 50 requests.", LIMIT)
+    application = prepare(POST, profile, [make_project()], model, judge)
+    assert application.draft.claim_ids == ("C2",)
+    with pytest.raises(NotApprovedError, match="did not pass"):
+        application.approve("C1")
+
+
+def test_projects_without_your_commits_are_left_out(make_project, profile) -> None:
+    mine, other = make_project(), make_project("bilal/other", email="bilal@example.com")
+    application = prepare(POST, profile, [other, mine], script(LIMIT), judge)
+    assert application.left_out == ("bilal/other",)
+    assert application.draft.claim_ids == ("C1",)
+    with pytest.raises(NoCommitsError, match="We found no commits by you"):
+        prepare(POST, profile, [other], script(LIMIT), judge)
+
+
+def test_contributor_is_named_as_one(make_project, profile) -> None:
+    project = make_project(app__py=APP)
+    application = approve_all(prepare(POST, profile, [project], script(LIMIT), judge))
+    claims = tuple(
+        claim.model_copy(update={"role": Role.CONTRIBUTED}) for claim in application.claims
+    )
+    application = approve_all(application.model_copy(update={"claims": claims}))
+    files = export(application)
+    assert "(Contributor)" in text_of(files["cv.pdf"])
+    assert "I contributed to this" in files["email.txt"].decode()
+    assert "which I contributed to" in files["linkedin.txt"].decode()
+
+
+PROFILE = """
+name = "Sara Khan"
+email = "sara.khan@example.com"
+links = ["https://github.com/sara"]
+github_login = "sara"
+"""
+
+
+def test_profile_is_checked(tmp_path: Path) -> None:
+    path = tmp_path / "me.toml"
+    path.write_text(PROFILE)
+    assert load_profile(path).github_login == "sara"
+    for wrong in (
+        PROFILE.replace("https://", "http://"),
+        PROFILE.replace("github_login", "github_name"),
+        PROFILE.replace('github_login = "sara"', ""),
+    ):
+        path.write_text(wrong)
+        with pytest.raises(ValueError):
+            load_profile(path)
+
+
+@pytest.mark.parametrize("addresses", [[], [f"https://github.com/a/{n}" for n in range(9)]])
+def test_number_of_projects_is_limited(addresses: list[str]) -> None:
+    with pytest.raises(ValueError, match="Choose 1 to 8"), open_projects(addresses):
+        pass
+
+
+def test_review_and_export_from_the_command_line(
+    application: Application, tmp_path: Path, monkeypatch, capsys
+) -> None:
+    application.save(tmp_path / "application.json")
+    assert cli.main(["export", str(tmp_path)]) == 2
+    assert "Approve or reject" in capsys.readouterr().err
+
+    answers = iter(["y", ""])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert cli.main(["review", str(tmp_path)]) == 0
+    assert "MAX_REQUESTS = 10" in capsys.readouterr().out
+    assert cli.main(["export", str(tmp_path)]) == 0
+    names = {path.name for path in tmp_path.iterdir() if path.is_file()}
+    assert names >= {"cv.pdf", "email.txt", "evidence.pdf", "linkedin.txt"}

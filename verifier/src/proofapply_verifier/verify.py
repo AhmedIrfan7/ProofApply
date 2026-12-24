@@ -220,7 +220,7 @@ def verify_claim(
     lines = _find_quotes(answer.quotes, shown)
     if not lines:
         return result(Verdict.UNCHECKED, ClaimReason.BAD_QUOTE, explanation=said)
-    proof = [_proof(repo, line) for line in lines]
+    proof = [_proof(repo, line) for line in _with_names(claim, lines, shown)]
     if candidate:
         authorship = _who_wrote(repo, lines, candidate)
         if problem := _AUTHOR_PROBLEMS.get(authorship.role):
@@ -297,9 +297,22 @@ def _best_window(rows: list[_Line], wanted: set[str]) -> list[_Line]:
     return [*rows[:1], *rows[max(best, 1) : best + _MAX_LINES]]
 
 
+def show_code(hits: Sequence[Hit], about: str) -> str:
+    """Code that is safe to show to a model: no comments, and no secrets we recognise.
+
+    Text inside the code can still try to give the model instructions.
+    """
+    return "\n".join(_numbered(_choose(hits, about))).strip()
+
+
 def _message(claim: str, shown: Sequence[_Line]) -> str:
+    code = _numbered(shown)
+    return "\n".join([f"Claim: {claim}", "", "Code:", *code, "", f"Claim to check: {claim}"])
+
+
+def _numbered(shown: Sequence[_Line]) -> list[str]:
     """Every line of code gets a number, so code cannot pass itself off as our own text."""
-    parts = [f"Claim: {claim}", "", "Code:"]
+    parts: list[str] = []
     previous: Piece | None = None
     for number, line in enumerate(shown, start=1):
         piece = line.piece
@@ -312,7 +325,7 @@ def _message(claim: str, shown: Sequence[_Line]) -> str:
             parts += ["", "--- " + "; ".join(about)]
             previous = piece
         parts.append(f"{number}| {line.text}")
-    return "\n".join([*parts, "", f"Claim to check: {claim}"])
+    return parts
 
 
 # What the model answered
@@ -476,6 +489,26 @@ def _missing_name(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) ->
         ]
     )
     known = _letters(seen)
+    return next((word for word, name in _names(claim) if name not in known), None)
+
+
+def _with_names(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> list[_Line]:
+    """The quoted lines, and the lines next to them that hold a name from the claim.
+
+    Only for the reader. The rules look at what the model really quoted.
+    """
+    chosen = {id(line) for line in lines}
+    cited = {id(line.piece) for line in lines}
+    nearby = [line for line in shown if id(line.piece) in cited]
+    for _, name in _names(claim):
+        holding = [line for line in nearby if name in _letters(line.text)]
+        if holding and not any(id(line) in chosen for line in holding):
+            chosen.add(id(holding[0]))
+    return [line for line in shown if id(line) in chosen]
+
+
+def _names(claim: str) -> Iterator[tuple[str, str]]:
+    """Every name in the claim, as written and in plain letters."""
     for match in _WORD.finditer(claim):
         word = match[0].removesuffix("'s").rstrip(".'")
         starts_sentence = match.start() == 0 or claim[: match.start()].rstrip().endswith(".")
@@ -483,10 +516,7 @@ def _missing_name(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) ->
         has_capital = any(character.isupper() for character in capitals)
         if word.lower() in _GENERIC or not (has_capital or word.lower() in _SMALL_NAMES):
             continue
-        name = re.sub(r"(?<=[A-Z]{2})s$", "", word)
-        if _letters(name) not in known:
-            return word
-    return None
+        yield word, _letters(re.sub(r"(?<=[A-Z]{2})s$", "", word))
 
 
 def _letters(text: str) -> str:

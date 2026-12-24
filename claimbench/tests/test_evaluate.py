@@ -12,7 +12,6 @@ from evaluate import (
     Row,
     SavedAnswers,
     measure,
-    named_technologies,
     report,
     report_comparison,
     report_verifier,
@@ -97,19 +96,6 @@ def test_report_counts_both_kinds_of_mistake() -> None:
     assert "False claims let through:   1 of 1" in text
     assert "True claims not verified:   1 of 2" in text
     assert "all            0    0    1    1   of 2" in text
-
-
-@pytest.mark.parametrize(
-    ("text", "names"),
-    [
-        ("Talks to models with OpenAI's SDK.", ["OpenAI SDK"]),
-        ("Counts requests in Redis.", ["Redis client"]),
-        ("Uses LangGraph and langchain.", ["LangChain", "LangGraph"]),
-        ("Uses Kafka.", []),
-    ],
-)
-def test_technologies_named_in_a_claim(text: str, names: list[str]) -> None:
-    assert list(named_technologies(text)) == names
 
 
 def test_full_verifier_is_measured(project: Project, tmp_path: Path) -> None:

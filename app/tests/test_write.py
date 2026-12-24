@@ -1,0 +1,119 @@
+import pytest
+from conftest import Script
+from proofapply_verifier import Role, Verdict
+
+from proofapply.job import Job, Need
+from proofapply.ledger import Claim, Ledger, Place, Skill
+from proofapply.write import says_nothing_about_the_student, write
+
+JOB = Job(title="AI Engineer", company="Acme Labs", needs=())
+
+
+def claim(id: str, project: str = "sara/demo", passed: bool = True, needs: str = "") -> Claim:
+    return Claim(
+        id=id,
+        project=project,
+        text=f"Does {id}.",
+        needs=tuple(needs.split()),
+        commit="a" * 40,
+        verdict=Verdict.REVIEW,
+        reason="",
+        passed=passed,
+        role=Role.BUILT,
+        evidence=(Place(path="a.py", cell=None, line=1, text="x", link=None),),
+        explanation=None,
+    )
+
+
+SKILL = Skill(
+    technology="FastAPI", project="sara/demo", commit="a" * 40, role=None, path="a.py", link=None
+)
+
+
+def plan(**changes: object) -> dict[str, object]:
+    return {"projects": [], "skills": [], "email_claims": [], "opening": ""} | changes
+
+
+def test_writer_can_only_choose_checked_claims() -> None:
+    ledger = Ledger([claim("C1"), claim("C2", "sara/two"), claim("C3", passed=False)], [SKILL])
+    draft = write(
+        JOB,
+        ledger,
+        Script(
+            plan(
+                projects=[
+                    {"project": "sara/two", "claims": ["C2", "C2", "C1", "C3", "C99"]},
+                    {"project": "made/up", "claims": ["C1"]},
+                ],
+                skills=["Kubernetes", "FastAPI"],
+                email_claims=["C3", "C1", "C2"],
+                opening="Your work on search tools for hospitals looks useful.",
+            )
+        ),
+    )
+    assert draft.claim_ids == ("C2",)
+    assert draft.skills == ("FastAPI",)
+    assert draft.email_claims == ("C2",)
+    assert draft.opening
+
+
+def test_useless_choice_falls_back_to_the_claims_in_order() -> None:
+    ledger = Ledger([claim(f"C{n}") for n in range(1, 9)], [])
+    draft = write(JOB, ledger, Script(plan(opening="I have 5 years of experience.")))
+    assert draft.claim_ids == ("C1", "C2", "C3", "C4", "C5", "C6")
+    assert draft.email_claims == ("C1", "C2", "C3")
+    assert draft.opening == ""
+
+
+def test_checked_claims_fill_the_needs_that_the_model_forgot() -> None:
+    needs = [
+        Need(id=f"N{n}", summary="x", quote="x", required=True, technologies=())
+        for n in range(1, 5)
+    ]
+    claims = [
+        claim("C1", needs="N1"),
+        claim("C2", needs="N1"),
+        claim("C3", passed=False, needs="N2"),
+        claim("C4", needs="N2 N3"),
+        claim("C5", "sara/two", needs="N3"),
+        claim("C6", "sara/two", needs="N4"),
+    ]
+    choice = plan(projects=[{"project": "sara/demo", "claims": ["C1"]}])
+    job = JOB.model_copy(update={"needs": tuple(needs)})
+    draft = write(job, Ledger(claims, []), Script(choice))
+    assert {item.project: item.claims for item in draft.projects} == {
+        "sara/demo": ("C1", "C4"),
+        "sara/two": ("C6",),
+    }
+
+
+def test_nothing_to_choose_from_asks_no_model() -> None:
+    draft = write(JOB, Ledger([claim("C1", passed=False)], [SKILL]), Script())
+    assert (draft.claim_ids, draft.skills) == ((), ("FastAPI",))
+
+
+def test_dropping_claims_removes_empty_projects() -> None:
+    ledger = Ledger([claim("C1"), claim("C2", "sara/two")], [])
+    draft = write(JOB, ledger, Script(plan())).without(["C2"])
+    assert [item.project for item in draft.projects] == ["sara/demo"]
+    assert draft.email_claims == ("C1",)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "safe"),
+    [
+        ("Making hospital records easy to search is a problem worth solving.", True),
+        ("The AI Engineer role at Acme Labs combines research and real products.", True),
+        ("I have strong Python skills.", False),
+        ("I built three agents.", False),
+        ("My background fits this role.", False),
+        ("The focus on LangGraph agents is exciting.", False),
+        ("Serving 2 million users is exciting.", False),
+        ("The partnership with Google is exciting.", False),
+        ("See https://example.com for more.", False),
+        ("", False),
+        ("word " * 40, False),
+    ],
+)
+def test_free_sentence_may_not_talk_about_the_student(sentence: str, safe: bool) -> None:
+    assert says_nothing_about_the_student(sentence, JOB) is safe

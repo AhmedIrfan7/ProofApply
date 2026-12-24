@@ -1,0 +1,171 @@
+import { type FormEvent, useState } from "react";
+import { type Entry, start } from "./api";
+
+const lines = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const EMPTY: Entry = { title: "", place: "", dates: "", details: [] };
+
+export function StartForm({ onStart }: { onStart: (id: string) => void }) {
+  const [education, setEducation] = useState<Entry[]>([EMPTY]);
+  const [experience, setExperience] = useState<Entry[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const read = (name: string) => String(form.get(name) ?? "").trim();
+    const filled = (entries: Entry[]) => entries.filter((entry) => entry.title.trim());
+    setBusy(true);
+    setError("");
+    try {
+      const { id } = await start(
+        read("post"),
+        {
+          name: read("name"),
+          email: read("email"),
+          phone: read("phone") || null,
+          location: read("location") || null,
+          links: lines(read("links")),
+          education: filled(education),
+          experience: filled(experience),
+          other_skills: lines(read("skills")),
+          commit_emails: lines(read("commits")),
+          github_login: read("login") || null,
+        },
+        lines(read("repositories")),
+      );
+      onStart(id);
+    } catch (problem) {
+      setError((problem as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <h1>Start an application</h1>
+      <Field label="Job post" hint="Paste the whole text.">
+        <textarea name="post" required rows={10} maxLength={20000} />
+      </Field>
+      <Field label="Your projects" hint="Public GitHub addresses, one per line, up to 8.">
+        <textarea
+          name="repositories"
+          required
+          rows={3}
+          placeholder="https://github.com/you/project"
+        />
+      </Field>
+
+      <h2>Which commits are yours?</h2>
+      <p className="quiet">
+        We only use code that you worked on. These details never appear in your CV.
+      </p>
+      <div className="row">
+        <Field label="GitHub username">
+          <input name="login" required autoComplete="off" />
+        </Field>
+        <Field label="Email addresses you commit with" hint="One per line.">
+          <textarea name="commits" rows={2} />
+        </Field>
+      </div>
+
+      <h2>About you</h2>
+      <p className="quiet">We cannot check this part, so the evidence report says so.</p>
+      <div className="row">
+        <Field label="Name">
+          <input name="name" required autoComplete="name" />
+        </Field>
+        <Field label="Email">
+          <input name="email" type="email" required autoComplete="email" />
+        </Field>
+        <Field label="Phone (optional)">
+          <input name="phone" type="tel" autoComplete="tel" />
+        </Field>
+        <Field label="City (optional)">
+          <input name="location" autoComplete="address-level2" />
+        </Field>
+        <Field label="Links (optional)" hint="One per line, starting with https://">
+          <textarea name="links" rows={2} />
+        </Field>
+        <Field label="Other skills (optional)" hint="One per line, such as languages.">
+          <textarea name="skills" rows={2} />
+        </Field>
+      </div>
+      <Entries title="Education" entries={education} change={setEducation} />
+      <Entries title="Experience" entries={experience} change={setExperience} />
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy}>
+        {busy ? "Starting" : "Read the job post"}
+      </button>
+    </form>
+  );
+}
+
+function Field(props: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="field">
+      <span>{props.label}</span>
+      {props.hint && <small>{props.hint}</small>}
+      {props.children}
+    </label>
+  );
+}
+
+function Entries(props: {
+  title: string;
+  entries: Entry[];
+  change: (entries: Entry[]) => void;
+}) {
+  const { title, entries, change } = props;
+  const edit = (number: number, part: Partial<Entry>) =>
+    change(entries.map((entry, n) => (n === number ? { ...entry, ...part } : entry)));
+  return (
+    <fieldset>
+      <legend>{title}</legend>
+      {entries.map((entry, number) => (
+        <div className="row entry" key={number}>
+          <Field label={title === "Education" ? "Degree" : "Role"}>
+            <input
+              value={entry.title}
+              onChange={(event) => edit(number, { title: event.target.value })}
+            />
+          </Field>
+          <Field label={title === "Education" ? "University" : "Company"}>
+            <input
+              value={entry.place}
+              required={entry.title.trim() !== ""}
+              onChange={(event) => edit(number, { place: event.target.value })}
+            />
+          </Field>
+          <Field label="Dates">
+            <input
+              value={entry.dates}
+              required={entry.title.trim() !== ""}
+              onChange={(event) => edit(number, { dates: event.target.value })}
+            />
+          </Field>
+          <Field label="Details (optional)" hint="One per line.">
+            <textarea
+              rows={2}
+              defaultValue={entry.details.join("\n")}
+              onChange={(event) => edit(number, { details: lines(event.target.value) })}
+            />
+          </Field>
+        </div>
+      ))}
+      <button type="button" className="secondary" onClick={() => change([...entries, EMPTY])}>
+        Add {title.toLowerCase()}
+      </button>
+    </fieldset>
+  );
+}

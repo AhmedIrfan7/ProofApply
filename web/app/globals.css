@@ -1,0 +1,269 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fbfaf7, #17191c);
+  --card: light-dark(#ffffff, #202327);
+  --ink: light-dark(#1d2329, #e9e7e2);
+  --quiet: light-dark(#59636e, #a5adb5);
+  --line: light-dark(#d9d5cb, #393e44);
+  --accent: light-dark(#0f5c4c, #6fcfb6);
+  --on-accent: light-dark(#ffffff, #10201c);
+  --bad: light-dark(#a3271d, #ff9d90);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.55 system-ui, sans-serif;
+}
+
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 5rem;
+}
+
+header p {
+  margin: 0;
+  color: var(--quiet);
+}
+
+.brand {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+h1 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.6rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 2rem 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+.quiet,
+small {
+  color: var(--quiet);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 1.5rem 0 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.9rem;
+  list-style-position: inside;
+}
+
+.steps [aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.field {
+  display: block;
+  margin: 1rem 0;
+}
+
+.field span {
+  font-weight: 600;
+}
+
+.field small {
+  display: block;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0 1rem;
+}
+
+.entry {
+  border-bottom: 1px solid var(--line);
+}
+
+fieldset {
+  margin: 1.5rem 0;
+  padding: 0 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+
+fieldset > button {
+  margin-top: 1rem;
+}
+
+input:not([type="checkbox"]),
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+input:not([type="checkbox"]),
+select,
+textarea {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+button,
+.button {
+  display: inline-block;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.35rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+.secondary[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cards {
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.saved > div {
+  flex: 1 1 14rem;
+}
+
+.saved p {
+  margin: 0;
+}
+
+.choice {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.choice q {
+  display: block;
+  color: var(--quiet);
+}
+
+.tag {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  font-size: 0.8rem;
+}
+
+.claim {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.claim + p {
+  margin: 0.15rem 0 0.75rem;
+}
+
+.code {
+  padding: 0;
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+pre {
+  margin: 0.2rem 0 0.6rem;
+  overflow-x: auto;
+  font: 0.85rem/1.45 ui-monospace, monospace;
+}
+
+.letter {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--card);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answers,
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.progress {
+  font-size: 1.1rem;
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bad);
+  border-radius: 0.35rem;
+  color: var(--bad);
+}
+
+details {
+  margin-top: 2rem;
+}

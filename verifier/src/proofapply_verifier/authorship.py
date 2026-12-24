@@ -116,7 +116,7 @@ def check_authorship(
     if not own_commits and not own_lines:
         # Someone missing from the whole history probably commits with an address we were
         # not given. That is no reason to say that another person did the work.
-        role = Role.NOT_AUTHOR if _appears_in(repo, candidate) else Role.NOT_FOUND
+        role = Role.NOT_AUTHOR if has_commits(repo, candidate) else Role.NOT_FOUND
     elif _share(own_commits, len(commits)) and _share(len(own_lines), total_lines):
         role = Role.BUILT
     else:
@@ -125,7 +125,8 @@ def check_authorship(
     return result, own_lines
 
 
-def _appears_in(repo: Repo, candidate: Candidate) -> bool:
+def has_commits(repo: Repo, candidate: Candidate) -> bool:
+    """Whether any commit in the whole history is by this person."""
     emails = _parse_emails(repo.git("log", "--no-mailmap", _FORMAT, repo.commit))
     return any(candidate.wrote(email) for email in set(emails.values()))
 

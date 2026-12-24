@@ -2,9 +2,9 @@
 
 **Job applications you can defend in an interview.**
 
-ProofApply reads a job post, researches the company, and drafts a tailored CV, email and LinkedIn message. Every technical claim links to your code or is labelled self-reported.
+ProofApply reads a job post and drafts a tailored CV, email and LinkedIn message. Company research comes next. Every technical claim links to your code or is labelled self-reported.
 
-> **Status: early development.** The first pieces work from the command line: a [checker for technology claims, and one for all other claims](verifier/README.md) that uses an AI model on your own computer. The app itself does not exist yet. Closed beta planned for March 2027.
+> **Status: early development.** You can run a [first version of the app](app/README.md) on your own computer, with an AI model that also runs there. Its error rate is not measured yet, so read every claim before you use it. Closed beta planned for March 2027.
 
 ## Why
 
