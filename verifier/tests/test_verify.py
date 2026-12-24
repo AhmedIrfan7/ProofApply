@@ -113,6 +113,18 @@ def test_statement_quoted_as_one_line_is_found(make_repo) -> None:
         assert result.reason is ClaimReason.BAD_QUOTE
 
 
+def test_evidence_shows_the_function_of_a_decorator(make_repo) -> None:
+    code = "@retry(limit=3)\ndef send(request):\n    return post(request)\n"
+    result = verify(make_repo, "Retries", Model("supported", "@retry(limit=3)"), {"a.py": code})
+    assert [proof.line for proof in result.evidence] == [1, 2]
+
+
+def test_input_and_output_is_not_a_name(make_repo) -> None:
+    code = "def read_file(path):\n    return open_file(path)\n"
+    model = Model("supported", "return open_file(path)")
+    assert verify(make_repo, "Reads with file I/O", model, {"a.py": code}).passed
+
+
 def test_evidence_shows_the_line_that_holds_a_name(make_repo) -> None:
     url = '"kafka://localhost/events"'
     code = f"def connect():\n    url = (\n        {url}\n    )\n    open_queue(url)\n"

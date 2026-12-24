@@ -121,6 +121,14 @@ class Claim(_Record):
     evidence: tuple[Place, ...]
     explanation: str | None
 
+    @property
+    def part(self) -> str:
+        """What the student did, to follow "You" or "The applicant". Empty if nobody knows."""
+        return {
+            Role.BUILT: "wrote this code",
+            Role.CONTRIBUTED: "wrote a part of this code",
+        }.get(self.role or Role.UNKNOWN, "")
+
     @classmethod
     def record(cls, id: str, project: str, needs: Sequence[str], result: ClaimResult) -> Claim:
         reason = f"{result.reason}: {result.detail}" if result.detail else str(result.reason)

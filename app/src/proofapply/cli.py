@@ -19,6 +19,7 @@ from .export import export
 from .flow import open_projects, prepare
 from .ledger import passages
 from .profile import load_profile
+from .questions import ask_about
 from .search import Search, Tavily
 
 _STATE = "application.json"
@@ -177,15 +178,19 @@ def _check_site(site: Path) -> None:
 def _review(options: argparse.Namespace) -> None:
     path = options.folder / _STATE
     application = Application.load(path)
+    questions = ask_about(map(application.claim, application.draft.claim_ids))
     for claim in application.undecided:
         print(f"\n{claim.id}  {_printable(claim.project)}\n  {_printable(claim.text)}")
         print(f"  Result: {claim.verdict} ({_printable(claim.reason)})")
-        if claim.role:
-            print(f"  Your part: {claim.role}")
+        if claim.part:
+            print(f"  You {claim.part}")
         for passage in passages(claim.evidence):
             print(f"    {_printable(passage.link or passage.where)}")
             for line in passage.text.splitlines():
                 print(f"      {_printable(line)}")
+        print("  An interviewer could ask:")
+        for question in questions[claim.id]:
+            print(f"    {_printable(question)}")
         yes = input("Is this true, and can you explain it in an interview? [y/N] ")
         if yes.strip().lower() in ("y", "yes"):
             application = application.approve(claim.id)

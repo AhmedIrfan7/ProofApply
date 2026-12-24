@@ -9,7 +9,6 @@ from importlib import resources
 from typing import Any
 
 import typst
-from proofapply_verifier import Role
 from proofapply_verifier.technologies import LANGUAGES
 
 from .application import Application
@@ -20,10 +19,6 @@ from .write import wrote_all
 LINKEDIN_LIMIT = 300
 """The most characters LinkedIn allows in the note of an invitation."""
 _MAX_TECHNOLOGIES = 7
-_PARTS = {
-    Role.BUILT: "The applicant wrote this code",
-    Role.CONTRIBUTED: "The applicant wrote a part of this code",
-}
 
 
 def export(application: Application) -> dict[str, bytes]:
@@ -95,7 +90,7 @@ def _evidence(application: Application) -> dict[str, Any]:
                 "text": claim.text,
                 "project": claim.project,
                 "commit": claim.commit[:12],
-                "role": _PARTS.get(claim.role, "") if claim.role else "",
+                "role": f"The applicant {claim.part}" if claim.part else "",
                 "verdict": _verdict(claim),
                 "places": [
                     {"where": passage.where, "text": passage.text, "link": passage.link}

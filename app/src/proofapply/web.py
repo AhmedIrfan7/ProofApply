@@ -30,6 +30,7 @@ from .graph import Tools
 from .job import Job, Need
 from .ledger import Claim, Skill, passages
 from .profile import Profile
+from .questions import ask_about
 from .research import Company
 from .screenshot import MAX_PICTURES
 from .shelf import LocalShelf
@@ -100,21 +101,25 @@ class ClaimView(BaseModel):
     project: str
     text: str
     reason: str
-    role: str | None
+    part: str
+    """What the student did, to follow "You". Empty if nobody knows."""
     passages: list[PassageView]
+    questions: list[str]
+    """What an interviewer may ask about it. Only for claims in the draft."""
 
     @classmethod
-    def of(cls, claim: Claim) -> ClaimView:
+    def of(cls, claim: Claim, questions: Sequence[str] = ()) -> ClaimView:
         return cls(
             id=claim.id,
             project=claim.project,
             text=claim.text,
             reason=claim.reason,
-            role=claim.role,
+            part=claim.part,
             passages=[
                 PassageView(where=item.where, text=item.text, link=item.link)
                 for item in passages(claim.evidence)
             ],
+            questions=list(questions),
         )
 
 
@@ -350,9 +355,11 @@ def _view(view: View, rewrites_left: int | None) -> ApplicationView:
     draft = application.draft
     skills = {skill.technology: skill for skill in application.skills}
     ready = view.status is Status.READY
+    used = [application.claim(name) for name in draft.claim_ids]
+    questions = ask_about(used)
     return shown.model_copy(
         update={
-            "claims": [ClaimView.of(application.claim(name)) for name in draft.claim_ids],
+            "claims": [ClaimView.of(claim, questions[claim.id]) for claim in used],
             "undecided": [claim.id for claim in application.undecided],
             "waiting_opening": application.waiting_opening,
             "can_rewrite": bool(application.usable) and rewrites_left != 0,
