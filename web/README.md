@@ -1,6 +1,6 @@
 # Website
 
-The pages of ProofApply. They are built to plain files, which the [app](../app/README.md) serves together with its API.
+The pages of ProofApply. They are built to plain files, which the [app](../app/README.md#as-a-website) serves together with its API.
 
 You need Node.js 24 or newer.
 

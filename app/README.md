@@ -1,14 +1,39 @@
 # App
 
-Turns a job post and your public GitHub projects into a CV, an email, a LinkedIn message and an evidence report. It works from the command line for now. The website comes next.
+Turns a job post and your public GitHub projects into a CV, an email, a LinkedIn message and an evidence report. Use it as a [website on your own computer](#as-a-website) or [from the command line](#from-the-command-line).
 
-## Try it
+## Before you start
 
 You need [uv](https://docs.astral.sh/uv/), Git and [Ollama](https://ollama.com) with a model such as `gemma4:e4b`. Start Ollama with enough room for the code:
 
 ```bash
 OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 ```
+
+One application takes about 3 to 5 minutes with `gemma4:e4b` on a laptop graphics card.
+
+## As a website
+
+You also need Node.js 24 or newer. Build the pages once:
+
+```bash
+cd web
+npm ci
+npm run build
+```
+
+Then start the app and open the address it prints:
+
+```bash
+cd app
+uv run proofapply serve --model gemma4:e4b
+```
+
+Your work is saved in `proofapply.db`, so you can close the page and come back. Delete that file to delete everything.
+
+**This is for one person on their own computer.** There are no accounts yet, so it only answers requests from the same computer.
+
+## From the command line
 
 Save the job post as `job.txt`, and describe yourself in `me.toml`:
 
@@ -50,7 +75,11 @@ uv run proofapply review my-application
 uv run proofapply export my-application
 ```
 
-Give `--repo` up to 8 times. `--url` accepts a paid service that understands the OpenAI "chat completions" format, with its key in the `PROOFAPPLY_API_KEY` environment variable. `--judge-model` and `--judge-url` let a different model check the claims. **With a paid service, parts of your code and the job post are sent to it.**
+Give `--repo` up to 8 times.
+
+## Other models
+
+`--url` accepts a paid service that understands the OpenAI "chat completions" format, with its key in the `PROOFAPPLY_API_KEY` environment variable. `--judge-model` and `--judge-url` let a different model check the claims. **With a paid service, parts of your code and the job post are sent to it.**
 
 ## How it works
 
@@ -67,6 +96,7 @@ Give `--repo` up to 8 times. `--url` accepts a paid service that understands the
 - **What we checked is what the employer reads.** Claims go into the CV, email and message word for word.
 - **An approval expires** if the claim, its evidence or its result changes.
 - **One sentence is written freely:** the opening of the email. It may only talk about the job. If it mentions you, a number or a technology, it is left out.
+- **You see the gaps.** After the draft, the app lists what the job asks for that your application does not show.
 - **Nothing is sent.** You copy the texts yourself.
 - Copies of your repositories are deleted when the draft is ready.
 

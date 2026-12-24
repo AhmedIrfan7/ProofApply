@@ -19,7 +19,7 @@ from .job import Job
 from .ledger import Claim, Ledger
 
 MAX_PROJECTS = 4
-MAX_BULLETS = 4
+MAX_BULLETS = 6
 MAX_SKILLS = 14
 _MAX_EMAIL_CLAIMS = 3
 
@@ -112,19 +112,37 @@ def write(job: Job, ledger: Ledger, ask: AskModel) -> Draft:
             chosen = projects.setdefault(claim.project, [])
             if len(chosen) < MAX_BULLETS:
                 chosen.append(claim.id)
-    in_cv = [name for names in list(projects.values())[:MAX_PROJECTS] for name in names]
+    projects = dict(list(projects.items())[:MAX_PROJECTS])
+    _answer_more_needs(job, usable.values(), projects)
+    in_cv = [name for names in projects.values() for name in names]
     email = [name for name in dict.fromkeys(plan.email_claims) if name in in_cv]
     asked_for = [name for name in dict.fromkeys(plan.skills) if name in skills]
     opening = " ".join(plan.opening.split())
     return Draft(
         projects=tuple(
-            DraftProject(project=name, claims=tuple(ids))
-            for name, ids in list(projects.items())[:MAX_PROJECTS]
+            DraftProject(project=name, claims=tuple(ids)) for name, ids in projects.items()
         ),
         skills=tuple(dict.fromkeys([*asked_for, *skills]))[:MAX_SKILLS],
         email_claims=tuple((email or in_cv)[:_MAX_EMAIL_CLAIMS]),
         opening=opening if says_nothing_about_the_student(opening, job) else "",
     )
+
+
+def _answer_more_needs(job: Job, claims: Iterable[Claim], projects: dict[str, list[str]]) -> None:
+    """Add a checked claim for every need that the model's choice leaves unanswered."""
+    claims = list(claims)
+    chosen = {name for names in projects.values() for name in names}
+    answered = {need for claim in claims if claim.id in chosen for need in claim.needs}
+    for need in job.needs:
+        if need.id in answered:
+            continue
+        for claim in claims:
+            names = projects.get(claim.project, [])
+            has_room = len(names) < MAX_BULLETS if names else len(projects) < MAX_PROJECTS
+            if need.id in claim.needs and has_room:
+                projects.setdefault(claim.project, []).append(claim.id)
+                answered.update(claim.needs)
+                break
 
 
 def _message(job: Job, claims: Sequence[Claim], skills: Sequence[str]) -> str:

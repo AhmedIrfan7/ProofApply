@@ -55,6 +55,7 @@ class Desk:
     """``tools`` makes the models for one run, given a function that hears the progress."""
 
     def __init__(self, database: Path, tools: Callable[[Tell], Tools]) -> None:
+        database.touch(mode=0o600)  # It holds personal details, so other users cannot read it.
         self._connection = sqlite3.connect(database, check_same_thread=False)
         self._graph = build_graph(self._connection)
         self._tools = tools

@@ -33,10 +33,12 @@ Reply with JSON only:
 - "claims": up to 3 things that the code you were just shown clearly does. For each one:
   - "project": the project's name, copied from the list.
   - "claim": one sentence of 6 to 25 words that says what the project does and how. Start \
-with a verb that ends in "s", such as "Limits each user to 10 requests per minute with a \
-Redis counter." Use only what the shown code proves. Copy numbers and names from the code, \
-but not the words of a need. Leave out empty words such as "various" or "robust". Do not \
-praise, do not guess at results, and do not say who wrote it.
+with a verb that ends in "s". Good: "Limits each user to 10 requests per minute with a \
+Redis counter." Bad, because it fits any project: "Manages requests using dedicated \
+components." Bad, because only a programmer of this project understands it: "Injects \
+UserLimit into the routers." Use only what the shown code proves. Take numbers and names of \
+tools from the code, not from a need. Do not praise, do not guess at results, and do not \
+say who wrote it.
   - "needs": the ids of the job needs that this claim answers, such as ["N1"].
 - "searches": up to 3 searches for your next turn, best first. For each one:
   - "project": the project's name, copied from the list.

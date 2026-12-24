@@ -151,6 +151,12 @@ def test_work_survives_a_restart_and_holds_no_key(make_project, tmp_path: Path) 
     assert json.dumps(NEW["profile"]["name"]).strip('"').encode() in saved
 
 
+def test_saved_work_is_private(make_project, tmp_path: Path) -> None:
+    database = tmp_path / "work.db"
+    with Server(database, make_project(), Script()).client:
+        assert database.stat().st_mode & 0o077 == 0
+
+
 def test_steps_are_never_sent_to_an_outside_service(
     make_project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
