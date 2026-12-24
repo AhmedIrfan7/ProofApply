@@ -15,7 +15,7 @@ from proofapply_verifier import (
     TechnologyResult,
     Verdict,
     build_index,
-    check_technology,
+    check_technologies,
 )
 from proofapply_verifier.technologies import known_technologies
 from pydantic import BaseModel, ConfigDict
@@ -130,14 +130,18 @@ class Ledger(_Record):
 def find_skills(projects: Sequence[Project], candidate: Candidate) -> list[Skill]:
     """Every technology we know that the student verifiably used, without any AI."""
 
-    def look(project: Project, name: str) -> Skill | None:
+    def look(project: Project) -> list[Skill]:
         # First without the history, because looking up authors is slow.
-        if check_technology(project.repo, name).verdict is not Verdict.VERIFIED:
-            return None
-        result = check_technology(project.repo, name, candidate)
-        return Skill.record(project.name, result) if result.verdict is Verdict.VERIFIED else None
+        names = _verified(check_technologies(project.repo, order))
+        found = check_technologies(project.repo, list(names), candidate)
+        return [Skill.record(project.name, result) for result in _verified(found).values()]
 
-    pairs = [(project, name) for name in known_technologies() for project in projects]
+    order = known_technologies()
     with ThreadPoolExecutor(4) as pool:
-        found = pool.map(lambda pair: look(*pair), pairs)
-    return [skill for skill in found if skill]
+        skills = [skill for found in pool.map(look, projects) for skill in found]
+    names = [cv_name(name) for name in order]
+    return sorted(skills, key=lambda skill: names.index(skill.technology))
+
+
+def _verified(results: Sequence[TechnologyResult]) -> dict[str, TechnologyResult]:
+    return {item.technology: item for item in results if item.verdict is Verdict.VERIFIED}

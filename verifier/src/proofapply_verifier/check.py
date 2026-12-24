@@ -10,14 +10,29 @@ from enum import StrEnum
 from pathlib import PurePosixPath
 
 from .authorship import Authorship, Candidate, Role, Spot, check_authorship
-from .files import CODE, JAVASCRIPT, MANIFESTS, NOTEBOOK, PYTHON, TEXT, is_test, own_files, suffix
+from .comments import strip_comments
+from .files import (
+    JAVASCRIPT,
+    MANIFESTS,
+    NOTEBOOK,
+    PYTHON,
+    TEXT,
+    is_generated,
+    is_test,
+    own_files,
+    suffix,
+)
 from .gitrepo import File, Repo
+from .jssource import analyse_script
 from .notebook import CodeLine, UnreadableNotebookError, read_notebook
 from .pysource import UnreadableSourceError, UseKind, analyse
-from .technologies import Technology, find_technology
+from .technologies import Sign, Technology, find_technology
 
+# Files in which we can trace what an imported package is used for.
+_IMPORTING = PYTHON | JAVASCRIPT | NOTEBOOK
 _MAX_EVIDENCE = 20
 _MAX_MENTIONS = 10
+_MAX_SIGNS_IN_A_FILE = 40
 
 
 class Verdict(StrEnum):
@@ -37,6 +52,7 @@ class Reason(StrEnum):
     NOT_FOUND = "not found"
     SAME_NAME = "a file in the repository has the same name as the package"
     STAR_IMPORT = "imported with *, so its use cannot be traced"
+    UNCLEAR = "loaded in JavaScript, but we could not tell how it is used"
     UNREAD_FILES = "some files that may use it could not be read"
     RUNS_WITHOUT_IMPORT = "often used without importing it, so code cannot rule it out"
 
@@ -93,10 +109,20 @@ def check_technology(
     repo: Repo, technology: str, candidate: Candidate | None = None
 ) -> TechnologyResult:
     """Check the claim "used <technology>" and, with a candidate, who wrote that code."""
-    tech = find_technology(technology)
-    scan = _Scan(repo, tech)
-    scan.run()
+    return check_technologies(repo, [technology], candidate)[0]
 
+
+def check_technologies(
+    repo: Repo, technologies: Sequence[str], candidate: Candidate | None = None
+) -> list[TechnologyResult]:
+    """The same for many technologies, but every file is read only once."""
+    scans = [_Scan(repo, find_technology(name)) for name in technologies]
+    _read(repo, scans)
+    return [_conclude(repo, scan, candidate) for scan in scans]
+
+
+def _conclude(repo: Repo, scan: _Scan, candidate: Candidate | None) -> TechnologyResult:
+    tech = scan.tech
     verdict, reason = scan.explain_missing()
     result = TechnologyResult(
         technology=tech.name,
@@ -171,8 +197,30 @@ def _strength(item: Evidence) -> tuple[bool, bool, bool, str, int, int]:
     )
 
 
+def _read(repo: Repo, scans: Sequence[_Scan]) -> None:
+    files = [file for file in own_files(repo.files()) if not is_generated(file.path)]
+    paths = {file.path for file in files}
+    readers: dict[str, list[_Scan]] = {}
+    wanted: list[File] = []
+    for file in files:
+        found = [scan for scan in scans if scan.wants(file.path)]
+        if not found:
+            continue
+        limits = repo.limits
+        is_notebook = suffix(file.path) in NOTEBOOK
+        if file.size <= (limits.max_notebook_bytes if is_notebook else limits.max_file_bytes):
+            readers[file.path] = found
+            wanted.append(file)
+        elif suffix(file.path) in _IMPORTING:
+            for scan in found:
+                scan.unread.append(file.path)
+    for file, content in repo.read(wanted):
+        for scan in readers[file.path]:
+            scan.look(file.path, content, paths)
+
+
 class _Scan:
-    """One pass over the repository, looking for one technology."""
+    """What one technology left behind in the repository."""
 
     def __init__(self, repo: Repo, tech: Technology) -> None:
         self.repo = repo
@@ -181,6 +229,7 @@ class _Scan:
         self.imported = False
         self.same_name = False
         self.star_import = False
+        self.unclear = False
         self.mentions: list[Mention] = []
         self.unread: list[str] = []
 
@@ -199,30 +248,66 @@ class _Scan:
         listed = "|".join(re.escape(word) for word in sorted(words, key=len, reverse=True))
         self._mention = re.compile(rf"(?<![\w-])(?:{listed})(?![\w-])".encode(), re.IGNORECASE)
 
-    def run(self) -> None:
-        files = own_files(self.repo.files())
-        paths = {file.path for file in files}
-        wanted: list[File] = []
-        for file in files:
-            if not _is_relevant(file.path):
-                continue
-            limits = self.repo.limits
-            is_notebook = suffix(file.path) in NOTEBOOK
-            if file.size <= (limits.max_notebook_bytes if is_notebook else limits.max_file_bytes):
-                wanted.append(file)
-            elif suffix(file.path) in CODE:
-                self.unread.append(file.path)
-        for file, content in self.repo.read(wanted):
-            kind = suffix(file.path)
-            if kind in PYTHON:
-                self._scan_python(file.path, content, paths)
-            elif kind in NOTEBOOK:
-                self._scan_notebook(file.path, content, paths)
-            elif kind in JAVASCRIPT:
-                if self._npm_text and self._npm_text.search(content):
-                    self.unread.append(file.path)
-            else:
-                self._scan_text(file.path, content)
+    def wants(self, path: str) -> bool:
+        return (
+            suffix(path) in _IMPORTING | TEXT
+            or PurePosixPath(path).name.lower() in MANIFESTS
+            or any(sign.path.search(path.lower()) for sign in self.tech.signs)
+        )
+
+    def look(self, path: str, content: bytes, paths: set[str]) -> None:
+        kind = suffix(path)
+        if kind in PYTHON:
+            self._scan_python(path, content, paths)
+        elif kind in NOTEBOOK:
+            self._scan_notebook(path, content, paths)
+        elif kind in JAVASCRIPT:
+            self._scan_script(path, content)
+        elif kind in TEXT or PurePosixPath(path).name.lower() in MANIFESTS:
+            self._scan_text(path, content)
+        for sign in self.tech.signs:
+            if sign.path.search(path.lower()):
+                self._scan_signs(path, content, sign)
+
+    def _scan_signs(self, path: str, content: bytes, sign: Sign) -> None:
+        text = content.decode("utf-8", "surrogateescape")
+        if suffix(path) in NOTEBOOK:
+            try:
+                programs = read_notebook(content).programs
+            except (UnreadableNotebookError, UnreadableSourceError):
+                return
+            lines = [line for program in programs for line in program if line.text.strip()]
+            code = [line.text.partition("#")[0] for line in lines]
+        else:
+            rows = text.split("\n")
+            lines = [CodeLine(row, None, n, n) for n, row in enumerate(rows, start=1)]
+            try:
+                code = list(strip_comments(path, text).lines)
+            except ValueError:
+                return
+        found = [
+            line for line, row in zip(lines, code, strict=True) if row and sign.line.search(row)
+        ]
+        if len(found) >= sign.least:
+            self.proof += [
+                _Proof(path, (line,), UseKind.WRITTEN, self.tech.name)
+                for line in found[:_MAX_SIGNS_IN_A_FILE]
+            ]
+
+    def _scan_script(self, path: str, content: bytes) -> None:
+        if not (self._npm_text and self._npm_text.search(content)):
+            return
+        text = content.decode("utf-8", "surrogateescape")
+        report = analyse_script(path, text, self.tech.npm)
+        self.imported |= report.has_unused_import
+        self.unclear |= report.is_unclear
+        lines = text.split("\n")
+        seen: set[int] = set()
+        for use in report.uses:
+            if use.line not in seen:
+                seen.add(use.line)
+                code = (CodeLine(lines[use.line - 1], None, use.line, use.line),)
+                self.proof.append(_Proof(path, code, use.kind, use.symbol))
 
     def _names_package(self, content: bytes) -> bool:
         return any(top.encode() in content for top in self._tops)
@@ -284,6 +369,8 @@ class _Scan:
         """Never say "unsupported" about something we did not manage to look at."""
         if self.unread:
             return Verdict.UNCHECKED, Reason.UNREAD_FILES
+        if self.unclear:
+            return Verdict.UNCHECKED, Reason.UNCLEAR
         if self.same_name:
             return Verdict.UNCHECKED, Reason.SAME_NAME
         if self.star_import:
@@ -295,11 +382,6 @@ class _Scan:
         if self.mentions:
             return Verdict.UNSUPPORTED, Reason.MENTIONED
         return Verdict.UNSUPPORTED, Reason.NOT_FOUND
-
-
-def _is_relevant(path: str) -> bool:
-    name = PurePosixPath(path).name.lower()
-    return suffix(path) in CODE | TEXT or name in MANIFESTS
 
 
 def _is_shadowed(path: str, package: str, paths: set[str]) -> bool:

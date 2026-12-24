@@ -226,3 +226,38 @@ def test_find_command(make_repo, capsys: pytest.CaptureFixture[str]) -> None:
 
     assert find([str(builder.folder / "missing"), "x"]) == 2
     assert "Error" in capsys.readouterr().err
+
+
+def test_a_function_in_other_languages_stays_in_one_piece(make_repo) -> None:
+    body = "    total += 1;\n" * 28
+    page = "export const Page = () => {\n  useState(1);\n};\n"
+    files = {
+        "a.kt": f"val a = 3\n\nfun load() {{\n{body}}}\n\nprivate fun save(a: Int) {{\n{body}}}\n",
+        "b.tsx": 'import { useState } from "react";\n' + page,
+        "c.java": f"class Store {{\n{body}{body}  }}\n",
+    }
+    index = build_index(make_repo(files).open())
+    pieces = {(piece.path, piece.name, piece.line, piece.end_line) for piece in index.pieces}
+    assert {("a.kt", "load", 1, 33), ("a.kt", "save", 34, 64)} <= pieces
+    [found] = [piece for piece in index.pieces if piece.path == "b.tsx"]
+    assert (found.name, found.uses) == ("Page", ("react.useState",))
+    assert index.search("save total")[0].piece.name == "save"
+
+
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [
+        ("public static int add(int a, int b) {", "add"),
+        ("  async load(id: string): Promise<void> {", "load"),
+        ("export default function Page() {", "Page"),
+        ("const run = async (a) => {", "run"),
+        ("pub fn start(&self) -> bool {", "start"),
+        ("func (s *Server) Listen() error {", "Listen"),
+        ("impl<T> Store<T> {", "Store"),
+        ("if (ready) {", None),
+        ("total += count(rows);", None),
+    ],
+)
+def test_names_in_other_languages(make_repo, code: str, name: str | None) -> None:
+    [piece] = build_index(make_repo({"a.ts": code + "\n"}).open()).pieces
+    assert piece.name == name

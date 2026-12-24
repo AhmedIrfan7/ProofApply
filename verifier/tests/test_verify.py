@@ -134,6 +134,32 @@ def test_language_and_class_name_count_as_names(make_repo) -> None:
     assert (result.reason, result.detail) == (ClaimReason.NAME, "Rust")
 
 
+def test_sentence_in_code_does_not_prove_a_size(make_repo) -> None:
+    claim = "Answers with a 7B system"
+    for text, reason in (
+        ("a 7b system", ClaimReason.NUMBER),
+        ("system-7b", ClaimReason.UNTESTED_MODEL),
+    ):
+        lines = f'NOTE = "{text}"\n    answers(NOTE)'
+        code = f"def answers_system():\n    {lines}\n"
+        result = verify(make_repo, claim, Model("supported", lines), {"a.py": code})
+        assert result.reason is reason
+
+
+def test_technology_with_another_name_in_code(make_repo) -> None:
+    code = "import torch\n\ndef train(model):\n    return torch.optim.Adam(model)\n"
+    model = Model("supported", "return torch.optim.Adam(model)")
+    assert verify(make_repo, "Trains a model with PyTorch", model, {"a.py": code}).passed
+    result = verify(make_repo, "Trains a model with TensorFlow", model, {"a.py": code})
+    assert (result.reason, result.detail) == (ClaimReason.NAME, "TensorFlow")
+
+
+def test_kind_of_thing_is_not_a_name(make_repo) -> None:
+    code = "@app.get('/users')\ndef users():\n    return load_users()\n"
+    model = Model("supported", "return load_users()")
+    assert verify(make_repo, "Lists users in a REST API over HTTP", model, {"a.py": code}).passed
+
+
 @pytest.mark.parametrize("quote", ["", "(", "3", "for", "\n\n", "11|"])
 def test_tiny_quote_is_not_accepted(make_repo, quote: str) -> None:
     result = verify(make_repo, "Retries requests", Model("supported", quote))
@@ -384,6 +410,10 @@ def test_claim_length_is_limited(make_repo, claim: str) -> None:
         ("Has twelve tools", "tools = 12", None),
         ("Runs 5 workers", "worker5 = x15", "5"),
         ("Runs 123 workers", "x = [1,2,3]", "123"),
+        ("Loads files in 4-bit", "load(load_in_4bit=True)", None),
+        ("Loads files in 8-bit", "load(load_in_4bit=True)", "8"),
+        ("Answers with a 7B system", 'MODEL = "mistral-7b-instruct"', None),
+        ("Answers with a 7B system", 'ask("mistral-17b")', "7"),
     ],
 )
 def test_numbers(make_repo, claim: str, line: str, missing: str | None) -> None:

@@ -20,6 +20,7 @@ from .files import CODE, JAVASCRIPT, NOTEBOOK, PYTHON, suffix
 from .gitrepo import Repo
 from .index import NUMBER_WORDS, Hit, Index, Piece, PieceKind, split_words
 from .redact import redact
+from .technologies import UnknownTechnologyError, find_technology
 
 Ask = Callable[[str, str], str]
 """Sends instructions and a message to a model, and returns its reply."""
@@ -43,6 +44,17 @@ _LANGUAGES = {
     ".svelte": "svelte javascript",
     ".sql": "sql",
     ".tf": "terraform",
+    ".java": "java",
+    **dict.fromkeys((".kt", ".kts"), "kotlin"),
+    ".rs": "rust",
+    ".go": "go golang",
+    **dict.fromkeys((".cc", ".cpp", ".cxx", ".hpp"), "c cpp"),
+    ".cs": "c csharp",
+    ".swift": "swift",
+    ".dart": "dart flutter",
+    ".php": "php",
+    ".rb": "ruby",
+    ".asm": "assembly masm",
 }
 
 INSTRUCTIONS = """\
@@ -441,6 +453,8 @@ def _who_wrote(repo: Repo, lines: Sequence[_Line], candidate: Candidate) -> Auth
 
 
 _DIGITS = re.compile(r"(?<![\w.])\d+(?:_\d+|,\d{3}(?!\d))*(?:\.\d+)?")
+_SIZE = re.compile(r"(?<![\w.])(\d+)[- ]?(?:bit|[BbMmKk])\b")
+_SIZE_IN_CODE = re.compile(r"(?<![0-9.])\d+[-_ ]?(?:bit|[bmk])(?![a-z0-9])")
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9.+#']*")
 # Tools that people often write in small letters, so capitals do not give them away.
 _SMALL_NAMES_TEXT = """
@@ -453,7 +467,10 @@ scrypt selenium sklearn slack smtp spacy spark sqlalchemy sqlite sse stripe supa
 tensorflow terraform tesseract torch vue weaviate websocket whisper xgboost
 """
 # These say what kind of thing is meant, not which one.
-_GENERIC = {"ai", "api", "cli", "llm", "llms", "sdk", "ui"}
+_GENERIC = {
+    *("ai", "api", "apis", "cli", "crud", "gui", "http", "id", "ids", "llm", "llms", "ml", "nlp"),
+    *("rag", "rest", "restful", "sdk", "ui", "url", "urls"),
+}
 _SMALL_NAMES = set(_SMALL_NAMES_TEXT.split())
 
 
@@ -475,7 +492,17 @@ def _missing_number(claim: str, lines: Sequence[_Line]) -> str | None:
     # A sentence in the code that names the number does not make it true.
     working = [line for line in lines if line.number not in line.piece.text_lines]
     present = {value for line in working for _, value in _numbers(line.text)}
-    return next((text for text, value in wanted if value not in present), None)
+    # "4-bit" is load_in_4bit in code, and "7B" is part of a name such as "mistral-7b".
+    named = {
+        _letters(size)
+        for line in lines
+        if line in working or not re.search(r"""["'][^"']*\s[^"']*["']""", line.text)
+        for size in _SIZE_IN_CODE.findall(line.text.lower())
+    }
+    sizes = {size[1] for size in _SIZE.finditer(plain) if _letters(size[0]) in named}
+    return next(
+        (text for text, value in wanted if value not in present and text not in sizes), None
+    )
 
 
 def _missing_name(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> str | None:
@@ -489,7 +516,25 @@ def _missing_name(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) ->
         ]
     )
     known = _letters(seen)
-    return next((word for word, name in _names(claim) if name not in known), None)
+    uses = [use for piece in cited.values() for use in piece.uses]
+    return next(
+        (word for word, name in _names(claim) if name not in known and not _is_used(word, uses)),
+        None,
+    )
+
+
+def _is_used(name: str, uses: Sequence[str]) -> bool:
+    """Whether the code imports a technology under another name, as in ``import torch``."""
+    try:
+        technology = find_technology(name)
+    except UnknownTechnologyError:
+        return False
+    packages = (*technology.imports, *technology.npm)
+    return any(
+        use == package or use.startswith((f"{package}.", f"{package}/"))
+        for use in uses
+        for package in packages
+    )
 
 
 def _with_names(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> list[_Line]:
