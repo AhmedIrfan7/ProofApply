@@ -48,10 +48,13 @@ class Chat:
             raise ChatError("Only https addresses are allowed, except on this computer")
         if parts.username or parts.password:
             raise ChatError("Do not put a password in the address")
+
+    def _open(self, request: urllib.request.Request) -> Any:
+        """Made for each question, because it cannot be sent to another process."""
         handlers: list[urllib.request.BaseHandler] = [_NoRedirects()]
         if self.is_local:
             handlers.append(urllib.request.ProxyHandler({}))
-        self._open = urllib.request.build_opener(*handlers).open
+        return urllib.request.build_opener(*handlers).open(request, timeout=self.timeout_seconds)
 
     def __call__(self, instructions: str, message: str) -> str:
         body: dict[str, Any] = {
@@ -75,7 +78,7 @@ class Chat:
             f"{self.url.rstrip('/')}/chat/completions", json.dumps(body).encode(), headers
         )
         try:
-            with self._open(request, timeout=self.timeout_seconds) as response:
+            with self._open(request) as response:
                 raw = response.read(_MAX_REPLY_BYTES + 1)
         except urllib.error.HTTPError as error:
             with error:

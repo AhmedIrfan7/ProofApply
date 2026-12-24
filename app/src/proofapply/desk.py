@@ -18,8 +18,9 @@ from langgraph.types import Command
 from proofapply_verifier import GitError
 from proofapply_verifier.chat import ChatError
 
+from .apart import Tell
 from .application import Application, NotApprovedError
-from .flow import MAX_PROJECTS, Tell
+from .flow import MAX_PROJECTS
 from .graph import State, Tools, build_graph
 from .job import MAX_POST, Job
 from .profile import Profile

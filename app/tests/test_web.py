@@ -3,7 +3,6 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
-from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,11 @@ from langsmith.utils import tracing_is_enabled
 from proofapply_verifier.chat import ChatError
 from test_application import script, text_of
 
+from proofapply.application import Application
+from proofapply.flow import collect
 from proofapply.graph import Tools
+from proofapply.job import Job
+from proofapply.profile import Profile
 from proofapply.web import create_app
 
 NEW = {
@@ -31,8 +34,11 @@ NEW = {
 
 class Server:
     def __init__(self, database: Path, project: object, model: object) -> None:
+        def gather(job: Job, profile: Profile, _: object, *rest: Any) -> Application:
+            return collect(job, profile, [project], *rest)
+
         def tools(tell: object) -> Tools:
-            return Tools(model, judge, tell, open=lambda _: nullcontext([project]))
+            return Tools(model, judge, tell, gather=gather)
 
         self.client = TestClient(create_app(database, tools), base_url="http://127.0.0.1")
 

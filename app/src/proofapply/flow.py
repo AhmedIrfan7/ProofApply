@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from proofapply_verifier import Ask, Repo, has_commits
 
+from .apart import Tell, run_apart
 from .application import Application
 from .ask import AskModel
 from .investigate import Budget, investigate
@@ -19,8 +21,6 @@ from .profile import Profile
 from .write import write
 
 MAX_PROJECTS = 8
-Tell = Callable[[str], None]
-"""Hears what is happening, to show progress."""
 
 
 class NoCommitsError(ValueError):
@@ -45,6 +45,34 @@ def open_projects(addresses: Sequence[str]) -> Iterator[list[Project]]:
         with ThreadPoolExecutor(4) as pool:
             projects = list(pool.map(load, enumerate(addresses)))
         yield projects
+
+
+def gather_apart(
+    job: Job,
+    profile: Profile,
+    addresses: Sequence[str],
+    ask: AskModel,
+    judge: Ask,
+    budget: Budget | None,
+    tell: Tell,
+) -> Application:
+    """Copy the projects and work on them in a separate process with hard limits."""
+    work = partial(_gather, job, profile, addresses, ask, judge, budget)
+    return Application.model_validate_json(run_apart(work, tell))
+
+
+def _gather(
+    job: Job,
+    profile: Profile,
+    addresses: Sequence[str],
+    ask: AskModel,
+    judge: Ask,
+    budget: Budget | None,
+    tell: Tell,
+) -> str:
+    tell("Copying the projects")
+    with open_projects(addresses) as projects:
+        return collect(job, profile, projects, ask, judge, budget, tell).model_dump_json()
 
 
 def prepare(

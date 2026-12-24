@@ -39,9 +39,9 @@ Answers are saved in `claimbench/.answers/`, so a second run asks only new quest
 
 Results on the development set, with the AI's labels:
 
-| Technology checker, 26 of 150 claims | Result |
+| Technology checker, 23 of 150 claims | Result |
 |---|---|
-| False claims let through | 0 of 12 |
+| False claims let through | 0 of 9 |
 | True claims not verified | 0 of 14 |
 
 | Code search, 71 true claims | Linked code found |
