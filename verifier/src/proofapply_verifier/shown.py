@@ -219,7 +219,21 @@ _ONLY_SHOWS = re.compile(
 )
 
 
+_LEVELS = "critical|debug|error|exception|fatal|info|log|trace|warn|warning"
+# A program that prints "Sends 5 emails" has not sent any.
+_ONLY_PRINTS = re.compile(
+    rf"\s*(?:print|printf|println!?|puts|echo|(?:console|log|logger|logging|_logger)\.(?:{_LEVELS})"
+    r"|(?:self|this)\._?(?:log|logger)\.(?:" + _LEVELS + r")"
+    r"|System\.out\.print(?:ln|f)?|fmt\.Print(?:ln|f)?)"
+    r"\([\s,)]*;?\s*"
+)
+
+
 def show_lines(bare: str) -> frozenset[int]:
     """Lines such as ``st.markdown("...")``, where nothing is left without the text."""
     lines = enumerate(bare.split("\n"), start=1)
-    return frozenset(number for number, line in lines if _ONLY_SHOWS.fullmatch(line))
+    return frozenset(
+        number
+        for number, line in lines
+        if _ONLY_SHOWS.fullmatch(line) or _ONLY_PRINTS.fullmatch(line)
+    )

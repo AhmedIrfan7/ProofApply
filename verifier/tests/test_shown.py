@@ -121,3 +121,21 @@ save(rank);"""
     assert strip_comments("a.json", flow).text_lines == {2, 6}
     page = 'st.markdown("**7**")\nst.write(rank)\nst.title("x"\n)\nwith left:\n    st.info("7")'
     assert strip_comments("a.py", page).text_lines == {1, 3, 6}
+
+
+@pytest.mark.parametrize(
+    ("path", "line", "idle"),
+    [
+        ("a.py", 'print("Sends 5 emails")', True),
+        ("a.py", 'self.logger.info("Sends 5 emails")', True),
+        ("a.py", 'print(f"Sends {send(5)} emails")', False),
+        ("a.py", 'print("Sent", send(5))', False),
+        ("a.py", 'raise ValueError("At most 5 emails")', False),
+        ("a.ts", 'console.log("Sends 5 emails");', True),
+        ("a.ts", 'mailer.log("Sends 5 emails");', False),
+        ("a.go", 'fmt.Println("Sends 5 emails")', True),
+        ("A.java", 'System.out.println("Sends 5 emails");', True),
+    ],
+)
+def test_printed_messages_prove_nothing(path: str, line: str, idle: bool) -> None:
+    assert (1 in strip_comments(path, f"{line}\nx = 1").text_lines) is idle

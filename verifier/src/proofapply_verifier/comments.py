@@ -115,6 +115,7 @@ def strip_comments(path: str, text: str) -> Stripped:
         whole = _blank_places(whole, in_script(whole, bare))
     code = _tidy(whole)
     idle = _text_only(code, bare, _NAMING if ending in JAVASCRIPT else _TYPED_NAMING)
+    idle |= show_lines(bare)
     if ending in _TYPED:
         idle |= type_lines(whole, bare)
     # Cut like the code, so that a place in one is the same place in the other.
