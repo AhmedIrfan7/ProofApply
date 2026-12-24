@@ -9,13 +9,21 @@ from importlib import resources
 from typing import Any
 
 import typst
+from proofapply_verifier import Role
+from proofapply_verifier.technologies import LANGUAGES
 
 from .application import Application
 from .ledger import Claim, passages
+from .words import project_title
 from .write import wrote_all
 
 LINKEDIN_LIMIT = 300
 """The most characters LinkedIn allows in the note of an invitation."""
+_MAX_TECHNOLOGIES = 7
+_PARTS = {
+    Role.BUILT: "The applicant wrote this code",
+    Role.CONTRIBUTED: "The applicant wrote a part of this code",
+}
 
 
 def export(application: Application) -> dict[str, bytes]:
@@ -38,12 +46,15 @@ def _pdf(template: str, data: dict[str, Any]) -> bytes:
 def _cv(application: Application) -> dict[str, Any]:
     profile = application.profile
     projects = []
+    chosen = application.draft.skills
     for item in application.draft.projects:
         claims = [application.claim(name) for name in item.claims]
         projects.append(
             {
-                "name": item.project.rpartition("/")[2],
+                "name": project_title(item.project),
                 "link": application.links.get(item.project),
+                "period": application.periods.get(item.project, ""),
+                "technologies": _technologies(application, item.project),
                 "role": None if wrote_all(claims) else "Contributor",
                 "bullets": [claim.text for claim in claims],
             }
@@ -53,11 +64,19 @@ def _cv(application: Application) -> dict[str, Any]:
         "contact": [text for text in (profile.location, profile.phone, profile.email) if text],
         "links": list(profile.links),
         "projects": projects,
-        "skills": list(application.draft.skills),
+        "languages": [name for name in chosen if name in LANGUAGES],
+        "tools": [name for name in chosen if name not in LANGUAGES],
         "other_skills": list(profile.other_skills),
         "experience": [entry.model_dump() for entry in profile.experience],
         "education": [entry.model_dump() for entry in profile.education],
     }
+
+
+def _technologies(application: Application, project: str) -> list[str]:
+    """What this project uses, starting with what fits the job."""
+    found = [skill.technology for skill in application.skills if skill.project == project]
+    ordered = [name for name in application.draft.skills if name in found] + found
+    return [name for name in dict.fromkeys(ordered) if name != "Git"][:_MAX_TECHNOLOGIES]
 
 
 def _evidence(application: Application) -> dict[str, Any]:
@@ -76,7 +95,7 @@ def _evidence(application: Application) -> dict[str, Any]:
                 "text": claim.text,
                 "project": claim.project,
                 "commit": claim.commit[:12],
-                "role": str(claim.role) if claim.role else "not checked",
+                "role": _PARTS.get(claim.role, "") if claim.role else "",
                 "verdict": _verdict(claim),
                 "places": [
                     {"where": passage.where, "text": passage.text, "link": passage.link}
@@ -147,7 +166,7 @@ def _link(claim: Claim) -> str | None:
 
 
 def _bullet(claim: Claim, application: Application) -> str:
-    name = claim.project.rpartition("/")[2]
+    name = project_title(claim.project)
     note = "" if wrote_all([claim]) else " (I contributed to this)"
     link = _link(claim)
     return f"- {name}: {claim.text}{note}" + (f"\n  {link}" if link else "")
@@ -159,7 +178,7 @@ def linkedin(application: Application) -> str:
     start = f"Hello, I am applying for {_short_job(application)}."
     end = "I would be glad to connect."
     for claim in _shortest_first(claims):
-        name = claim.project.rpartition("/")[2]
+        name = project_title(claim.project)
         project = f"My project {name}" if wrote_all([claim]) else f"{name}, which I contributed to,"
         # "Limits each user" becomes "My project limits each user".
         verb = re.match(r"[A-Z][a-z]+s\b", claim.text)

@@ -11,7 +11,7 @@
   block(above: 1.2em, below: 0.7em, width: 100%, stroke: (bottom: 0.6pt), inset: (bottom: 0.3em), it.body)
 }
 
-#let short(url) = url.replace("https://", "").trim("/")
+#let short(url) = url.replace("https://", "").replace(regex("^www\\."), "").trim("/")
 #let entry(item) = block(breakable: false, below: 0.9em)[
   #strong(item.title), #item.place #h(1fr) #item.dates
   #for detail in item.details [- #detail]
@@ -20,7 +20,9 @@
 #align(center)[
   #text(size: 19pt, weight: "bold", data.name)
   #v(-0.4em)
-  #(data.contact + data.links.map(url => link(url, short(url)))).join("  |  ")
+  // Boxes keep an address on one line.
+  #data.contact.map(it => box(it)).join("  |  ")
+  #if data.links.len() > 0 [\ #data.links.map(url => box(link(url, short(url)))).join("  |  ")]
 ]
 
 #if data.education.len() > 0 [
@@ -34,16 +36,25 @@
     block(below: 1em)[
       #strong(item.name)
       #if item.role != none [ (#item.role)]
-      #if item.link != none [ #h(1fr) #link(item.link, short(item.link))]
+      #h(1fr) #box(item.period) \
+      #text(size: 9.5pt)[
+        #if item.link != none [#link(item.link, short(item.link)) \ ]
+        #emph(item.technologies.join(", "))
+      ]
       #for bullet in item.bullets [- #bullet]
     ]
   }
 ]
 
-#if data.skills.len() + data.other_skills.len() > 0 [
+#let skills = (
+  ("Languages", data.languages),
+  ("Libraries and tools", data.tools),
+  ("Other", data.other_skills),
+).filter(it => it.at(1).len() > 0)
+
+#if skills.len() > 0 [
   = Skills
-  #if data.skills.len() > 0 [Technologies: #data.skills.join(", ")]
-  #if data.other_skills.len() > 0 [#parbreak() Other: #data.other_skills.join(", ")]
+  #skills.map(it => [#strong(it.at(0)): #it.at(1).join(", ")]).join(linebreak())
 ]
 
 #if data.experience.len() > 0 [

@@ -52,13 +52,14 @@ class Technology:
     # Whether a claim that names it is wrong if the package is not used. Not for tools that
     # often work behind another one, and not for names that are also ordinary words.
     decides_claims: bool = False
+    is_language: bool = False
 
 
 def _language(name: str, endings: str, *aliases: str, least: int = 15) -> Technology:
     """A language counts if a file has enough lines of real code in it."""
     # Settings files are often written by a tool.
     path = rf"^(?!.*(\.config\.|\.d\.ts$|\.min\.)).*\.({endings})$"
-    return Technology(name, aliases=aliases, signs=(_sign(path, r"\w", least),))
+    return Technology(name, aliases=aliases, signs=(_sign(path, r"\w", least),), is_language=True)
 
 
 def _library(
@@ -263,6 +264,7 @@ _ALL = (
     ),
     Technology(
         "SQL",
+        is_language=True,
         signs=(
             _sign(
                 r"\.sql$",
@@ -397,3 +399,6 @@ def technologies_in(text: str) -> tuple[str, ...]:
 
 def known_technologies() -> tuple[str, ...]:
     return tuple(tech.name for tech in _ALL)
+
+
+LANGUAGES = frozenset(tech.name for tech in _ALL if tech.is_language)

@@ -18,7 +18,7 @@ from .application import Application
 from .ask import AskModel, ChatModel
 from .investigate import Budget, investigate
 from .job import Job, read_job
-from .ledger import Ledger, Project, find_skills
+from .ledger import Ledger, Project, find_period, find_skills
 from .profile import Profile
 from .research import Company, research
 from .search import Search
@@ -169,6 +169,7 @@ def collect(
         claims=tuple(claims),
         skills=tuple(skills),
         links={project.name: project.repo.web_url for project in own if project.repo.web_url},
+        periods={project.name: find_period(project, profile.candidate) for project in own},
         left_out=tuple(project.name for project in projects if project not in own),
     )
 
@@ -184,6 +185,7 @@ def compose(
         claims=ledger.claims,
         skills=ledger.skills,
         links=ledger.links,
+        periods=ledger.periods,
         left_out=ledger.left_out,
         draft=write(job, ledger.usable, ledger.skills, company, ask),
         approved_opening="",

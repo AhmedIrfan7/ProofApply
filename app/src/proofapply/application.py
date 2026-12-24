@@ -37,6 +37,8 @@ class Application(BaseModel):
     company: Company = Company()
     links: Mapping[str, str]
     """The web address of each project."""
+    periods: Mapping[str, str] = {}
+    """When the student committed to each project."""
     left_out: tuple[str, ...] = ()
     """Projects without a commit by the student."""
     approvals: Mapping[str, str] = {}

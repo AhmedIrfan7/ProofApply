@@ -18,11 +18,13 @@ from proofapply_verifier import (
     Verdict,
     build_index,
     check_technologies,
+    commit_period,
     git_commits,
 )
 from proofapply_verifier.technologies import known_technologies
 from pydantic import BaseModel, ConfigDict
 
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _MIN_COMMITS = 5
 """Fewer could be an accident, and would not show that somebody works with Git."""
 
@@ -184,6 +186,8 @@ class Ledger(_Record):
     skills: tuple[Skill, ...] = ()
     links: Mapping[str, str] = {}
     """The web address of each project."""
+    periods: Mapping[str, str] = {}
+    """When the student committed to each project, such as "Mar 2026 - Nov 2026"."""
     left_out: tuple[str, ...] = ()
     """Projects without a commit by the student."""
 
@@ -191,6 +195,13 @@ class Ledger(_Record):
     def usable(self) -> list[Claim]:
         """Claims that the student may approve."""
         return [claim for claim in self.claims if claim.passed]
+
+
+def find_period(project: Project, candidate: Candidate) -> str:
+    """The months of the student's first and last commit."""
+    period = commit_period(project.repo, candidate)
+    months = [f"{_MONTHS[day.month - 1]} {day.year}" for day in period or ()]
+    return " - ".join(dict.fromkeys(months))
 
 
 def find_skills(projects: Sequence[Project], candidate: Candidate) -> list[Skill]:

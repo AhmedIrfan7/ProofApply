@@ -18,7 +18,7 @@ the exact lines at a fixed version, so later changes do not affect it.
     block(above: 1.2em, breakable: true)[
       #block(sticky: true, strong[#number. #claim.text])
       Project: #claim.project, version #claim.commit \
-      Written by the applicant: #claim.role \
+      #if claim.role != "" [#claim.role \ ]
       Result: #claim.verdict
       #for place in claim.places [
         - #if place.link != none { link(place.link, place.where) } else { place.where }
