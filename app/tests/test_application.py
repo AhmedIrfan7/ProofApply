@@ -9,7 +9,7 @@ from pypdf import PdfReader
 from proofapply import cli
 from proofapply.application import Application, NotApprovedError
 from proofapply.export import LINKEDIN_LIMIT, export
-from proofapply.flow import open_projects, prepare
+from proofapply.flow import NoCommitsError, open_projects, prepare
 from proofapply.profile import load_profile
 
 
@@ -103,6 +103,15 @@ def test_claims_that_did_not_pass_cannot_be_approved(make_project, profile) -> N
     assert application.draft.claim_ids == ("C2",)
     with pytest.raises(NotApprovedError, match="did not pass"):
         application.approve("C1")
+
+
+def test_projects_without_your_commits_are_left_out(make_project, profile) -> None:
+    mine, other = make_project(), make_project("bilal/other", email="bilal@example.com")
+    application = prepare(POST, profile, [other, mine], script(LIMIT), judge)
+    assert application.left_out == ("bilal/other",)
+    assert application.draft.claim_ids == ("C1",)
+    with pytest.raises(NoCommitsError, match="We found no commits by you"):
+        prepare(POST, profile, [other], script(LIMIT), judge)
 
 
 def test_contributor_is_named_as_one(make_project, profile) -> None:

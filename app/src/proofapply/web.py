@@ -69,6 +69,7 @@ class ApplicationView(BaseModel):
     undecided: list[str]
     turned_down: list[Claim]
     """Suggestions that did not pass the check, so the student can see what is missing."""
+    left_out: list[str]
     draft: DraftView | None
 
 
@@ -164,6 +165,7 @@ def _view(view: View) -> ApplicationView:
         claims=[],
         undecided=[],
         turned_down=[],
+        left_out=[],
         draft=None,
     )
     if application is None:
@@ -176,6 +178,7 @@ def _view(view: View) -> ApplicationView:
             "claims": [application.claim(name) for name in draft.claim_ids],
             "undecided": [claim.id for claim in application.undecided],
             "turned_down": [claim for claim in application.claims if not claim.passed],
+            "left_out": list(application.left_out),
             "draft": DraftView(
                 projects=[
                     DraftProject(project=item.project, claims=item.claims)

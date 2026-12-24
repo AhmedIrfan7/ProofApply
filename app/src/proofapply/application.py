@@ -28,6 +28,8 @@ class Application(BaseModel):
     draft: Draft
     links: Mapping[str, str]
     """The web address of each project."""
+    left_out: tuple[str, ...] = ()
+    """Projects without a commit by the student."""
     approvals: Mapping[str, str] = {}
     """For each approved claim, a fingerprint of exactly what was approved."""
 

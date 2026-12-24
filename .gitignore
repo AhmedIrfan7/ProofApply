@@ -29,6 +29,8 @@ build/
 
 # Node
 node_modules/
+next-env.d.ts
+*.tsbuildinfo
 .next/
 out/
 
@@ -42,3 +44,7 @@ out/
 .vscode/
 .idea/
 .DS_Store
+
+# Saved applications
+*.db
+*.db-*

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from proofapply_verifier import Ask, Repo
+from proofapply_verifier import Ask, Repo, has_commits
 
 from .application import Application
 from .ask import AskModel
@@ -21,6 +21,10 @@ from .write import write
 MAX_PROJECTS = 8
 Tell = Callable[[str], None]
 """Hears what is happening, to show progress."""
+
+
+class NoCommitsError(ValueError):
+    """Nothing in these projects is by the student, or we do not know their addresses."""
 
 
 @contextmanager
@@ -67,6 +71,14 @@ def collect(
     tell: Tell = lambda _: None,
 ) -> Application:
     """Search the code, check every claim and choose the best ones."""
+    own = [project for project in projects if has_commits(project.repo, profile.candidate)]
+    if not own:
+        raise NoCommitsError(
+            "We found no commits by you in these projects. Start again and add the email"
+            " addresses you commit with. The command 'git config user.email' shows yours."
+        )
+    left_out = tuple(project.name for project in projects if project not in own)
+    projects = own
     tell(f"Found {len(job.needs)} needs. Looking for technologies in {len(projects)} projects")
     skills = find_skills(projects, profile.candidate)
     tell(f"Found {len(skills)} uses of known technologies. Looking for claims")
@@ -80,5 +92,6 @@ def collect(
         claims=tuple(claims),
         skills=tuple(skills),
         draft=draft,
+        left_out=left_out,
         links={project.name: project.repo.web_url for project in projects if project.repo.web_url},
     )
