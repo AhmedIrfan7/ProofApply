@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { type Details, type Entry, lastDetails, start } from "./api";
+import { JobPost } from "./job-post";
 
 const lines = (text: string) =>
   text
@@ -62,9 +63,7 @@ function Form({ last, onStart }: { last: Details | null; onStart: OnStart }) {
     <form onSubmit={submit}>
       <h1>Start an application</h1>
       {last && <p className="quiet">We filled in your details from last time.</p>}
-      <Field label="Job post" hint="Paste the whole text.">
-        <textarea name="post" required rows={10} maxLength={20000} />
-      </Field>
+      <JobPost />
       <Field label="Your projects" hint="Public GitHub addresses, one per line, up to 8.">
         <textarea
           name="repositories"

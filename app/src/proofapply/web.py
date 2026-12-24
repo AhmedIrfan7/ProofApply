@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from proofapply_verifier.chat import ChatError
+from pydantic import Base64Bytes, BaseModel, ConfigDict, Field, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .apart import Tell
@@ -25,6 +26,7 @@ from .job import Job, Need
 from .ledger import Claim, Skill
 from .profile import Profile
 from .research import Company
+from .screenshot import MAX_PICTURES
 from .tracker import Stage
 from .write import DraftProject
 
@@ -40,6 +42,10 @@ class NewApplication(_Body):
     post: str
     profile: Profile
     repositories: list[Address]
+
+
+class Pictures(_Body):
+    pictures: Annotated[list[Base64Bytes], Field(max_length=MAX_PICTURES)]
 
 
 class Details(BaseModel):
@@ -132,6 +138,7 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
         return lambda _, error: JSONResponse({"detail": str(error)}, status)
 
     app.add_exception_handler(ValueError, failed(422))
+    app.add_exception_handler(ChatError, failed(502))
     app.add_exception_handler(NotNowError, failed(409))
     app.add_exception_handler(NotApprovedError, failed(409))
     app.add_exception_handler(KeyError, lambda *_: JSONResponse({"detail": "Not found"}, 404))
@@ -141,6 +148,10 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
     @app.post("/api/applications", status_code=201)
     def start(new: NewApplication) -> dict[str, str]:
         return {"id": desk.start(new.post, new.profile, new.repositories)}
+
+    @app.post("/api/screenshots")
+    def read_pictures(new: Pictures) -> dict[str, str]:
+        return {"post": desk.read_pictures(new.pictures)}
 
     @app.get("/api/details")
     def last_details() -> Details | None:

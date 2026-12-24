@@ -25,6 +25,7 @@ from .graph import Decisions, State, Tools, build_graph
 from .job import MAX_POST, Job
 from .profile import Profile
 from .research import names
+from .screenshot import read_screenshots
 from .search import SavedSearches
 from .tracker import Entry, Stage, Tracker, connect
 
@@ -76,6 +77,10 @@ class Desk:
         self._tracker.close()
         self._searches.close()
         self._connection.close()
+
+    def read_pictures(self, pictures: Sequence[bytes]) -> str:
+        """The text of a job post. Nothing is saved until the student starts."""
+        return read_screenshots(pictures, self._tools(lambda _: None).ask)
 
     def start(self, post: str, profile: Profile, addresses: Sequence[str]) -> str:
         if not post.strip() or len(post) > MAX_POST:

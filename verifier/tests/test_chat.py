@@ -75,6 +75,17 @@ def test_question_and_answer(server: Server) -> None:
     assert KEY not in repr(chat)
 
 
+def test_question_with_a_picture(server: Server) -> None:
+    server.body = reply("a cat")
+    picture = "data:image/png;base64,AAAA"
+    assert Chat("small", {}, address(server))("Rules", "What is it?", [picture]) == "a cat"
+    ((_, _, body),) = server.requests
+    assert body["messages"][1]["content"] == [
+        {"type": "text", "text": "What is it?"},
+        {"type": "image_url", "image_url": {"url": picture}},
+    ]
+
+
 @pytest.mark.parametrize(
     ("status", "body", "message"),
     [

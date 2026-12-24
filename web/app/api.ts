@@ -131,6 +131,8 @@ function explain(detail: unknown): string {
 }
 
 export const lastDetails = () => send<Details | null>("/api/details");
+export const readPictures = (pictures: string[]) =>
+  send<{ post: string }>("/api/screenshots", { pictures });
 export const list = () => call<Summary[]>("");
 export const move = (id: string, stage: Stage) => call<null>(`/${id}/stage`, { stage });
 export const remove = (id: string) => call<null>(`/${id}`, {}, "DELETE");

@@ -1,3 +1,4 @@
+import base64
 import json
 import threading
 import time
@@ -318,3 +319,24 @@ def test_broken_search_does_not_stop_the_application(make_project, tmp_path: Pat
         view = server.wait(name)
         assert view["status"] == "review claims"
         assert view["company"]["note"].startswith("The web search is busy")
+
+
+def test_screenshots_give_text_for_the_student_to_check(make_project, tmp_path: Path) -> None:
+    model = Script({"lines": ["AI Engineer", "Build APIs with FastAPI"]})
+    with Server(tmp_path / "work.db", make_project(), model).client as client:
+        picture = base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()
+        reply = client.post("/api/screenshots", json={"pictures": [picture]})
+        assert reply.json() == {"post": "AI Engineer\nBuild APIs with FastAPI"}
+        assert client.get("/api/applications").json() == []
+        for bad in ([], ["not a picture"], [picture] * 9):
+            assert client.post("/api/screenshots", json={"pictures": bad}).status_code == 422
+
+
+def test_unreachable_model_is_no_crash(make_project, tmp_path: Path) -> None:
+    def broken(*_: object) -> None:
+        raise ChatError("Could not reach the model")
+
+    with Server(tmp_path / "work.db", make_project(), broken).client as client:
+        picture = base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()
+        reply = client.post("/api/screenshots", json={"pictures": [picture]})
+        assert (reply.status_code, reply.json()["detail"]) == (502, "Could not reach the model")

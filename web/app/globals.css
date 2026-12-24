@@ -82,7 +82,8 @@ small {
   margin: 1rem 0;
 }
 
-.field span {
+.field span,
+.field > label:first-child {
   font-weight: 600;
 }
 
@@ -149,6 +150,34 @@ button,
 }
 
 button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.file {
+  display: inline-block;
+  margin: 0.5rem 0 0.25rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.35rem;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.busy {
   opacity: 0.55;
   cursor: default;
 }

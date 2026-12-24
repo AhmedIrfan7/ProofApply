@@ -33,6 +33,12 @@ Your work is saved in `proofapply.db`, so you can close the page and come back. 
 
 **This is for one person on their own computer.** There are no accounts yet, so it only answers requests from the same computer.
 
+### Screenshots of a job post
+
+Many jobs are only posted as a picture. Paste a screenshot into the job post field, or choose one or more files. The app turns them into text, and **you check that text before anything else happens**. Long screenshots are cut into at most 8 readable parts in your browser, which also removes hidden details such as the place where a photo was taken.
+
+This needs a model that can read pictures, such as `gemma4:e4b`.
+
 ### Company research
 
 With a free key from [Tavily](https://tavily.com), the app also reads about the company on the web. Copy `.env.example` to `.env` in the main folder, add the key, and start the app like this:
@@ -95,6 +101,7 @@ Give `--repo` up to 8 times.
 
 | Step | Who does it | What it may do |
 |---|---|---|
+| Read a screenshot | One AI call for each part | Copy the text. You correct it |
 | Read the job post | One AI call | List needs, each with words that really are in the post |
 | Find technologies | Fixed rules | Confirm that a technology is used in code you worked on |
 | Find claims | An AI agent | Search your code and suggest claims. It cannot browse the web |
