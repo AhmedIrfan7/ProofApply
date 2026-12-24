@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from "react";
-import { type Entry, start } from "./api";
+import { type FormEvent, useEffect, useState } from "react";
+import { type Details, type Entry, lastDetails, start } from "./api";
 
 const lines = (text: string) =>
   text
@@ -9,9 +9,21 @@ const lines = (text: string) =>
 
 const EMPTY: Entry = { title: "", place: "", dates: "", details: [] };
 
-export function StartForm({ onStart }: { onStart: (id: string) => void }) {
-  const [education, setEducation] = useState<Entry[]>([EMPTY]);
-  const [experience, setExperience] = useState<Entry[]>([]);
+type OnStart = (id: string) => void;
+
+export function StartForm({ onStart }: { onStart: OnStart }) {
+  const [last, setLast] = useState<Details | null>();
+  useEffect(() => {
+    lastDetails().then(setLast, () => setLast(null));
+  }, []);
+  if (last === undefined) return <p role="status">Loading</p>;
+  return <Form last={last} onStart={onStart} />;
+}
+
+function Form({ last, onStart }: { last: Details | null; onStart: OnStart }) {
+  const old = last?.profile;
+  const [education, setEducation] = useState<Entry[]>(old?.education ?? [EMPTY]);
+  const [experience, setExperience] = useState<Entry[]>(old?.experience ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,6 +61,7 @@ export function StartForm({ onStart }: { onStart: (id: string) => void }) {
   return (
     <form onSubmit={submit}>
       <h1>Start an application</h1>
+      {last && <p className="quiet">We filled in your details from last time.</p>}
       <Field label="Job post" hint="Paste the whole text.">
         <textarea name="post" required rows={10} maxLength={20000} />
       </Field>
@@ -58,6 +71,7 @@ export function StartForm({ onStart }: { onStart: (id: string) => void }) {
           required
           rows={3}
           placeholder="https://github.com/you/project"
+          defaultValue={last?.repositories.join("\n")}
         />
       </Field>
 
@@ -67,10 +81,15 @@ export function StartForm({ onStart }: { onStart: (id: string) => void }) {
       </p>
       <div className="row">
         <Field label="GitHub username">
-          <input name="login" required autoComplete="off" />
+          <input
+            name="login"
+            required
+            autoComplete="off"
+            defaultValue={old?.github_login ?? ""}
+          />
         </Field>
         <Field label="Email addresses you commit with" hint="One per line.">
-          <textarea name="commits" rows={2} />
+          <textarea name="commits" rows={2} defaultValue={old?.commit_emails.join("\n")} />
         </Field>
       </div>
 
@@ -78,22 +97,32 @@ export function StartForm({ onStart }: { onStart: (id: string) => void }) {
       <p className="quiet">We cannot check this part, so the evidence report says so.</p>
       <div className="row">
         <Field label="Name">
-          <input name="name" required autoComplete="name" />
+          <input name="name" required autoComplete="name" defaultValue={old?.name} />
         </Field>
         <Field label="Email">
-          <input name="email" type="email" required autoComplete="email" />
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            defaultValue={old?.email}
+          />
         </Field>
         <Field label="Phone (optional)">
-          <input name="phone" type="tel" autoComplete="tel" />
+          <input name="phone" type="tel" autoComplete="tel" defaultValue={old?.phone ?? ""} />
         </Field>
         <Field label="City (optional)">
-          <input name="location" autoComplete="address-level2" />
+          <input
+            name="location"
+            autoComplete="address-level2"
+            defaultValue={old?.location ?? ""}
+          />
         </Field>
         <Field label="Links (optional)" hint="One per line, starting with https://">
-          <textarea name="links" rows={2} />
+          <textarea name="links" rows={2} defaultValue={old?.links.join("\n")} />
         </Field>
         <Field label="Other skills (optional)" hint="One per line, such as languages.">
-          <textarea name="skills" rows={2} />
+          <textarea name="skills" rows={2} defaultValue={old?.other_skills.join("\n")} />
         </Field>
       </div>
       <Entries title="Education" entries={education} change={setEducation} />

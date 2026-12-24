@@ -193,6 +193,17 @@ def test_saved_applications_are_listed_and_tracked(server: Server) -> None:
     assert server.post(f"/{uuid.uuid4()}/stage", {"stage": "applied"}).status_code == 404
 
 
+def test_details_are_remembered_until_they_are_deleted(server: Server) -> None:
+    assert server.client.get("/api/details").json() is None
+    name = server.post("", NEW).json()["id"]
+    server.wait(name)
+    last = server.client.get("/api/details").json()
+    assert last["repositories"] == NEW["repositories"]
+    assert last["profile"]["commit_emails"] == ["sara@example.com"]
+    server.client.delete(f"/api/applications/{name}")
+    assert server.client.get("/api/details").json() is None
+
+
 def test_deleting_leaves_nothing_behind(server: Server, tmp_path: Path) -> None:
     name = server.post("", NEW).json()["id"]
     server.wait(name)

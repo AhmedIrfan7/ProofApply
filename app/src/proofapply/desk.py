@@ -92,6 +92,14 @@ class Desk:
         """Every application, the newest first."""
         return [(entry, self.view(entry.id)) for entry in self._tracker.newest_first()]
 
+    def last_details(self) -> tuple[Profile, list[str]] | None:
+        """What the student entered last time, so that they do not have to type it again."""
+        for entry in self._tracker.newest_first():
+            values = self._graph.get_state(_config(entry.id)).values
+            if values:
+                return Profile.model_validate(values["profile"]), values["addresses"]
+        return None
+
     def move(self, name: str, stage: Stage) -> None:
         self._tracker.move(name, stage)
 
