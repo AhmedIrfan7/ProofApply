@@ -4,7 +4,7 @@
 
 ProofApply reads a job post and reads about the company on the web, and drafts a tailored CV, email and LinkedIn message. Every technical claim links to your code or is labelled self-reported.
 
-> **Status: early development.** You can run a [first version of the app](app/README.md) on your own computer, with an AI model that also runs there. Its error rate is not measured yet, so read every claim before you use it. Closed beta planned for March 2027.
+> **Status: early development.** You can run the [app](app/README.md) on your own computer, with an AI model that also runs there. The version for many students, with sign-in and limits, is built but [not online yet](docs/hosting.md). The error rate is not measured yet, so read every claim before you use it. Closed beta planned for March 2027.
 
 ## Why
 
@@ -46,6 +46,8 @@ A README or a dependency list never counts as proof. An LLM can flag a claim, bu
 
 ## Documents
 
+- [App](app/README.md): use it on your own computer
+- [Hosting](docs/hosting.md): run it for other people
 - [Plan](docs/plan.md): architecture, security, targets and costs
 - [Decisions](docs/decisions.md): what we chose and what we rejected
 - [Research](docs/research.md): job postings, competitors and technology

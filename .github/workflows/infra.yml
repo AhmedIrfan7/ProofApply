@@ -1,0 +1,27 @@
+name: infra
+
+# Checks the Azure setup without an Azure account. Nothing is created.
+on:
+  pull_request:
+    paths: ["infra/azure/**", ".github/workflows/infra.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container: hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
+    defaults:
+      run:
+        shell: sh
+        working-directory: infra/azure
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform fmt -check
+      - run: terraform validate
+      - run: terraform test

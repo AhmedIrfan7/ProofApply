@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, TypedDict
 
 import langsmith
-from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
@@ -66,7 +66,7 @@ class Tools:
 Graph = CompiledStateGraph[State, Tools, State, State]
 
 
-def build_graph(saver: SqliteSaver) -> Graph:
+def build_graph(saver: BaseCheckpointSaver[Any]) -> Graph:
     # LangGraph brings a library that can send every step to an outside service, code and
     # personal details included. A setting left over from another project must not turn it on.
     langsmith.configure(enabled=False)

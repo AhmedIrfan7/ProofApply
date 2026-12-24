@@ -39,6 +39,8 @@ class Chat:
     url: str = LOCAL
     key: str | None = field(default=None, repr=False)
     timeout_seconds: int = 180
+    most_tokens: int | None = None
+    """The longest answer to pay for. Thinking counts as well."""
     tokens_in: int = field(default=0, init=False)
     tokens_out: int = field(default=0, init=False)
 
@@ -77,6 +79,8 @@ class Chat:
         if self.is_local:
             # The same question should get the same answer. Paid services may refuse these.
             body |= {"temperature": 0, "seed": 1}
+        if self.most_tokens:
+            body["max_completion_tokens"] = self.most_tokens
         headers = {"Content-Type": "application/json", "User-Agent": "proofapply"}
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"

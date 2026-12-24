@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { type Details, type Entry, lastDetails, start } from "./api";
+import type { Student } from "./account";
 import { JobPost } from "./job-post";
+import { Projects } from "./projects";
 
 const lines = (text: string) =>
   text
@@ -10,18 +12,18 @@ const lines = (text: string) =>
 
 const EMPTY: Entry = { title: "", place: "", dates: "", details: [] };
 
-type OnStart = (id: string) => void;
+type Props = { student: Student | null; onStart: (id: string) => void };
 
-export function StartForm({ onStart }: { onStart: OnStart }) {
+export function StartForm(props: Props) {
   const [last, setLast] = useState<Details | null>();
   useEffect(() => {
     lastDetails().then(setLast, () => setLast(null));
   }, []);
   if (last === undefined) return <p role="status">Loading</p>;
-  return <Form last={last} onStart={onStart} />;
+  return <Form last={last} {...props} />;
 }
 
-function Form({ last, onStart }: { last: Details | null; onStart: OnStart }) {
+function Form({ last, student, onStart }: Props & { last: Details | null }) {
   const old = last?.profile;
   const [education, setEducation] = useState<Entry[]>(old?.education ?? [EMPTY]);
   const [experience, setExperience] = useState<Entry[]>(old?.experience ?? []);
@@ -50,7 +52,7 @@ function Form({ last, onStart }: { last: Details | null; onStart: OnStart }) {
           commit_emails: lines(read("commits")),
           github_login: read("login") || null,
         },
-        lines(read("repositories")),
+        [...form.getAll("chosen").map(String), ...lines(read("repositories"))],
       );
       onStart(id);
     } catch (problem) {
@@ -64,39 +66,45 @@ function Form({ last, onStart }: { last: Details | null; onStart: OnStart }) {
       <h1>Start an application</h1>
       {last && <p className="quiet">We filled in your details from last time.</p>}
       <JobPost />
-      <Field label="Your projects" hint="Public GitHub addresses, one per line, up to 8.">
-        <textarea
-          name="repositories"
-          required
-          rows={3}
-          placeholder="https://github.com/you/project"
-          defaultValue={last?.repositories.join("\n")}
-        />
-      </Field>
+      {student ? (
+        <Projects student={student} last={last?.repositories ?? []} />
+      ) : (
+        <>
+          <Field label="Your projects" hint="Public GitHub addresses, one per line, up to 8.">
+            <textarea
+              name="repositories"
+              required
+              rows={3}
+              placeholder="https://github.com/you/project"
+              defaultValue={last?.repositories.join("\n")}
+            />
+          </Field>
 
-      <h2>Which commits are yours?</h2>
-      <p className="quiet">
-        We only use code that you worked on. These details never appear in your CV.
-      </p>
-      <div className="row">
-        <Field label="GitHub username">
-          <input
-            name="login"
-            required
-            autoComplete="off"
-            defaultValue={old?.github_login ?? ""}
-          />
-        </Field>
-        <Field label="Email addresses you commit with" hint="One per line.">
-          <textarea name="commits" rows={2} defaultValue={old?.commit_emails.join("\n")} />
-        </Field>
-      </div>
+          <h2>Which commits are yours?</h2>
+          <p className="quiet">
+            We only use code that you worked on. These details never appear in your CV.
+          </p>
+          <div className="row">
+            <Field label="GitHub username">
+              <input
+                name="login"
+                required
+                autoComplete="off"
+                defaultValue={old?.github_login ?? ""}
+              />
+            </Field>
+            <Field label="Email addresses you commit with" hint="One per line.">
+              <textarea name="commits" rows={2} defaultValue={old?.commit_emails.join("\n")} />
+            </Field>
+          </div>
+        </>
+      )}
 
       <h2>About you</h2>
       <p className="quiet">We cannot check this part, so the evidence report says so.</p>
       <div className="row">
         <Field label="Name">
-          <input name="name" required autoComplete="name" defaultValue={old?.name} />
+          <input name="name" required autoComplete="name" defaultValue={old?.name ?? student?.name} />
         </Field>
         <Field label="Email">
           <input
@@ -104,7 +112,7 @@ function Form({ last, onStart }: { last: Details | null; onStart: OnStart }) {
             type="email"
             required
             autoComplete="email"
-            defaultValue={old?.email}
+            defaultValue={old?.email ?? student?.emails.find((email) => !/noreply/.test(email))}
           />
         </Field>
         <Field label="Phone (optional)">

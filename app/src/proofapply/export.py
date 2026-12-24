@@ -11,7 +11,7 @@ from typing import Any
 import typst
 
 from .application import Application
-from .ledger import Claim, Place
+from .ledger import Claim, passages
 from .write import wrote_all
 
 LINKEDIN_LIMIT = 300
@@ -78,7 +78,10 @@ def _evidence(application: Application) -> dict[str, Any]:
                 "commit": claim.commit[:12],
                 "role": str(claim.role) if claim.role else "not checked",
                 "verdict": _verdict(claim),
-                "places": [_place(place) for place in claim.evidence],
+                "places": [
+                    {"where": passage.where, "text": passage.text, "link": passage.link}
+                    for passage in passages(claim.evidence)
+                ],
             }
             for claim in used
         ],
@@ -99,11 +102,6 @@ def _verdict(claim: Claim) -> str:
     if claim.verdict == "verified":
         return "Verified: the code supports it"
     return "Checked by an AI model that is not fully tested yet, then approved by the applicant"
-
-
-def _place(place: Place) -> dict[str, str | None]:
-    where = f"{place.path}, cell {place.cell}" if place.cell else place.path
-    return {"where": f"{where}, line {place.line}", "text": place.text, "link": place.link}
 
 
 # Texts to copy
@@ -130,10 +128,13 @@ def email(application: Application) -> str:
     ]
     if claims:
         many = len({claim.project for claim in claims}) > 1
+        linked = all(_link(claim) for claim in claims)
         parts += [
             f"Here is what my project{'s' if many else ''} can show for this role:",
             "\n".join(_bullet(claim, application) for claim in claims),
-            "Each point links to the exact lines of code. My CV is attached.",
+            "Each point links to the exact lines of code. My CV is attached."
+            if linked
+            else "My CV is attached.",
         ]
     else:
         parts.append("My CV is attached.")
@@ -141,10 +142,14 @@ def email(application: Application) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def _link(claim: Claim) -> str | None:
+    return next((item.link for item in passages(claim.evidence) if item.link), None)
+
+
 def _bullet(claim: Claim, application: Application) -> str:
     name = claim.project.rpartition("/")[2]
     note = "" if wrote_all([claim]) else " (I contributed to this)"
-    link = next((place.link for place in claim.evidence if place.link), None)
+    link = _link(claim)
     return f"- {name}: {claim.text}{note}" + (f"\n  {link}" if link else "")
 
 

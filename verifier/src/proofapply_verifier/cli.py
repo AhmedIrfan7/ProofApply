@@ -158,7 +158,7 @@ def _describe_claim(result: ClaimResult) -> str:
         lines.append(_describe_author(result.authorship))
     for proof in result.evidence:
         place = proof.link or f"{_printable(proof.path)}:{proof.line}"
-        lines += [f"  {place}", f"    {_printable(proof.text)}"]
+        lines += [f"  {place}", f"    {_printable(proof.text.strip())}"]
     if result.explanation:
         lines.append(f"The AI model said: {_printable(result.explanation)}")
     return "\n".join(lines)

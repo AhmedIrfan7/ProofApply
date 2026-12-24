@@ -1,6 +1,6 @@
 # ProofApply: Decisions
 
-Each record says what we chose, what it costs us, and what we rejected. All were agreed on 22 December 2026.
+Each record says what we chose, what it costs us, and what we rejected. D1 to D12 were agreed on 22 December 2026.
 
 ## D1. Core product: verification engine first
 
@@ -127,6 +127,16 @@ Students copy the text or open it in their own mail app. Sending through Gmail a
 **Order:** any OpenAI-compatible model from Phase 1, own keys and limits in Phase 3, official local mode in v1.1.
 
 *Rejected: our key only (too expensive to grow) and own key required (most students would leave).*
+
+## D13. Sign-in: a GitHub OAuth App that can only read email addresses
+
+*Added on 25 December 2026.*
+
+Students sign in with GitHub. We ask for one permission, `user:email`, because verified addresses show which commits are theirs. We read the profile, the addresses and the list of public projects once, and give the access back right after that. Public projects are then read without any access.
+
+**Accepted cost:** a student who creates a new project or adds an address has to sign in again.
+
+*Rejected for sign-in: a GitHub App. GitHub's documentation does not say that its tokens can read email addresses with this flow, and we do not need its other permissions yet. Private repositories (D9) still need one later.*
 
 ## Assumptions to check during the beta
 

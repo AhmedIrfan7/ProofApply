@@ -16,7 +16,7 @@ from .job import MAX_POST
 from .words import letters
 
 MAX_PICTURES = 8
-MAX_PICTURE_BYTES = 3_000_000
+MAX_PICTURE_BYTES = 2_000_000
 _KINDS = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
 # In many fonts, "AI" looks like "Al". Names such as Bank Al Habib have to stay as they are.
 _AL = re.compile(

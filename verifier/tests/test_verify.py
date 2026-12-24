@@ -69,7 +69,7 @@ def test_true_claim_is_verified_with_exact_lines(make_repo) -> None:
     assert (result.verdict, result.reason) == (Verdict.VERIFIED, ClaimReason.PROVEN)
     assert result.passed
     places = {(proof.line, proof.text) for proof in result.evidence}
-    assert places == {(5, "RETRY_LIMIT = 3"), (11, LOOP)}
+    assert places == {(5, "RETRY_LIMIT = 3"), (11, f"    {LOOP}")}
     assert all(proof.link and proof.link.endswith(f"#L{proof.line}") for proof in result.evidence)
 
 

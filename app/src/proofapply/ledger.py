@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from textwrap import dedent
 
 from proofapply_verifier import (
     Candidate,
@@ -48,6 +50,57 @@ class Place(_Record):
     line: int
     text: str
     link: str | None
+
+
+class Passage(_Record):
+    """Lines of evidence that follow each other."""
+
+    path: str
+    cell: int | None
+    first: int
+    last: int
+    text: str
+    link: str | None
+
+    @property
+    def where(self) -> str:
+        file = f"{self.path}, cell {self.cell}" if self.cell else self.path
+        if self.first == self.last:
+            return f"{file}, line {self.first}"
+        return f"{file}, lines {self.first} to {self.last}"
+
+
+def passages(places: Iterable[Place]) -> list[Passage]:
+    """Easier to read than single lines. The passage that was named first stays first."""
+    lines = {(place.path, place.cell, place.line): place for place in places}
+    found = []
+    while lines:
+        path, cell, first = next(iter(lines))
+        while (path, cell, first - 1) in lines:
+            first -= 1
+        last = first
+        while (path, cell, last + 1) in lines:
+            last += 1
+        together = [lines.pop((path, cell, number)) for number in range(first, last + 1)]
+        found.append(
+            Passage(
+                path=path,
+                cell=cell,
+                first=first,
+                last=last,
+                text=dedent("\n".join(place.text for place in together)),
+                link=_link(together[0].link, together[-1].link),
+            )
+        )
+    return found
+
+
+def _link(first: str | None, last: str | None) -> str | None:
+    """From one line to another. Links to notebooks already show the whole cell."""
+    end = re.search(r"#(L\d+)$", last or "")
+    if first == last or first is None or end is None:
+        return first
+    return f"{first}-{end[1]}"
 
 
 class Claim(_Record):

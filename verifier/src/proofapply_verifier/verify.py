@@ -431,7 +431,7 @@ def _squeeze(text: str) -> str:
 def _proof(repo: Repo, line: _Line) -> Proof:
     piece = line.piece
     link = piece.link if piece.cell is not None else repo.link(piece.path, line.number, line.number)
-    return Proof(piece.path, piece.cell, line.number, line.text.strip(), link, piece.in_tests)
+    return Proof(piece.path, piece.cell, line.number, line.text.rstrip(), link, piece.in_tests)
 
 
 # Rules that do not trust the model

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { type Application, retry, show } from "./api";
+import { Account, type Student, Welcome } from "./account";
+import { type Application, type Me, me as whoAmI, retry, show } from "./api";
 import { Claims } from "./claims";
 import { Needs } from "./needs";
 import { Ready } from "./ready";
@@ -14,13 +15,26 @@ export default function Page() {
   const [id, setId] = useState<string | null>(null);
   const [application, setApplication] = useState<Application | null>(null);
   const [error, setError] = useState("");
+  const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const refreshMe = useCallback(async () => {
+    try {
+      setMe(await whoAmI());
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }, []);
+  useEffect(() => void refreshMe(), [refreshMe]);
 
   // The address holds the id, so that reloading the page does not lose the work.
   useEffect(() => {
     const read = () => {
       setApplication(null);
       setError("");
-      setId(window.location.hash.slice(1) || null);
+      const place = window.location.hash.slice(1);
+      setFailed(place === "sign-in-failed");
+      setId(/^[0-9a-f-]{36}$/.test(place) ? place : null);
     };
     read();
     window.addEventListener("hashchange", read);
@@ -37,7 +51,14 @@ export default function Page() {
     }
   }, [id]);
 
-  const waiting = application === null || application.status === "working";
+  const student: Student | null = me?.hosted ? me : null;
+  const inside = me !== null && (!me.hosted || me.login !== null);
+  const status = application?.status;
+  const waiting = inside && (application === null || status === "working");
+  // A free application is taken at the start, and given back if we fail.
+  useEffect(() => {
+    if (student && status && status !== "working") void refreshMe();
+  }, [id, status]);
   useEffect(() => {
     if (!id || !waiting) return;
     void refresh();
@@ -63,26 +84,32 @@ export default function Page() {
         </a>
         <p>Job applications you can defend in an interview.</p>
       </header>
-      <ol className="steps" aria-label="Steps">
-        {STEPS.map((name, number) => (
-          <li key={name} aria-current={number === step(id, application) ? "step" : undefined}>
-            {name}
-          </li>
-        ))}
-      </ol>
+      {inside && (
+        <ol className="steps" aria-label="Steps">
+          {STEPS.map((name, number) => (
+            <li key={name} aria-current={number === step(id, application) ? "step" : undefined}>
+              {name}
+            </li>
+          ))}
+        </ol>
+      )}
+      {inside && student && <Account me={student} changed={refreshMe} />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {!id && (
+      {me && !inside && <Welcome failed={failed} />}
+      {inside && !id && (
         <>
           <Saved />
-          <StartForm onStart={(name) => (window.location.hash = name)} />
+          <StartForm student={student} onStart={(name) => (window.location.hash = name)} />
         </>
       )}
-      {id && application && <Current application={application} act={act} />}
-      {id && !application && !error && <p role="status">Loading</p>}
+      {inside && id && application && (
+        <Current application={application} act={act} hosted={student !== null} />
+      )}
+      {!error && (!me || (inside && id && !application)) && <p role="status">Loading</p>}
     </main>
   );
 }
@@ -95,7 +122,8 @@ function step(id: string | null, application: Application | null): number {
 
 export type Act = (work: () => Promise<unknown>) => Promise<void>;
 
-function Current({ application, act }: { application: Application; act: Act }) {
+function Current(props: { application: Application; act: Act; hosted: boolean }) {
+  const { application, act, hosted } = props;
   switch (application.status) {
     case "working":
       return (
@@ -105,8 +133,10 @@ function Current({ application, act }: { application: Application; act: Act }) {
             {application.progress || "Starting"}
           </p>
           <p className="quiet">
-            This can take several minutes with a model on your own computer. You can close this
-            page and come back.
+            {hosted
+              ? "This usually takes a few minutes."
+              : "This can take several minutes with a model on your own computer."}{" "}
+            You can close this page and come back.
           </p>
         </section>
       );

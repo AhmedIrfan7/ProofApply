@@ -1,0 +1,17 @@
+# Nothing goes into the image unless it is named here.
+*
+!app/src
+!app/pyproject.toml
+!app/uv.lock
+!app/README.md
+!verifier/src
+!verifier/pyproject.toml
+!verifier/README.md
+!web/app
+!web/public
+!web/package.json
+!web/package-lock.json
+!web/next.config.ts
+!web/tsconfig.json
+!LICENSE
+**/__pycache__

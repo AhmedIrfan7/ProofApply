@@ -8,9 +8,10 @@ from pypdf import PdfReader
 
 from proofapply import cli
 from proofapply.application import Application, NotApprovedError
-from proofapply.export import LINKEDIN_LIMIT, export
+from proofapply.export import LINKEDIN_LIMIT, email, export
 from proofapply.flow import NoCommitsError, open_projects, prepare
 from proofapply.job import Need
+from proofapply.ledger import Place, passages
 from proofapply.profile import load_profile
 
 
@@ -84,6 +85,19 @@ def test_approved_application_is_exported(application: Application) -> None:
     assert f"- demo: {LIMIT}\n  https://github.com/sara/demo/blob/" in email
     assert "My project demo limits each user to 10 requests." in files["linkedin.txt"].decode()
     assert len(files["linkedin.txt"].decode()) <= LINKEDIN_LIMIT
+
+
+def test_email_promises_links_only_if_there_are_some(application: Application) -> None:
+    promise = "Each point links to the exact lines of code."
+    done = approve_all(application)
+    assert promise in email(done)
+    claims = [
+        claim.model_copy(
+            update={"evidence": tuple(p.model_copy(update={"link": None}) for p in claim.evidence)}
+        )
+        for claim in done.claims
+    ]
+    assert promise not in email(done.model_copy(update={"claims": tuple(claims)}))
 
 
 def test_rejected_claim_disappears_everywhere(application: Application) -> None:
@@ -217,3 +231,35 @@ def test_review_and_export_from_the_command_line(
     assert cli.main(["export", str(tmp_path)]) == 0
     names = {path.name for path in tmp_path.iterdir() if path.is_file()}
     assert names >= {"cv.pdf", "email.txt", "evidence.pdf", "linkedin.txt"}
+
+
+def test_lines_that_follow_each_other_become_one_passage() -> None:
+    web = "https://github.com/sara/demo/blob/abc/app.py#L"
+
+    def place(line: int, text: str, path: str = "app.py", cell: int | None = None) -> Place:
+        link = f"{web}{line}" if cell is None else "https://github.com/x.ipynb?plain=1#L9-L30"
+        return Place(path=path, cell=cell, line=line, text=text, link=link)
+
+    found = passages(
+        [
+            place(9, "        raise ValueError"),
+            place(3, "app = FastAPI()"),
+            place(8, "    if many:"),
+            place(9, "        raise ValueError"),
+            place(1, "import torch", "a.ipynb", 2),
+            place(2, "x = 1", "a.ipynb", 2),
+            place(2, "x = 1", "a.ipynb", 3),
+        ]
+    )
+    assert [(item.where, item.text, item.link) for item in found] == [
+        ("app.py, lines 8 to 9", "if many:\n    raise ValueError", f"{web}8-L9"),
+        ("app.py, line 3", "app = FastAPI()", f"{web}3"),
+        (
+            "a.ipynb, cell 2, lines 1 to 2",
+            "import torch\nx = 1",
+            "https://github.com/x.ipynb?plain=1#L9-L30",
+        ),
+        ("a.ipynb, cell 3, line 2", "x = 1", "https://github.com/x.ipynb?plain=1#L9-L30"),
+    ]
+    unlinked = Place(path="a.py", cell=None, line=1, text="x", link=None)
+    assert passages([unlinked])[0].link is None
