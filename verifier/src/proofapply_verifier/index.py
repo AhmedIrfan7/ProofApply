@@ -66,9 +66,10 @@ class Piece:
     uses: tuple[str, ...] = ()
     """Imported things this code names, such as ``langgraph.graph.StateGraph``."""
     code: str = ""
-    """``text`` without comments. Empty for docs, because they are never evidence."""
+    """``text`` without comments and other words for people. Empty for docs, because they are
+    never evidence."""
     text_lines: frozenset[int] = frozenset()
-    """Lines of ``code`` that hold only text, counted like ``line``."""
+    """Lines of ``code`` that do nothing, because they hold only text or types."""
 
 
 @dataclass(frozen=True)

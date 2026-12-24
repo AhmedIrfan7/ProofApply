@@ -33,6 +33,8 @@ _MAX_LINE = 240
 _MAX_MESSAGE = 18_000
 _MIN_QUOTE = 8
 _MAX_JOINED = 8
+_GAP = re.compile(r"(?<=\S) {8,}(?=\S)")
+"""Left behind where a comment or a text was taken out."""
 _CLOSING_COMMA = re.compile(r",(?=[)\]}])")
 _LANGUAGES = {
     **dict.fromkeys(PYTHON | NOTEBOOK, "python"),
@@ -106,7 +108,7 @@ class ClaimReason(StrEnum):
     UNTESTED_MODEL = "the code seems to support it, but this AI model has not been tested enough"
     NUMBER = "a number in the claim is not in the quoted code"
     NAME = "a name in the claim is not in the quoted code"
-    TEXT_ONLY = "the quoted lines are only text, not working code"
+    TEXT_ONLY = "the quoted lines are only words or types, not working code"
     ONLY_TESTS = "the quoted code is only in tests"
     OTHER_AUTHOR = "the history shows that someone else wrote this code"
     NOT_IN_HISTORY = "none of the commits match this person's addresses"
@@ -278,7 +280,7 @@ def _choose(hits: Sequence[Hit], claim: str) -> list[_Line]:
         piece = hit.piece
         code = redact(piece.code, settings=piece.kind is PieceKind.SETTINGS)
         rows = [
-            _Line(piece, number, row[:_MAX_LINE])
+            _Line(piece, number, _GAP.sub(" ", row)[:_MAX_LINE])
             for number, row in enumerate(code.split("\n"), start=piece.line)
             if row.strip()
         ]

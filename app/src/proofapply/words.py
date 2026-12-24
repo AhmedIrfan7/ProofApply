@@ -18,14 +18,15 @@ def words(text: str) -> tuple[str, ...]:
     return tuple(re.findall(r"\w+", text.casefold()))
 
 
-def alike(one: str, other: str) -> bool:
+def alike(one: str, other: str, share: float | None = None) -> bool:
     """Whether two sentences share so many words that they say the same thing.
 
-    Common words do not count, and neither do endings: "retrieves" is the same as "retrieved".
+    ``share`` is how many of the words have to be the same. Common words do not count, and
+    neither do endings: "retrieves" is the same as "retrieved".
     """
     first, second = set(split_words(one)), set(split_words(other))
     numbers = [{word for word in found if word.isdigit()} for found in (first, second)]
     if all(numbers) and numbers[0].isdisjoint(numbers[1]):
         return False
     smaller = min(len(first), len(second))
-    return smaller > 0 and len(first & second) >= _SAME * smaller
+    return smaller > 0 and len(first & second) >= (share or _SAME) * smaller

@@ -1,0 +1,39 @@
+import pytest
+
+from proofapply.wording import without_reasons
+
+
+@pytest.mark.parametrize(
+    ("claim", "expected"),
+    [
+        (
+            "Limits agent execution to 15 iterations and 300 seconds for workflow stability.",
+            "Limits agent execution to 15 iterations and 300 seconds.",
+        ),
+        (
+            "Limits agent runs to 15 steps to ensure timely and controlled completion.",
+            "Limits agent runs to 15 steps.",
+        ),
+        (
+            "Routes agents back to research if validation fails, enabling iterative refinement.",
+            "Routes agents back to research if validation fails.",
+        ),
+        (
+            "Grounds answers of the model in documents, thereby improving accuracy, and speed.",
+            "Grounds answers of the model in documents.",
+        ),
+        (
+            "Saves every workflow event as JSON for detailed observability.",
+            "Saves every workflow event as JSON.",
+        ),
+        ("Compares three trained models for accuracy.", None),
+        ("Scores answers of five different models for quality.", None),
+        ("Improves images by removing noise from them.", None),
+        ("Resizes photos to improve them.", None),
+        ("Accepts files up to 20 MB, supporting PDF and CSV.", None),
+        ("Lets users improve their texts and save them.", None),
+        ("Checks quality for every file and stores the result.", None),
+    ],
+)
+def test_reasons_at_the_end_are_cut(claim: str, expected: str | None) -> None:
+    assert without_reasons(claim) == (expected or claim)

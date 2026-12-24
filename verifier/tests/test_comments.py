@@ -73,7 +73,7 @@ def test_line_inside_a_call_that_only_sets_a_text() -> None:
     [
         ("a.js", 'x("//no") // yes\n/* a\nb */ y()', 'x("//no")\n\n     y()'),
         ("a.ts", "const a = `//no\n/*no*/`; // yes", "const a = `//no\n/*no*/`;"),
-        ("a.tsx", "<p>Don't</p>\n// yes", "<p>Don't</p>\n"),
+        ("a.tsx", "<p>Don't</p>\n// yes", "<p>     </p>\n"),
         ("a.vue", "<!-- yes -->\n<b/> // yes", "\n<b/>"),
         ("a.html", '<a href="http://x"><!-- yes\nyes -->', '<a href="http://x">\n'),
         ("a.yml", "# yes\na: 'b # no' # yes\nurl: x#no", "\na: 'b # no'\nurl: x#no"),
