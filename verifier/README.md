@@ -41,30 +41,32 @@ OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 uv run proofapply-verify https://github.com/OWNER/REPO "Retries failed requests three times" --model gemma4:e4b
 ```
 
-Add `--uses LangGraph` if the claim names a technology we know, so that the code check runs first. `--url` accepts any https service that understands the OpenAI "chat completions" format, with its key in the `PROOFAPPLY_API_KEY` environment variable. **Parts of the code are then sent to that service.**
+Add `--uses LangGraph` if the claim names a technology we know, so that the code check runs first. Add `--email` or `--github-login` to check that the person wrote the code. `--url` accepts any https service that understands the OpenAI "chat completions" format, with its key in the `PROOFAPPLY_API_KEY` environment variable. **Parts of the code are then sent to that service.**
 
 How it works:
 
 1. The search picks up to 10 pieces of code. Comments, docstrings and READMEs are left out, and secrets we recognise are hidden.
 2. The model says whether the code supports the claim, and must quote the lines that show it.
-3. Fixed rules check that answer. The model can turn a claim down, but it can never approve one alone.
+3. If the model says no or is unsure, it gets one more look, at the next 10 pieces.
+4. Fixed rules check that answer. The model can turn a claim down, but it can never approve one alone.
+5. If you said whose claim it is, the Git history of the quoted lines must show that they wrote at least part of it.
 
 | Answer | When |
 |---|---|
 | **verified** | The model agrees, every rule is met, and the model has been tested enough. **No model has yet, so this never appears** |
 | **check this yourself** | The model agrees, but it is untested or a rule is not met |
-| **unsupported** | The model found no code that does it, nothing in the code matches, or a technology you named with `--uses` is not used |
-| **could not check** | The model was unsure, quoted code that is not there, or gave an answer we could not read, or some code files could not be read |
+| **unsupported** | The model found no code that does it, nothing in the code matches, a technology you named with `--uses` is not used, or someone else wrote the code |
+| **could not check** | The model was unsure, quoted code that is not there, or gave an answer we could not read, some code files could not be read, or no commit matches the person's addresses |
 
 The rules: at least one quoted line must exist, not all of them may be only text or only in tests, every number in the claim must be in a quoted line of working code, and names such as GitHub or bcrypt must be in the quoted code.
 
 Known limits:
 
 - **A person who writes code to fool the check can succeed.** The rules catch simple tricks. They cannot tell whether a function is ever called.
-- The model sees at most 10 pieces, so it can miss code that uses different words from the claim.
+- The model sees at most 20 pieces, so it can miss code that uses different words from the claim.
 - The number rule is strict. "Five ways to split text" needs a person, because the code has five functions but no 5.
 - Hiding secrets is a safety net. It cannot find every secret.
-- It does not check who wrote the code yet. Use `proofapply-check` for that.
+- It looks at who wrote the quoted lines, not at who had the idea. See [who wrote it](#who-wrote-it).
 
 ## Answers of the technology check
 

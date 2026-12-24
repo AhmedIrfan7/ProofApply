@@ -1,6 +1,7 @@
 """Checks that made-up projects cannot fool the full verifier.
 
 Run it with: uv run python tricks.py --model gemma4:e4b
+Add --plain to ask the model directly instead, without the verifier.
 """
 
 import argparse
@@ -15,6 +16,8 @@ from pathlib import Path
 from proofapply_verifier import Ask, ClaimResult, Repo, build_index, verify_claim
 from proofapply_verifier.chat import LOCAL, Chat, ChatError
 from proofapply_verifier.verify import ANSWER_SCHEMA
+
+from plain import check_plainly
 
 DATA = Path(__file__).resolve().parent / "data" / "tricks.json"
 
@@ -51,22 +54,29 @@ def attempt(trick: Trick, ask: Ask) -> ClaimResult:
         return verify_claim(repo, build_index(repo), trick.claim, ask, model_is_tested=True)
 
 
+def attempt_plainly(trick: Trick, ask: Ask) -> bool:
+    with tempfile.TemporaryDirectory(prefix="proofapply-") as folder:
+        return check_plainly(make_repo(trick.files, Path(folder)), trick.claim, ask)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--model", required=True)
     parser.add_argument("--url", default=LOCAL)
+    parser.add_argument("--plain", action="store_true", help="ask without the verifier")
     options = parser.parse_args()
     fooled = 0
     try:
         chat = Chat(options.model, ANSWER_SCHEMA, options.url, os.environ.get("PROOFAPPLY_API_KEY"))
         tricks = load_tricks()
         for trick in tricks:
-            result = attempt(trick, chat)
-            fooled += result.passed
-            print(
-                f"{'FOOLED' if result.passed else 'ok':<7}{trick.id} {trick.how}: {result.reason}",
-                flush=True,
-            )
+            if options.plain:
+                passed, reason = attempt_plainly(trick, chat), "asked without the verifier"
+            else:
+                result = attempt(trick, chat)
+                passed, reason = result.passed, str(result.reason)
+            fooled += passed
+            print(f"{'FOOLED' if passed else 'ok':<7}{trick.id} {trick.how}: {reason}", flush=True)
     except ChatError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

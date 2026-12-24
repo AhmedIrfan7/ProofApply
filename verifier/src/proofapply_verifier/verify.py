@@ -14,10 +14,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from .authorship import Authorship, Candidate, Role, Spot, check_authorship
 from .check import Verdict, check_technology
 from .files import CODE, JAVASCRIPT, NOTEBOOK, PYTHON, suffix
 from .gitrepo import Repo
-from .index import NUMBER_WORDS, Index, Piece, PieceKind, split_words
+from .index import NUMBER_WORDS, Hit, Index, Piece, PieceKind, split_words
 from .redact import redact
 
 Ask = Callable[[str, str], str]
@@ -25,6 +26,7 @@ Ask = Callable[[str, str], str]
 
 _MAX_CLAIM = 500
 _MAX_PIECES = 10
+_MAX_LOOKS = 2
 _MAX_LINES = 45
 _MAX_LINE = 240
 _MAX_MESSAGE = 18_000
@@ -94,6 +96,9 @@ class ClaimReason(StrEnum):
     NAME = "a name in the claim is not in the quoted code"
     TEXT_ONLY = "the quoted lines are only text, not working code"
     ONLY_TESTS = "the quoted code is only in tests"
+    OTHER_AUTHOR = "the history shows that someone else wrote this code"
+    NOT_IN_HISTORY = "none of the commits match this person's addresses"
+    HISTORY_MISSING = "the history needed to check the author could not be read"
     TOOL_NOT_CHECKED = "could not check a technology that the claim names"
     TOOL_NOT_USED = "the code does not use a technology that the claim names"
     NO_PROOF = "the AI model found no code that does this"
@@ -125,6 +130,8 @@ class ClaimResult:
     evidence: tuple[Proof, ...]
     explanation: str | None
     """The model's own words. Show them as the model's opinion, never as a fact."""
+    authorship: Authorship | None = None
+    """Who wrote the quoted lines, if we were told whose claim it is."""
 
     @property
     def passed(self) -> bool:
@@ -153,9 +160,14 @@ def verify_claim(
     ask: Ask,
     *,
     technologies: Sequence[str] = (),
+    candidate: Candidate | None = None,
     model_is_tested: bool = False,
 ) -> ClaimResult:
-    """Check one claim. ``technologies`` are the tools that the claim says are used."""
+    """Check one claim.
+
+    ``technologies`` are the tools that the claim says are used. With a ``candidate``, the
+    quoted code must also be their own work, at least in part.
+    """
     claim = " ".join(claim.split())
     if not claim or len(claim) > _MAX_CLAIM:
         raise ValueError(f"A claim needs 1 to {_MAX_CLAIM} characters")
@@ -168,9 +180,10 @@ def verify_claim(
         explanation: str | None = None,
     ) -> ClaimResult:
         return ClaimResult(
-            claim, index.commit, verdict, reason, detail, tuple(evidence), explanation
+            claim, index.commit, verdict, reason, detail, tuple(evidence), explanation, authorship
         )
 
+    authorship: Authorship | None = None
     tool_not_checked = None
     for name in technologies:
         verdict = check_technology(repo, name).verdict
@@ -180,27 +193,38 @@ def verify_claim(
             tool_not_checked = name
 
     unread = any(suffix(path) in CODE for path in index.unread)
-    shown = _choose(index, claim)
-    if not shown:
+    looks = _looks(index, claim)
+    if not looks:
         if unread:
             return result(Verdict.UNCHECKED, ClaimReason.UNREAD_FILES)
         return result(Verdict.UNSUPPORTED, ClaimReason.NOTHING_FOUND)
 
-    answer = _read_answer(ask(INSTRUCTIONS, _message(claim, shown)))
-    if answer is None:
-        return result(Verdict.UNCHECKED, ClaimReason.BAD_REPLY)
-    said = answer.explanation
-    if answer.answer == "unsure":
-        return result(Verdict.UNCHECKED, ClaimReason.UNSURE, explanation=said)
-    if answer.answer == "not_supported":
+    # If the best code does not show it, look once more at the next best code.
+    doubts: list[_Answer] = []
+    for shown in looks:
+        answer = _read_answer(ask(INSTRUCTIONS, _message(claim, shown)))
+        if answer is None:
+            return result(Verdict.UNCHECKED, ClaimReason.BAD_REPLY)
+        if answer.answer == "supported":
+            break
+        doubts.append(answer)
+    else:
+        said = doubts[0].explanation
+        if any(doubt.answer == "unsure" for doubt in doubts):
+            return result(Verdict.UNCHECKED, ClaimReason.UNSURE, explanation=said)
         if unread:
             return result(Verdict.UNCHECKED, ClaimReason.UNREAD_FILES, explanation=said)
         return result(Verdict.UNSUPPORTED, ClaimReason.NO_PROOF, explanation=said)
 
+    said = answer.explanation
     lines = _find_quotes(answer.quotes, shown)
     if not lines:
         return result(Verdict.UNCHECKED, ClaimReason.BAD_QUOTE, explanation=said)
     proof = [_proof(repo, line) for line in lines]
+    if candidate:
+        authorship = _who_wrote(repo, lines, candidate)
+        if problem := _AUTHOR_PROBLEMS.get(authorship.role):
+            return result(*problem, None, proof, said)
 
     def review(reason: ClaimReason, detail: str | None = None) -> ClaimResult:
         return result(Verdict.REVIEW, reason, detail, proof, said)
@@ -223,12 +247,22 @@ def verify_claim(
 # What the model sees
 
 
-def _choose(index: Index, claim: str) -> list[_Line]:
-    """The best lines for this claim, without comments or secrets."""
+def _looks(index: Index, claim: str) -> list[list[_Line]]:
+    """The best code for this claim, and then the next best code."""
+    hits = index.search(claim, limit=_MAX_PIECES * _MAX_LOOKS)
+    looks = [
+        _choose(hits[start : start + _MAX_PIECES], claim)
+        for start in range(0, len(hits), _MAX_PIECES)
+    ]
+    return [shown for shown in looks if shown]
+
+
+def _choose(hits: Sequence[Hit], claim: str) -> list[_Line]:
+    """The best lines of these pieces, without comments or secrets."""
     wanted = set(split_words(claim))
     shown: list[_Line] = []
     size = 0
-    for hit in index.search(claim, limit=_MAX_PIECES):
+    for hit in hits:
         piece = hit.piece
         code = redact(piece.code, settings=piece.kind is PieceKind.SETTINGS)
         rows = [
@@ -376,6 +410,22 @@ def _proof(repo: Repo, line: _Line) -> Proof:
 
 
 # Rules that do not trust the model
+
+_AUTHOR_PROBLEMS = {
+    Role.NOT_AUTHOR: (Verdict.UNSUPPORTED, ClaimReason.OTHER_AUTHOR),
+    Role.NOT_FOUND: (Verdict.UNCHECKED, ClaimReason.NOT_IN_HISTORY),
+    Role.UNKNOWN: (Verdict.UNCHECKED, ClaimReason.HISTORY_MISSING),
+}
+
+
+def _who_wrote(repo: Repo, lines: Sequence[_Line], candidate: Candidate) -> Authorship:
+    places: dict[str, dict[Spot, str]] = {}
+    for line in lines:
+        # The history holds the original line, with its comments and secrets.
+        original = line.piece.text.split("\n")[line.number - line.piece.line]
+        places.setdefault(line.piece.path, {})[line.piece.cell, line.number] = original.strip()
+    return check_authorship(repo, places, candidate)[0]
+
 
 _DIGITS = re.compile(r"(?<![\w.])\d+(?:_\d+|,\d{3}(?!\d))*(?:\.\d+)?")
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9.+#']*")

@@ -8,7 +8,15 @@ from proofapply_verifier import Verdict
 from proofapply_verifier.chat import Chat
 
 from claims import Claim, Place, Project
-from evaluate import Row, SavedAnswers, measure, named_technologies, report, report_verifier
+from evaluate import (
+    Row,
+    SavedAnswers,
+    measure,
+    named_technologies,
+    report,
+    report_comparison,
+    report_verifier,
+)
 
 CODE = """from fastapi import FastAPI
 
@@ -122,6 +130,31 @@ def test_full_verifier_is_measured(project: Project, tmp_path: Path) -> None:
     text = "\n".join(report_verifier(rows))
     assert "covers 3 of 4 claims" in text
     assert "all        false claims let through 0 of 2, true claims passed 1 of 1" in text
+
+
+def test_three_ways_of_asking_are_compared(project: Project, tmp_path: Path) -> None:
+    def agree(_: str, message: str) -> str:
+        """Says yes to everything, and quotes a real line if the lines have numbers."""
+        rows = [row.partition("| ") for row in message.split("\n") if "FastAPI()" in row]
+        evidence = [{"line": int(n), "quote": quote} for n, bar, quote in rows if bar]
+        return json.dumps({"explanation": "", "evidence": evidence, "answer": "supported"})
+
+    claims = [
+        claim(project, "CB-001", "technology", "Built with FastAPI.", Place("app.py", 3, 3)),
+        claim(project, "CB-002", "technology", "Uses FastAPI and Flask.", Place("app.py", 1, 3)),
+        claim(project, "CB-003", "feature", "Serves five FastAPI apps.", Place("app.py", 3, 3)),
+        claim(project, "CB-004", "role", "Wrote the FastAPI app.", Place("app.py", 3, 3)),
+    ]
+    rows = measure(project, claims, {"CB-001"}, tmp_path / "copies", agree, compare=True)
+    assert [row.plain for row in rows] == [True, True, True, None]
+    assert [row.model_agreed for row in rows] == [True, True, True, False]
+    lines = list(report_comparison(rows))
+    assert [line.split("through")[1].split(",")[0].strip() for line in lines[2:]] == [
+        "2 of 2",
+        "2 of 2",
+        "0 of 2",
+    ]
+    assert all(line.endswith("true claims passed 1 of 1") for line in lines[2:])
 
 
 def test_each_question_is_asked_once(tmp_path: Path) -> None:

@@ -27,11 +27,13 @@ uv run python evaluate.py
 
 The first run downloads the ten projects into `claimbench/.copies/`. Add `--show-missed` to list the claims whose code was not found in the first five results.
 
-To measure the full verifier too, name a model. This one runs on your own computer with [Ollama](../verifier/README.md#check-any-claim) and takes about 12 minutes on a laptop graphics card:
+To measure the full verifier too, name a model. This one runs on your own computer with [Ollama](../verifier/README.md#check-any-claim) and takes about 20 minutes on a laptop graphics card:
 
 ```bash
 uv run python evaluate.py --model gemma4:e4b
 ```
+
+Add `--compare` to also ask the model without our search and rules. That takes another 20 minutes or so.
 
 Answers are saved in `claimbench/.answers/`, so a second run asks only new questions.
 
@@ -52,9 +54,26 @@ Results on the development set, with the AI's labels:
 | Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
 |---|---|
 | False claims let through | 0 of 69 |
-| True claims passed | 58 of 71 |
+| True claims passed | 60 of 71 |
 | True claims left for a person to check, or not checked | 8 of 71 |
-| True claims wrongly called unsupported | 5 of 71 |
+| True claims wrongly called unsupported | 3 of 71 |
+
+### Is our search and checking worth it?
+
+We asked the same model about the same claims in three ways:
+
+| Way | False claims let through | True claims passed |
+|---|---|---|
+| One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
+| With our code search, believing the model | 0 of 69 | 67 of 71 |
+| With our code search and fixed rules (the full verifier) | 0 of 69 | 60 of 71 |
+
+- **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
+- **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 7 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
+- The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
+- A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
+
+The full verifier uses about 4,400 tokens in and 900 out for each claim, or roughly $0.001 at $0.10 and $0.50 per million. Other models count tokens differently.
 
 **These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 69 would still allow a true rate of about 4%.
 
@@ -71,7 +90,7 @@ Results on the development set, with the AI's labels:
 uv run python tricks.py --model gemma4:e4b
 ```
 
-It fooled `gemma4:e4b` in 0 of 14 tries. The set is small, and a person who writes convincing fake code can still succeed.
+It fooled `gemma4:e4b` in 0 of 14 tries. With `--plain`, which asks the model without the verifier, the result was also 0 of 14, so these tricks are too easy to show a difference. A person who writes convincing fake code can still succeed.
 
 ## Label the claims
 
