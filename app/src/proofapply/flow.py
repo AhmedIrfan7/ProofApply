@@ -82,7 +82,7 @@ def collect(
     tell(f"Found {len(job.needs)} needs. Looking for technologies in {len(projects)} projects")
     skills = find_skills(projects, profile.candidate)
     tell(f"Found {len(skills)} uses of known technologies. Looking for claims")
-    claims = investigate(job, projects, profile.candidate, ask, judge, budget)
+    claims = investigate(job, projects, profile.candidate, ask, judge, budget, tell)
     ledger = Ledger(claims, skills)
     tell(f"{len(ledger.usable)} of {len(claims)} claims passed. Choosing the best ones")
     draft = write(job, ledger, ask)

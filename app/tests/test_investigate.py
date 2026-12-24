@@ -56,6 +56,17 @@ def test_agent_cannot_repeat_itself_or_use_unknown_projects(make_project) -> Non
     assert "You did not search for anything new." in model.messages[2]
 
 
+def test_the_same_thing_in_other_words_is_checked_once(make_project) -> None:
+    again = "Limits every user to 10 requests."
+    other = "Raises an error for users with too many requests."
+    model = Script(turn(idea(LIMIT, "sara/demo", "N1")), turn(idea(again), idea(other)), turn())
+    said: list[str] = []
+    claims = investigate(JOB, [make_project()], PERSON, model, judge, tell=said.append)
+    assert [claim.text for claim in claims] == [LIMIT, other]
+    assert said[1] == "Searching the code, round 2 of at most 8. Claims: 1"
+    assert "Needs without an accepted claim: none" in model.messages[1]
+
+
 def test_budget_is_a_hard_limit(make_project) -> None:
     project = make_project()
     checks = 0

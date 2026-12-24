@@ -10,6 +10,7 @@ from proofapply import cli
 from proofapply.application import Application, NotApprovedError
 from proofapply.export import LINKEDIN_LIMIT, export
 from proofapply.flow import NoCommitsError, open_projects, prepare
+from proofapply.job import Need
 from proofapply.profile import load_profile
 
 
@@ -84,6 +85,22 @@ def test_rejected_claim_disappears_everywhere(application: Application) -> None:
     files = export(application.approve("C2").reject("C1"))
     assert LIMIT not in text_of(files["cv.pdf"]) + text_of(files["evidence.pdf"])
     assert LIMIT not in files["email.txt"].decode() + files["linkedin.txt"].decode()
+
+
+def test_student_hears_what_the_application_does_not_show(make_project, profile) -> None:
+    def need(number: int, *technologies: str) -> Need:
+        name = f"N{number}"
+        return Need(id=name, summary=name, quote="x", required=True, technologies=technologies)
+
+    needs = (need(1), need(2, "redis", "Kafka"), need(3, "FAISS"), need(4))
+    app = APP + "\n\nimport redis\n\nstore = redis.Redis()\n"
+    application = prepare(POST, profile, [make_project(app__py=app)], script(LIMIT), judge)
+    application = application.model_copy(
+        update={"job": application.job.model_copy(update={"needs": needs})}
+    )
+    assert "Redis" in {skill.technology for skill in application.skills}
+    assert [need.id for need in application.gaps] == ["N3", "N4"]
+    assert [need.id for need in application.reject("C1").gaps] == ["N1", "N3", "N4"]
 
 
 def test_an_approval_is_only_for_what_was_shown(application: Application, tmp_path: Path) -> None:

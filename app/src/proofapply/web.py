@@ -20,7 +20,7 @@ from .desk import Desk, NotNowError, Status, View
 from .export import email, export, linkedin
 from .flow import Tell
 from .graph import Tools
-from .job import Job
+from .job import Job, Need
 from .ledger import Claim, Skill
 from .profile import Profile
 from .write import DraftProject
@@ -65,6 +65,7 @@ class ApplicationView(BaseModel):
     turned_down: list[Claim]
     """Suggestions that did not pass the check, so the student can see what is missing."""
     left_out: list[str]
+    gaps: list[Need]
     draft: DraftView | None
 
 
@@ -161,6 +162,7 @@ def _view(view: View) -> ApplicationView:
         undecided=[],
         turned_down=[],
         left_out=[],
+        gaps=[],
         draft=None,
     )
     if application is None:
@@ -174,6 +176,7 @@ def _view(view: View) -> ApplicationView:
             "undecided": [claim.id for claim in application.undecided],
             "turned_down": [claim for claim in application.claims if not claim.passed],
             "left_out": list(application.left_out),
+            "gaps": list(application.gaps),
             "draft": DraftView(
                 projects=[
                     DraftProject(project=item.project, claims=item.claims)

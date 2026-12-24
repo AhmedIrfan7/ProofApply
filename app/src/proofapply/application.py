@@ -8,8 +8,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from .job import Job
-from .ledger import Claim, Skill
+from .job import Job, Need, known_names
+from .ledger import Claim, Skill, cv_name
 from .profile import Profile
 from .write import Draft
 
@@ -41,6 +41,18 @@ class Application(BaseModel):
         """Claims in the draft that still need a yes or a no."""
         return tuple(
             claim for claim in map(self.claim, self.draft.claim_ids) if not self._is_approved(claim)
+        )
+
+    @property
+    def gaps(self) -> tuple[Need, ...]:
+        """What the job asks for and this application does not show. Only for the student."""
+        answered = {need for name in self.draft.claim_ids for need in self.claim(name).needs}
+        skills = {skill.technology for skill in self.skills}
+        return tuple(
+            need
+            for need in self.job.needs
+            if need.id not in answered
+            and not skills.intersection(map(cv_name, known_names(list(need.technologies))))
         )
 
     def approve(self, name: str) -> Application:

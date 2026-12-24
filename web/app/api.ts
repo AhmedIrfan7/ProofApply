@@ -38,6 +38,7 @@ export type Application = {
   undecided: string[];
   turned_down: Claim[];
   left_out: string[];
+  gaps: Need[];
   draft: {
     projects: { project: string; claims: string[] }[];
     skills: Skill[];

@@ -81,6 +81,7 @@ def _draft(options: argparse.Namespace) -> None:
     profile = load_profile(options.profile)
     post = options.job.read_text(encoding="utf-8")
     ask, judge = _models(options)
+    print("Copying the projects", flush=True)
     with open_projects(options.repo) as projects:
         application = prepare(
             post, profile, projects, ask, judge, tell=lambda text: print(text, flush=True)
@@ -89,6 +90,7 @@ def _draft(options: argparse.Namespace) -> None:
     application.save(options.out / _STATE)
     for name in application.left_out:
         print(f"Left out, because no commit in it is yours: {name}")
+    _print_gaps(application)
     print(
         f"Tokens: {ask.tokens_in + judge.tokens_in} in, {ask.tokens_out + judge.tokens_out} out\n"
         f"Claims to review: {len(application.undecided)}\n"
@@ -141,6 +143,7 @@ def _review(options: argparse.Namespace) -> None:
         else:
             application = application.reject(claim.id)
         application.save(path)
+    _print_gaps(application)
     print(f"Everything is decided. Next: proofapply export {options.folder}")
 
 
@@ -149,6 +152,14 @@ def _export(options: argparse.Namespace) -> None:
     for name, content in export(application).items():
         (options.folder / name).write_bytes(content)
         print(f"Wrote {options.folder / name}")
+
+
+def _print_gaps(application: Application) -> None:
+    if application.gaps:
+        print("\nThe job also asks for these, but your application does not show them:")
+        for need in application.gaps:
+            print(f"  - {_printable(need.summary)}")
+        print()
 
 
 def _printable(text: str) -> str:

@@ -142,10 +142,17 @@ class Repo:
         if match is None:
             raise GitError("Only https://github.com/<owner>/<name> addresses are supported")
         web_url = f"https://github.com/{match['owner']}/{match['name']}"
-        _run(
-            ["clone", "--bare", "--no-tags", "--quiet", "--", f"{web_url}.git", str(into)],
-            timeout=limits.timeout_seconds,
-        )
+        options = ["--bare", "--single-branch", "--no-tags", "--quiet"]
+        try:
+            _run(
+                ["clone", *options, "--", f"{web_url}.git", str(into)],
+                timeout=limits.timeout_seconds,
+            )
+        except TooLargeError as error:
+            raise TooLargeError(
+                f"Could not copy {web_url} within {limits.timeout_seconds} seconds. The project"
+                " is too large or the connection is too slow"
+            ) from error
         return cls.open(into, rev, web_url=web_url, limits=limits)
 
     def git(self, *args: str, stdin: bytes | None = None) -> bytes:

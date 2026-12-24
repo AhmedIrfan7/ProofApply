@@ -38,6 +38,23 @@ export function Ready({ application }: { application: Application }) {
           </ul>
         </>
       )}
+      {application.gaps.length > 0 && (
+        <>
+          <h2>What the job also asks for</h2>
+          <p>
+            Your application does not show these. If you can do one of them, say so yourself. If
+            not, be ready for the question.
+          </p>
+          <ul>
+            {application.gaps.map((need) => (
+              <li key={need.id}>
+                {need.summary}
+                {!need.required && <span className="tag">a plus</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <NotUsed application={application} />
       <p>
         <a href="#">Start another application</a>

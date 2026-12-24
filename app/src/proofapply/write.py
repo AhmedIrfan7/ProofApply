@@ -36,9 +36,9 @@ Reply with JSON only:
 say nearly the same thing or do not help for this job.
 - "skills": up to 14 skill names from the list, the ones this job asks for first.
 - "email_claims": the ids of the 2 or 3 claims that fit this job best.
-- "opening": one sentence of at most 25 words about why this job or company is \
-interesting. Do not mention the student's skills, experience, projects or qualities, and \
-do not use numbers."""
+- "opening": one sentence of at most 25 words that says which part of this work matters and \
+why. Use plain words, not "excited", "passionate" or "innovative". Do not mention the \
+student's skills, experience, projects or qualities, and do not use numbers."""
 
 
 class _Choice(Reply):

@@ -113,6 +113,18 @@ def test_statement_quoted_as_one_line_is_found(make_repo) -> None:
         assert result.reason is ClaimReason.BAD_QUOTE
 
 
+def test_evidence_shows_the_line_that_holds_a_name(make_repo) -> None:
+    url = '"kafka://localhost/events"'
+    code = f"def connect():\n    url = (\n        {url}\n    )\n    open_queue(url)\n"
+    model = Model("supported", "open_queue(url)")
+    result = verify(make_repo, "Reads events from Kafka", model, {"a.py": code})
+    assert [proof.line for proof in result.evidence] == [3, 5]
+    # The extra line is only for the reader. It cannot help a claim to pass.
+    model = Model("supported", url)
+    result = verify(make_repo, "Has open_queue for Kafka", model, {"a.py": code})
+    assert result.reason is ClaimReason.TEXT_ONLY
+
+
 def test_language_and_class_name_count_as_names(make_repo) -> None:
     code = "class KafkaRetry:\n    def send(self):\n        return self.retry_all()\n"
     model = Model("supported", "return self.retry_all()")

@@ -85,6 +85,11 @@ class Claim(_Record):
         )
 
 
+def cv_name(technology: str) -> str:
+    """Code uses Redis through a client library, but people write "Redis"."""
+    return technology.removesuffix(" client")
+
+
 class Skill(_Record):
     """A technology that fixed rules found in use, in code the student worked on."""
 
@@ -99,7 +104,7 @@ class Skill(_Record):
     def record(cls, project: str, result: TechnologyResult) -> Skill:
         best = result.evidence[0]
         return cls(
-            technology=result.technology,
+            technology=cv_name(result.technology),
             project=project,
             commit=result.commit,
             role=result.authorship.role if result.authorship else None,
