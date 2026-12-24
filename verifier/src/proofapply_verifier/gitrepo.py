@@ -34,7 +34,9 @@ class Limits:
     """Upper bounds that keep a hostile or huge repository from using up the machine."""
 
     max_files: int = 20_000
-    max_file_bytes: int = 5_000_000
+    max_file_bytes: int = 500_000
+    """People do not write longer files, but a trick file can make Python's parser use 700
+    times its size in memory, or minutes of time."""
     max_notebook_bytes: int = 20_000_000
     """Notebooks are larger because they store their charts and images."""
     max_total_bytes: int = 200_000_000

@@ -16,10 +16,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .apart import Tell
 from .application import NotApprovedError
 from .desk import Desk, NotNowError, Status, View
 from .export import email, export, linkedin
-from .flow import Tell
 from .graph import Tools
 from .job import Job, Need
 from .ledger import Claim, Skill

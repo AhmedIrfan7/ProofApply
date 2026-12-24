@@ -8,7 +8,6 @@ saved.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
@@ -20,12 +19,12 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from proofapply_verifier import Ask
 
+from .apart import Tell
 from .application import Application
 from .ask import AskModel
-from .flow import Tell, collect, open_projects
+from .flow import gather_apart
 from .investigate import Budget
 from .job import Job, read_job
-from .ledger import Project
 from .profile import Profile
 
 
@@ -39,6 +38,9 @@ class State(TypedDict, total=False):
     application: dict[str, Any]
 
 
+Gather = Callable[[Job, Profile, Sequence[str], AskModel, Ask, Budget | None, Tell], Application]
+
+
 @dataclass(frozen=True)
 class Tools:
     """What one run may use. Never saved."""
@@ -47,7 +49,7 @@ class Tools:
     judge: Ask
     tell: Tell = lambda _: None
     budget: Budget | None = None
-    open: Callable[[Sequence[str]], AbstractContextManager[list[Project]]] = open_projects
+    gather: Gather = gather_apart
 
 
 Graph = CompiledStateGraph[State, Tools, State, State]
@@ -86,17 +88,15 @@ def _confirm(state: State) -> State:
 
 def _collect(state: State, runtime: Runtime[Tools]) -> State:
     tools = runtime.context
-    tools.tell("Copying the projects")
-    with tools.open(state["addresses"]) as projects:
-        application = collect(
-            Job.model_validate(state["job"]),
-            Profile.model_validate(state["profile"]),
-            projects,
-            tools.ask,
-            tools.judge,
-            tools.budget,
-            tools.tell,
-        )
+    application = tools.gather(
+        Job.model_validate(state["job"]),
+        Profile.model_validate(state["profile"]),
+        state["addresses"],
+        tools.ask,
+        tools.judge,
+        tools.budget,
+        tools.tell,
+    )
     return {"application": application.model_dump(mode="json")}
 
 
