@@ -78,7 +78,7 @@ The full verifier uses about 4,400 tokens in and 900 out for each claim, or roug
 **These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 69 would still allow a true rate of about 4%.
 
 - "Passed" means that the model agreed and every rule was met. The tool still says "check this yourself", because no model has been tested enough.
-- The technology checker knows 33 technologies and only tests whether they are used, not the rest of the sentence.
+- The technology checker compares a claim with 33 technologies and only tests whether they are used, not the rest of the sentence.
 - A search result counts as found if it overlaps the linked lines.
 - Role claims are not covered yet.
 

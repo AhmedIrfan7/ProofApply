@@ -12,7 +12,7 @@ import tokenize
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from .files import JAVASCRIPT, PYTHON, suffix
+from .files import C_LIKE, JAVASCRIPT, PYTHON, suffix
 
 _TEXT_TOKENS = {
     *("STRING", "FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END"),
@@ -26,12 +26,18 @@ _SLASHES = r"//[^\n]*"
 _STARS = r"/\*.*?(?:\*/|\Z)"
 _HTML = r"<!--.*?(?:-->|\Z)"
 _QUOTES = r""""(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""
+# In Rust, a single quote can also start a lifetime, as in &'a str.
+_CHARACTERS = r""""(?:\\.|[^"\\\n])*"?|'(?:\\[^\n']+|[^'\\\n])'"""
 _BACKTICKS = r"`(?:\\.|[^`\\])*(?:`|\Z)"
 
 # What may come before a text without making it do anything: x = "...", return "...".
 _NAMING = re.compile(
     r"\s*(?:(?:export|const|let|var|static|readonly|return|yield|default)\s+)*"
     r"(?:[\w.\[\]]+\s*(?::[^=\n]*)?=(?![=>])|\w+\s*:)?"
+)
+# The same where the type comes first: private static final String NOTE = "...".
+_TYPED_NAMING = re.compile(
+    r"\s*(?:return\b|(?:[\w.<>\[\]*&?,]+\s+)*[\w.\[\]*&]+\s*(?::[^=\n]*)?=(?![=>]))?"
 )
 
 
@@ -41,17 +47,25 @@ class Stripped:
     """The same lines without comments."""
     text_lines: frozenset[int]
     """Lines that hold nothing but text, such as ``NOTE = "We use Kafka"``."""
+    bare: tuple[str, ...] = ()
+    """The code without its texts either. Only for languages that we split by braces."""
 
 
 def strip_comments(path: str, text: str) -> Stripped:
     ending = suffix(path)
     if ending in PYTHON or ending == ".ipynb":
         return _strip_python(text)
-    code_language = ending in JAVASCRIPT
+    code_language = ending in JAVASCRIPT | C_LIKE
     if ending in {".vue", ".svelte"}:
         comments, texts = f"{_HTML}|{_SLASHES}|{_STARS}", f"{_BACKTICKS}|{_QUOTES}"
-    elif code_language:
+    elif ending == ".php":
+        comments, texts = rf"{_SLASHES}|{_STARS}|\#(?!\[)[^\n]*", _QUOTES
+    elif ending in JAVASCRIPT or ending in {".dart", ".go"}:
         comments, texts = f"{_SLASHES}|{_STARS}", f"{_BACKTICKS}|{_QUOTES}"
+    elif code_language:
+        comments, texts = f"{_SLASHES}|{_STARS}", _CHARACTERS
+    elif ending == ".asm":
+        comments, texts = r";[^\n]*", _QUOTES
     elif ending == ".html":
         comments, texts = _HTML, None
     elif ending == ".sql":
@@ -73,7 +87,12 @@ def strip_comments(path: str, text: str) -> Stripped:
     if not code_language:
         return Stripped(code, frozenset())
     bare = pattern.sub(lambda match: _blank(match[0]), text)
-    return Stripped(code, _text_only(code, bare))
+    naming = _NAMING if ending in JAVASCRIPT else _TYPED_NAMING
+    # Cut like the code, so that a place in one is the same place in the other.
+    rows = zip(code, bare.split("\n"), strict=True)
+    return Stripped(
+        code, _text_only(code, bare, naming), tuple(rest[: len(line)] for line, rest in rows)
+    )
 
 
 def _strip_python(text: str) -> Stripped:
@@ -122,11 +141,13 @@ def _tidy(code: str) -> tuple[str, ...]:
     return tuple(line.rstrip() for line in code.split("\n"))
 
 
-def _text_only(code: tuple[str, ...], bare: str) -> frozenset[int]:
+def _text_only(
+    code: tuple[str, ...], bare: str, names: re.Pattern[str] = _NAMING
+) -> frozenset[int]:
     """Lines with text where nothing but a name is left once the text is taken out."""
     found = set()
     for number, (line, rest) in enumerate(zip(code, bare.split("\n"), strict=True), start=1):
-        naming = _NAMING.match(rest)
+        naming = names.match(rest)
         after = rest[naming.end() :] if naming else rest
         if line.strip() and line != rest.rstrip() and not re.search(r"\w", after):
             found.add(number)

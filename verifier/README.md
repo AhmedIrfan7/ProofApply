@@ -26,7 +26,7 @@ This lists the functions, classes, settings and notebook cells that share the mo
 Known limits of the search:
 
 - It matches words, not meaning. It misses code that uses different words from the claim.
-- Python is split into functions and classes. JavaScript and other files are split every 40 lines.
+- Python is split into functions and classes. Other languages are cut where a block ends, at most 40 lines at a time, by counting braces.
 - It skips installed packages, lock files and minified files, and lists files that it could not read.
 
 ## Check any claim
@@ -78,9 +78,20 @@ Known limits:
 
 We never say "unsupported" about something we did not manage to look at.
 
+## What counts as use
+
+`uv run proofapply-check --help` lists about 140 technologies. Fixed rules decide, without any AI:
+
+| Kind | Proof |
+|---|---|
+| Package in Python or a notebook | It is imported, and that import is used in working code |
+| Package in JavaScript or TypeScript | It is imported, and that import is called, extended, or used as a tag or decorator. If the rules cannot tell, the answer is "could not check" |
+| Language | A file with at least 15 lines of real code, or 20 for HTML and CSS and 10 for shell scripts. Libraries copied into the project, minified files and settings files do not count |
+| Tool or framework without an import, such as Docker, GitHub Actions, Android or n8n | Lines that only it uses, in the right kind of file, such as `FROM` in a Dockerfile |
+
 ## What does not count as use
 
-An import on its own, a comment or string, a type annotation, code under `if False:`, a local variable with the same name, or packages installed inside the repo.
+For a package: an import on its own, a comment or string, a type annotation, code under `if False:`, a local variable with the same name, or packages installed inside the repo.
 
 In notebooks, only Python code cells count. Text cells, saved outputs, shell commands and `!pip install` lines do not.
 
@@ -101,7 +112,8 @@ In notebooks, a line belongs to the commit that first added its text. Running a 
 
 ## Known limits
 
-- Reads Python files and Python notebooks only. If a JavaScript file imports the package, the answer is "could not check".
+- Follows imports in Python, notebooks, JavaScript and TypeScript only. For JavaScript it uses rules for text, not a full parser, so it accepts only clear uses.
+- A language counts when the person wrote it into the repo. The check cannot tell code made by a project template or an AI assistant from code written by hand.
 - Git can treat a very similar older file as an earlier version of the same file, so commit counts can include that file's commits.
 - Finds code copied or moved between Python files in the same repo, in blocks of at least 80 letters and digits. It cannot see shorter copies, code taken from another repo or from a file that was already deleted, or cells pasted from one existing notebook into another.
 - Counts LangChain's own classes for FAISS, Chroma and Pinecone as use of those tools. Other wrappers, such as LangChain's OpenAI classes, do not count as use of the tool's own package.

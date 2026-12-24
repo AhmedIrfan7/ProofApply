@@ -157,3 +157,45 @@ def test_plain_settings_are_hidden_only_in_settings_files() -> None:
 )
 def test_ordinary_code_stays_readable(text: str) -> None:
     assert redact(text, settings=True) == text
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "expected"),
+    [
+        (
+            "A.java",
+            'String a = "// no"; // yes\n/* b */ int c;',
+            'String a = "// no";\n        int c;',
+        ),
+        ("a.rs", "fn a<'a>(b: &'a str) {} // c", "fn a<'a>(b: &'a str) {}"),
+        ("a.c", "char a = '\"'; // b\nint c;", "char a = '\"';\nint c;"),
+        ("a.go", "a := `// no\n// no` // yes", "a := `// no\n// no`"),
+        ("a.php", "#[Route]\n$a = 1; # b\n// c", "#[Route]\n$a = 1;\n"),
+        ("a.asm", "mov eax, 1 ; one\n; two", "mov eax, 1\n"),
+        ("a.kt", 'val a = "b" /* c\n d */ + 1', 'val a = "b"\n      + 1'),
+    ],
+)
+def test_comments_in_more_languages(path: str, text: str, expected: str) -> None:
+    assert "\n".join(strip_comments(path, text).lines) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "line", "is_text"),
+    [
+        ("A.java", 'private static final String NOTE = "We use Kafka";', True),
+        ("A.java", 'return "We use Kafka";', True),
+        ("A.java", 'send("We use Kafka");', False),
+        ("a.kt", 'val note: String = "We use Kafka"', True),
+        ("a.go", 'note := "We use Kafka"', True),
+        ("a.cpp", 'const char* note = "We use Kafka";', True),
+        ("a.cs", 'if (a == "We use Kafka") Go();', False),
+    ],
+)
+def test_text_lines_where_the_type_comes_first(path: str, line: str, is_text: bool) -> None:
+    assert (1 in strip_comments(path, line).text_lines) is is_text
+
+
+def test_code_without_texts_keeps_its_place() -> None:
+    stripped = strip_comments("a.ts", 'go("}", 1); // }  \nx();')
+    assert stripped.lines == ('go("}", 1);', "x();")
+    assert stripped.bare == ("go(   , 1);", "x();")

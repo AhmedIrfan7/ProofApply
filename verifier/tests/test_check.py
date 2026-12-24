@@ -4,17 +4,24 @@ import hashlib
 import json
 
 import pytest
+from conftest import BILAL, SARA
 
 from proofapply_verifier import (
+    Candidate,
     GitError,
     Limits,
     Reason,
     Repo,
     UnknownTechnologyError,
     Verdict,
+    check_technologies,
     check_technology,
 )
-from proofapply_verifier.technologies import technologies_in
+from proofapply_verifier.technologies import (
+    find_technology,
+    known_technologies,
+    technologies_in,
+)
 
 USES_LANGGRAPH = "from langgraph.graph import StateGraph\n\ngraph = StateGraph(dict)\n"
 
@@ -115,9 +122,6 @@ def test_wrapper_named_after_the_package_is_fine(make_repo) -> None:
     [
         ("broken.py", "from langgraph.graph import StateGraph\nprint 'python 2'\n"),
         ("notes.ipynb", json.dumps({"cells": [{"source": ["import langgraph\n"]}]})),
-        ("web/graph.ts", 'import { StateGraph } from "@langchain/langgraph";\n'),
-        ("web/lazy.js", "const lg = await import('@langchain/langgraph/web');\n"),
-        ("web/old.cjs", 'const lg = require("@langchain/langgraph");\n'),
     ],
 )
 def test_never_says_unsupported_about_files_it_could_not_read(
@@ -221,10 +225,132 @@ def test_wrapper_in_an_unreadable_notebook_is_not_ruled_out(make_repo) -> None:
     [
         ("Talks to models with OpenAI's SDK.", ("OpenAI SDK",)),
         ("Counts requests in Redis.", ("Redis client",)),
-        ("Uses LangGraph and langchain.", ("LangChain", "LangGraph")),
+        ("Uses LangGraph and langchain.", ("LangGraph", "LangChain")),
+        # Often names something else, or works behind another package.
+        ("Shows how things react, and stores files in PostgreSQL.", ()),
         ("Uses Kafka.", ()),
         ("Creates embeddings with OpenAI.", ()),
     ],
 )
 def test_technologies_named_in_a_claim(text: str, names: tuple[str, ...]) -> None:
     assert technologies_in(text) == names
+
+
+LANGGRAPH_JS = 'import { StateGraph } from "@langchain/langgraph";\n'
+
+
+@pytest.mark.parametrize(
+    ("path", "code", "verdict", "reason"),
+    [
+        ("a.ts", LANGGRAPH_JS + "new StateGraph(X);\n", Verdict.VERIFIED, Reason.USED),
+        ("a.ts", LANGGRAPH_JS, Verdict.UNSUPPORTED, Reason.NOT_USED),
+        ("a.ts", LANGGRAPH_JS + "export { StateGraph };\n", Verdict.UNCHECKED, Reason.UNCLEAR),
+        ("a.js", "await import('@langchain/langgraph/web');\n", Verdict.UNCHECKED, Reason.UNCLEAR),
+        ("a.ts", "// " + LANGGRAPH_JS, Verdict.UNSUPPORTED, Reason.NOT_FOUND),
+    ],
+)
+def test_javascript(make_repo, path: str, code: str, verdict: Verdict, reason: Reason) -> None:
+    result = check_technology(make_repo({path: code}).open(), "LangGraph")
+    assert (result.verdict, result.reason) == (verdict, reason)
+
+
+def test_use_in_javascript_has_a_link_to_the_line(make_repo) -> None:
+    code = LANGGRAPH_JS + "\nconst graph = new StateGraph(State);\n"
+    [item] = check_technology(make_repo({"web/a.ts": code}).open(), "LangGraph").evidence
+    assert (item.line, item.kind, item.symbol) == (3, "call", "@langchain/langgraph.StateGraph")
+    assert item.link and item.link.endswith("/web/a.ts#L3")
+
+
+ROWS = "int total = 1;\n" * 15
+
+
+@pytest.mark.parametrize(
+    ("technology", "path", "text"),
+    [
+        ("Kotlin", "app/Main.kt", "val total = 1\n" * 15),
+        ("C++", "src/main.cpp", ROWS),
+        (
+            "cpp",
+            "Game.h",
+            "class Game {\npublic:\n  std::string a;\n  std::string b;\nprivate:\n};\n",
+        ),
+        ("C#", "Player.cs", ROWS),
+        ("Unity", "Player.cs", "public class Player : MonoBehaviour {}\n"),
+        ("JS", "a.jsx", "go();\n" * 15),
+        ("Docker", "api/Dockerfile", "FROM python:3.13\nCOPY . .\nCMD run\n"),
+        ("Docker Compose", "compose.yaml", "services:\n  db:\n    image: a\n    ports: [1]\n"),
+        (
+            "GitHub Actions",
+            ".github/workflows/a.yml",
+            "jobs:\n a:\n  runs-on: x\n  steps:\n  - run: y\n",
+        ),
+        ("Kubernetes", "k8s/a.yaml", "apiVersion: v1\nkind: Service\n"),
+        ("Terraform", "main.tf", 'resource "a" "b" {\n}\nresource "a" "c" {\n}\n'),
+        ("SQL", "db/a.sql", "CREATE TABLE a (\n);\nCREATE TABLE b (\n);\nselect 1;\n"),
+        ("pgvector", "db/a.sql", "create table a (b vector(384));\n"),
+        ("n8n", "flow.json", '"type": "n8n-nodes-base.webhook",\n' * 3),
+        ("Tauri", "src/main.rs", "fn main() {\n    tauri::Builder::default();\n}\n"),
+        (
+            "Python",
+            "a.ipynb",
+            json.dumps(
+                {"nbformat": 4, "cells": [{"cell_type": "code", "source": ["x = 1\n"] * 15}]}
+            ),
+        ),
+    ],
+)
+def test_languages_and_tools_without_an_import(
+    make_repo, technology: str, path: str, text: str
+) -> None:
+    result = check_technology(make_repo({path: text}).open(), technology)
+    assert (result.verdict, result.evidence[0].kind) == (Verdict.VERIFIED, "written in this file")
+
+
+@pytest.mark.parametrize(
+    ("technology", "path", "text"),
+    [
+        ("Kotlin", "Main.kt", "// val total = 1\n" * 15),
+        ("Kotlin", "Main.kt", "val total = 1\n"),
+        ("C", "main.cpp", ROWS),
+        ("Java", "a.js", ROWS),
+        ("JavaScript", "static/jquery-3.7.1.js", ROWS),
+        ("JavaScript", "app.min.js", ROWS),
+        ("JavaScript", "node_modules/a/index.js", ROWS),
+        ("JavaScript", "next.config.js", ROWS),
+        ("CSS", "static/bootstrap.css", "a { b: c; }\n" * 30),
+        ("Docker", "README.md", "FROM a\nCOPY b\nCMD c\n"),
+        ("Docker", "Dockerfile", "# FROM a\n# COPY b\n# CMD c\n"),
+        ("Kubernetes", "a.yaml", "# kind: Service\n"),
+        ("Firebase", "Push.kt", "import com.google.firebase.FirebaseApp\n" * 3),
+        ("React", "a.tsx", 'import type { FC } from "react";\nconst a: FC = b;\n'),
+    ],
+)
+def test_what_does_not_prove_a_language_or_tool(
+    make_repo, technology: str, path: str, text: str
+) -> None:
+    result = check_technology(make_repo({path: text}).open(), technology)
+    assert result.verdict is Verdict.UNSUPPORTED
+
+
+def test_who_wrote_a_language(make_repo) -> None:
+    builder = make_repo({"a.kt": "val a = 1\n" * 15})
+    builder.commit({"b.py": "a = 1\n"}, email=BILAL)
+    results = {
+        who: check_technology(builder.open(), "Kotlin", Candidate(frozenset({who})))
+        for who in (SARA, BILAL)
+    }
+    assert results[SARA].verdict is Verdict.VERIFIED
+    assert results[BILAL].reason is Reason.OTHER_AUTHOR
+
+
+def test_many_technologies_at_once_give_the_same_answers(make_repo) -> None:
+    files = {"a.py": USES_LANGGRAPH, "b.ts": LANGGRAPH_JS, "main.py": "import flask\n"}
+    repo = make_repo(files).open()
+    names = known_technologies()
+    assert check_technologies(repo, names) == [check_technology(repo, name) for name in names]
+
+
+def test_every_name_means_one_technology() -> None:
+    for name in known_technologies():
+        assert find_technology(name).name == name
+        assert all(find_technology(other).name == name for other in find_technology(name).aliases)

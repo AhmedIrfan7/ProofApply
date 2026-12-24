@@ -26,6 +26,7 @@ class UseKind(StrEnum):
     BASE_CLASS = "base class"
     DECORATOR = "decorator"
     REFERENCE = "reference"
+    WRITTEN = "written in this file"
     ANNOTATION = "type annotation"
 
     @property

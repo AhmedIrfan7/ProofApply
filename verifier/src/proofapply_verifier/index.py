@@ -18,15 +18,26 @@ from pathlib import PurePosixPath
 from typing import TypedDict
 
 from .comments import Stripped, strip_comments
-from .files import CODE, JAVASCRIPT, MANIFESTS, NOTEBOOK, PYTHON, TEXT, is_test, own_files, suffix
+from .files import (
+    C_LIKE,
+    CODE,
+    JAVASCRIPT,
+    MANIFESTS,
+    NOTEBOOK,
+    PYTHON,
+    TEXT,
+    is_generated,
+    is_test,
+    own_files,
+    suffix,
+)
 from .gitrepo import File, Repo
+from .jssource import imported_packages
 from .notebook import CodeLine, UnreadableNotebookError, read_notebook
 from .pysource import LONE_CARRIAGE_RETURN, imported_names
 
 _SETTINGS = {".cfg", ".html", ".ini", ".json", ".sh", ".sql", ".tf", ".toml", ".yaml", ".yml"}
 _SETTINGS_NAMES = MANIFESTS | {"dockerfile", "makefile", "procfile"}
-# Written by tools and full of package names, so they would drown the real matches.
-_GENERATED = {"package-lock.json", "pnpm-lock.yaml", "npm-shrinkwrap.json"}
 
 _MAX_TEXT_BYTES = 200_000
 _MAX_PIECE_LINES = 40
@@ -124,6 +135,8 @@ def build_index(repo: Repo) -> Index:
                 pieces += list(_python_pieces(repo, file.path, content))
             elif ending in NOTEBOOK:
                 pieces += list(_notebook_pieces(repo, file.path, content))
+            elif ending in JAVASCRIPT | C_LIKE:
+                pieces += list(_brace_pieces(repo, file.path, content))
             else:
                 pieces += list(_text_pieces(repo, file.path, content))
         except (SyntaxError, ValueError, RecursionError, MemoryError):
@@ -133,7 +146,7 @@ def build_index(repo: Repo) -> Index:
 
 def _kind(path: str) -> PieceKind | None:
     name = PurePosixPath(path).name.lower()
-    if name in _GENERATED or name.endswith(".min.js"):
+    if is_generated(path):
         return None
     if suffix(path) in CODE:
         return PieceKind.CODE
@@ -147,7 +160,7 @@ def _kind(path: str) -> PieceKind | None:
 def _size_limit(repo: Repo, path: str) -> int:
     if suffix(path) in NOTEBOOK:
         return repo.limits.max_notebook_bytes
-    if suffix(path) in PYTHON | JAVASCRIPT:
+    if suffix(path) in CODE:
         return repo.limits.max_file_bytes
     return min(_MAX_TEXT_BYTES, repo.limits.max_file_bytes)
 
@@ -279,6 +292,61 @@ def _notebook_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
                 code="\n".join(code.lines),
                 text_lines=frozenset(n + lines[0].line - 1 for n in code.text_lines),
             )
+
+
+_NAMED = re.compile(
+    r"\b(?:class|enum|fn|fun|func|function|impl|interface|object|record|struct|trait)\b\s*"
+    r"(?:<[^>\n]*>\s*)?(?:\([^()\n]*\)\s*)?([A-Za-z_$][\w$]*)"
+    r"|\b(?:const|let|var)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\b\s*)?(?:function\b|\(|[\w$]+\s*=>)"
+    # A method, such as "public static int add(int a) {" or "async load() {".
+    r"|^[ \t]*(?!(?:if|for|while|switch|catch|return|else|new)\b)(?:[\w<>\[\],.*&:~]+[ \t]+)*"
+    r"([A-Za-z_$][\w$]*)\s*\([^;{}()]*\)[^;{}()=\n]*\{",
+    re.MULTILINE,
+)
+
+
+_WORD = re.compile(r"(?<![\w$.])[A-Za-z_$][\w$]*")
+
+
+def _brace_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
+    """Cuts where a block ends, so that a function stays in one piece if it fits."""
+    text = content.decode("utf-8", "surrogateescape")
+    lines = text.split("\n")
+    stripped = strip_comments(path, text)
+    depths = []
+    depth = 0
+    for line in stripped.bare:
+        depth += sum(line.count(sign) for sign in "{([") - sum(line.count(sign) for sign in "})]")
+        depths.append(depth)
+    imports = imported_packages("\n".join(stripped.lines)) if suffix(path) in JAVASCRIPT else {}
+    start = 0
+    while start < len(lines):
+        end = _best_end(depths, start)
+        code = "\n".join(stripped.bare[start:end])
+        if code.strip():
+            names = _NAMED.search(code)
+            yield Piece(
+                path=path,
+                cell=None,
+                line=start + 1,
+                end_line=end,
+                kind=PieceKind.CODE,
+                name=next(filter(None, names.groups()), None) if names else None,
+                text="\n".join(lines[start:end]),
+                link=repo.link(path, start + 1, end),
+                in_tests=is_test(path),
+                uses=tuple(
+                    sorted({imports[word] for word in _WORD.findall(code) if word in imports})
+                ),
+                **_code(PieceKind.CODE, stripped, start + 1, end),
+            )
+        start = end
+
+
+def _best_end(depths: Sequence[int], start: int) -> int:
+    """The last line of those where the fewest blocks are open."""
+    ends = range(start + 1, min(start + _MAX_PIECE_LINES, len(depths)) + 1)
+    return min(ends, key=lambda end: (depths[end - 1], -end))
 
 
 def _text_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:

@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
+from weakref import WeakKeyDictionary
 
 from .gitrepo import File, Repo, TooLargeError
 from .notebook import UnreadableNotebookError, code_lines
@@ -78,6 +79,12 @@ class _Version:
     blob: str
 
 
+# A project uses many technologies in the same file, and asking Git about it is slow.
+_histories: WeakKeyDictionary[Repo, dict[str, tuple[list[_Version], dict[Spot, str]]]] = (
+    WeakKeyDictionary()
+)
+
+
 def check_authorship(
     repo: Repo, evidence: Mapping[str, Mapping[Spot, str]], candidate: Candidate
 ) -> tuple[Authorship, set[tuple[str, Spot]]]:
@@ -89,11 +96,17 @@ def check_authorship(
     if repo.is_shallow:
         return Authorship(Role.UNKNOWN), set()
 
+    known = _histories.setdefault(repo, {})
+
     def look_up(path: str) -> tuple[list[_Version], dict[Spot, str]]:
-        versions = _versions(repo, path)
+        spots = evidence[path]
         if path.lower().endswith(".ipynb"):
-            return versions, _first_written(repo, path, versions, evidence[path])
-        return versions, _blame(repo, path, evidence[path])
+            versions = _versions(repo, path)
+            return versions, _first_written(repo, path, versions, spots)
+        if path not in known:
+            known[path] = _versions(repo, path), _blame(repo, path)
+        versions, lines = known[path]
+        return versions, {spot: lines[spot] for spot in spots if spot in lines}
 
     commits: dict[str, str] = {}
     line_commits: dict[tuple[str, Spot], str] = {}
@@ -219,7 +232,7 @@ def _first_written(
     return found
 
 
-def _blame(repo: Repo, path: str, spots: Mapping[Spot, str]) -> dict[Spot, str]:
+def _blame(repo: Repo, path: str) -> dict[Spot, str]:
     """The commit that wrote each line, even if the code was copied or moved here later.
 
     Always asks about the whole file. Git finds copies by comparing blocks of code, and
@@ -232,4 +245,4 @@ def _blame(repo: Repo, path: str, spots: Mapping[Spot, str]) -> dict[Spot, str]:
         match = _BLAME_HEADER.fullmatch(row)
         if match:
             found[None, int(match[2])] = match[1].decode("ascii")
-    return {spot: commit for spot, commit in found.items() if spot in spots}
+    return found
