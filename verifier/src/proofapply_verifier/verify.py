@@ -297,9 +297,22 @@ def _best_window(rows: list[_Line], wanted: set[str]) -> list[_Line]:
     return [*rows[:1], *rows[max(best, 1) : best + _MAX_LINES]]
 
 
+def show_code(hits: Sequence[Hit], about: str) -> str:
+    """Code that is safe to show to a model: no comments, and no secrets we recognise.
+
+    Text inside the code can still try to give the model instructions.
+    """
+    return "\n".join(_numbered(_choose(hits, about))).strip()
+
+
 def _message(claim: str, shown: Sequence[_Line]) -> str:
+    code = _numbered(shown)
+    return "\n".join([f"Claim: {claim}", "", "Code:", *code, "", f"Claim to check: {claim}"])
+
+
+def _numbered(shown: Sequence[_Line]) -> list[str]:
     """Every line of code gets a number, so code cannot pass itself off as our own text."""
-    parts = [f"Claim: {claim}", "", "Code:"]
+    parts: list[str] = []
     previous: Piece | None = None
     for number, line in enumerate(shown, start=1):
         piece = line.piece
@@ -312,7 +325,7 @@ def _message(claim: str, shown: Sequence[_Line]) -> str:
             parts += ["", "--- " + "; ".join(about)]
             previous = piece
         parts.append(f"{number}| {line.text}")
-    return "\n".join([*parts, "", f"Claim to check: {claim}"])
+    return parts
 
 
 # What the model answered

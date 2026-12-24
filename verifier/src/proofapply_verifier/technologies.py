@@ -7,6 +7,7 @@ error, never a guess.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 
@@ -95,6 +96,19 @@ def find_technology(name: str) -> Technology:
         return _BY_NAME[_key(name)]
     except KeyError:
         raise UnknownTechnologyError(f"We cannot check {name!r} yet") from None
+
+
+def technologies_in(text: str) -> tuple[str, ...]:
+    """The technologies that a sentence names, such as "LangGraph" or "Redis"."""
+    return tuple(
+        name
+        for name in known_technologies()
+        if re.search(
+            rf"(?<!\w){re.escape(name.removesuffix(' SDK').removesuffix(' client'))}(?!\w)",
+            text,
+            re.IGNORECASE,
+        )
+    )
 
 
 def known_technologies() -> tuple[str, ...]:

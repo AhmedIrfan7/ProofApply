@@ -1,0 +1,121 @@
+"""The ``proofapply`` command: draft, review, export."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from proofapply_verifier import GitError
+from proofapply_verifier.chat import LOCAL, Chat, ChatError
+from proofapply_verifier.verify import ANSWER_SCHEMA
+
+from .application import Application, NotApprovedError
+from .ask import ChatModel
+from .export import export
+from .flow import open_projects, prepare
+from .profile import load_profile
+
+_STATE = "application.json"
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="proofapply",
+        description="Draft a job application in which every technical claim is checked in code.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    draft = commands.add_parser(
+        "draft",
+        help="read a job post and your code, and prepare a draft",
+        epilog="For a paid service, put its key in PROOFAPPLY_API_KEY, and the judge's key in"
+        " PROOFAPPLY_JUDGE_API_KEY. Parts of your code are then sent to that service.",
+    )
+    draft.add_argument("--job", type=Path, required=True, help="a text file with the job post")
+    draft.add_argument("--profile", type=Path, required=True, help="a TOML file about you")
+    draft.add_argument("--repo", action="append", required=True, help="a public GitHub address")
+    draft.add_argument("--model", required=True, help='for example "gemma4:e4b"')
+    draft.add_argument("--url", default=LOCAL, help="default: Ollama on this computer")
+    draft.add_argument("--judge-model", help="another model that checks the claims")
+    draft.add_argument("--judge-url", help="where the judge runs")
+    draft.add_argument("--out", type=Path, required=True, help="a folder for the results")
+
+    review = commands.add_parser("review", help="approve or reject each claim")
+    review.add_argument("folder", type=Path)
+    finish = commands.add_parser("export", help="write the CV, texts and evidence report")
+    finish.add_argument("folder", type=Path)
+    return parser
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    options = _parser().parse_args(arguments)
+    run = {"draft": _draft, "review": _review, "export": _export}[options.command]
+    try:
+        run(options)
+    except (ChatError, GitError, NotApprovedError, OSError, ValueError) as error:
+        print(f"Error: {_printable(str(error))}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _draft(options: argparse.Namespace) -> None:
+    profile = load_profile(options.profile)
+    post = options.job.read_text(encoding="utf-8")
+    key = os.environ.get("PROOFAPPLY_API_KEY")
+    judge_url = options.judge_url or options.url
+    # Never send one service's key to another service.
+    judge_key = os.environ.get("PROOFAPPLY_JUDGE_API_KEY") or (
+        key if judge_url == options.url else None
+    )
+    ask = ChatModel(options.model, options.url, key)
+    judge = Chat(options.judge_model or options.model, ANSWER_SCHEMA, judge_url, judge_key)
+    with open_projects(options.repo) as projects:
+        application = prepare(
+            post, profile, projects, ask, judge, tell=lambda text: print(text, flush=True)
+        )
+    options.out.mkdir(parents=True, exist_ok=True)
+    application.save(options.out / _STATE)
+    print(
+        f"Tokens: {ask.tokens_in + judge.tokens_in} in, {ask.tokens_out + judge.tokens_out} out\n"
+        f"Claims to review: {len(application.undecided)}\n"
+        f"Next: proofapply review {options.out}"
+    )
+
+
+def _review(options: argparse.Namespace) -> None:
+    path = options.folder / _STATE
+    application = Application.load(path)
+    for claim in application.undecided:
+        print(f"\n{claim.id}  {_printable(claim.project)}\n  {_printable(claim.text)}")
+        print(f"  Result: {claim.verdict} ({_printable(claim.reason)})")
+        if claim.role:
+            print(f"  Your part: {claim.role}")
+        for place in claim.evidence:
+            print(f"    {_printable(place.link or f'{place.path}:{place.line}')}")
+            print(f"      {_printable(place.text)}")
+        yes = input("Is this true, and can you explain it in an interview? [y/N] ")
+        if yes.strip().lower() in ("y", "yes"):
+            application = application.approve(claim.id)
+        else:
+            application = application.reject(claim.id)
+        application.save(path)
+    print(f"Everything is decided. Next: proofapply export {options.folder}")
+
+
+def _export(options: argparse.Namespace) -> None:
+    application = Application.load(options.folder / _STATE)
+    for name, content in export(application).items():
+        (options.folder / name).write_bytes(content)
+        print(f"Wrote {options.folder / name}")
+
+
+def _printable(text: str) -> str:
+    """Code and job posts come from strangers, so do not let them control the terminal."""
+    return text if text.isprintable() else text.encode("unicode_escape").decode("ascii")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

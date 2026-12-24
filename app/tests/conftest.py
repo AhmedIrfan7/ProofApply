@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+from proofapply_verifier import Repo
+
+from proofapply.ask import Reply
+from proofapply.ledger import Project
+from proofapply.profile import Entry, Profile
+
+SARA = "sara@example.com"
+POST = """Junior AI Engineer at Acme Labs
+
+You will build APIs with FastAPI and agents with LangGraph.
+Experience with rate limiting is a plus.
+"""
+APP = """from fastapi import FastAPI
+
+app = FastAPI()
+MAX_REQUESTS = 10
+
+
+def limit_requests(user, counts):
+    if counts[user] >= MAX_REQUESTS:
+        raise ValueError("too many requests")
+"""
+LIMIT = "Limits each user to 10 requests."
+
+
+class Script:
+    """Stands in for an AI model and gives prepared answers, one for each question."""
+
+    def __init__(self, *answers: Mapping[str, Any]) -> None:
+        self.answers = list(answers)
+        self.messages: list[str] = []
+
+    def __call__[T: Reply](self, instructions: str, message: str, shape: type[T]) -> T:
+        self.messages.append(message)
+        return shape.model_validate_json(json.dumps(self.answers.pop(0)))
+
+
+def judge(_: str, message: str) -> str:
+    """Agrees with everything and quotes every line it was shown."""
+    rows = [line.split("| ", 1) for line in message.split("\n") if line.split("|")[0].isdigit()]
+    evidence = [{"line": int(number), "quote": text} for number, text in rows]
+    return json.dumps({"explanation": "Yes.", "evidence": evidence, "answer": "supported"})
+
+
+@pytest.fixture
+def make_project(tmp_path: Path) -> Callable[..., Project]:
+    def make(name: str = "sara/demo", email: str = SARA, **files: str) -> Project:
+        folder = tmp_path / name
+        folder.mkdir(parents=True)
+        for path, text in (files or {"app.py": APP}).items():
+            (folder / path.replace("__", ".")).write_text(text)
+        env = {"PATH": os.environ["PATH"], "GIT_CONFIG_GLOBAL": os.devnull}
+        for who in ("AUTHOR", "COMMITTER"):
+            env |= {f"GIT_{who}_NAME": "x", f"GIT_{who}_EMAIL": email}
+        for command in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
+            subprocess.run(["git", *command], cwd=folder, env=env, check=True)
+        return Project.load(name, Repo.open(folder, web_url=f"https://github.com/{name}"))
+
+    return make
+
+
+@pytest.fixture
+def profile() -> Profile:
+    return Profile(
+        name="Sara Khan",
+        email="sara.khan@example.com",
+        links=("https://github.com/sara",),
+        education=(Entry(title="BS Computer Science", place="FAST-NUCES", dates="2023-2027"),),
+        commit_emails=(SARA,),
+    )

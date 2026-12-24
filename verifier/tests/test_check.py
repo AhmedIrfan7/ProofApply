@@ -14,6 +14,7 @@ from proofapply_verifier import (
     Verdict,
     check_technology,
 )
+from proofapply_verifier.technologies import technologies_in
 
 USES_LANGGRAPH = "from langgraph.graph import StateGraph\n\ngraph = StateGraph(dict)\n"
 
@@ -213,3 +214,16 @@ def test_wrapper_in_an_unreadable_notebook_is_not_ruled_out(make_repo) -> None:
     broken = '{"cells": ["from langchain_community.vectorstores import FAISS"'
     result = check_technology(make_repo({"store.ipynb": broken}).open(), "FAISS")
     assert (result.verdict, result.reason) == (Verdict.UNCHECKED, Reason.UNREAD_FILES)
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("Talks to models with OpenAI's SDK.", ("OpenAI SDK",)),
+        ("Counts requests in Redis.", ("Redis client",)),
+        ("Uses LangGraph and langchain.", ("LangChain", "LangGraph")),
+        ("Uses Kafka.", ()),
+    ],
+)
+def test_technologies_named_in_a_claim(text: str, names: tuple[str, ...]) -> None:
+    assert technologies_in(text) == names

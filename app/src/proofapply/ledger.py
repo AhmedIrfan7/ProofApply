@@ -1,0 +1,135 @@
+"""The evidence ledger: everything we checked, and what we found."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+from proofapply_verifier import (
+    Candidate,
+    ClaimResult,
+    Index,
+    Repo,
+    Role,
+    TechnologyResult,
+    Verdict,
+    build_index,
+    check_technology,
+)
+from proofapply_verifier.technologies import known_technologies
+from pydantic import BaseModel, ConfigDict
+
+
+@dataclass(frozen=True)
+class Project:
+    """One of the student's repositories, opened at a fixed commit."""
+
+    name: str
+    repo: Repo
+    index: Index
+
+    @classmethod
+    def load(cls, name: str, repo: Repo) -> Project:
+        return cls(name, repo, build_index(repo))
+
+
+class _Record(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class Place(_Record):
+    path: str
+    cell: int | None
+    line: int
+    text: str
+    link: str | None
+
+
+class Claim(_Record):
+    """One checked sentence. It goes into the CV word for word or not at all."""
+
+    id: str
+    project: str
+    text: str
+    needs: tuple[str, ...]
+    commit: str
+    verdict: Verdict
+    reason: str
+    passed: bool
+    """Whether every fixed rule was met. The student still has to approve it."""
+    role: Role | None
+    evidence: tuple[Place, ...]
+    explanation: str | None
+
+    @classmethod
+    def record(cls, id: str, project: str, needs: Sequence[str], result: ClaimResult) -> Claim:
+        reason = f"{result.reason}: {result.detail}" if result.detail else str(result.reason)
+        return cls(
+            id=id,
+            project=project,
+            text=result.claim,
+            needs=tuple(needs),
+            commit=result.commit,
+            verdict=result.verdict,
+            reason=reason,
+            passed=result.passed,
+            role=result.authorship.role if result.authorship else None,
+            evidence=tuple(
+                Place(
+                    path=item.path, cell=item.cell, line=item.line, text=item.text, link=item.link
+                )
+                for item in result.evidence
+            ),
+            explanation=result.explanation,
+        )
+
+
+class Skill(_Record):
+    """A technology that fixed rules found in use, in code the student worked on."""
+
+    technology: str
+    project: str
+    commit: str
+    role: Role | None
+    path: str
+    link: str | None
+
+    @classmethod
+    def record(cls, project: str, result: TechnologyResult) -> Skill:
+        best = result.evidence[0]
+        return cls(
+            technology=result.technology,
+            project=project,
+            commit=result.commit,
+            role=result.authorship.role if result.authorship else None,
+            path=best.path,
+            link=best.link,
+        )
+
+
+@dataclass
+class Ledger:
+    claims: list[Claim] = field(default_factory=list)
+    skills: list[Skill] = field(default_factory=list)
+
+    @property
+    def usable(self) -> list[Claim]:
+        """Claims that the student may approve."""
+        return [claim for claim in self.claims if claim.passed]
+
+
+def find_skills(projects: Sequence[Project], candidate: Candidate) -> list[Skill]:
+    """Every technology we know that the student verifiably used, without any AI."""
+
+    def look(project: Project, name: str) -> Skill | None:
+        # First without the history, because looking up authors is slow.
+        if check_technology(project.repo, name).verdict is not Verdict.VERIFIED:
+            return None
+        result = check_technology(project.repo, name, candidate)
+        return Skill.record(project.name, result) if result.verdict is Verdict.VERIFIED else None
+
+    pairs = [(project, name) for name in known_technologies() for project in projects]
+    with ThreadPoolExecutor(4) as pool:
+        found = pool.map(lambda pair: look(*pair), pairs)
+    return [skill for skill in found if skill]
