@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from conftest import BILAL, SARA
 
@@ -11,6 +13,7 @@ from proofapply_verifier import (
     Role,
     Verdict,
     check_technology,
+    commit_period,
     git_commits,
 )
 
@@ -211,3 +214,17 @@ def test_uploads_on_the_website_are_not_commits_made_with_git(make_repo) -> None
     assert git_commits(repo, Candidate(frozenset({SARA}))) == 1
     assert git_commits(repo, Candidate(frozenset({BILAL}))) == 1
     assert git_commits(repo, Candidate(github_login="nobody")) == 0
+
+
+def test_the_period_is_only_about_one_person(make_repo) -> None:
+    builder = make_repo({"main.py": "x = 1\n"})
+    days = ("2026-03-04", "1980-01-01", "2026-11-30", "2099-01-01")
+    for number, day in enumerate(days):
+        (builder.folder / "main.py").write_text(f"x = {number}0\n")
+        builder.run("commit", "-qam", "x", f"--date={day}T12:00:00", email=BILAL)
+    repo = builder.open()
+    assert commit_period(repo, Candidate(github_login="nobody")) is None
+    assert commit_period(repo, Candidate(frozenset({BILAL}))) == (
+        date(2026, 3, 4),
+        date(2026, 11, 30),
+    )

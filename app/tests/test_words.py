@@ -1,6 +1,6 @@
 import pytest
 
-from proofapply.words import alike
+from proofapply.words import alike, project_title
 
 
 @pytest.mark.parametrize(
@@ -20,3 +20,18 @@ from proofapply.words import alike
 def test_same_thing_in_other_words(one: str, other: str, same: bool) -> None:
     assert alike(one, other) is same
     assert alike(other, one) is same
+
+
+@pytest.mark.parametrize(
+    ("project", "title"),
+    [
+        ("sara/hr_resume_screening", "HR Resume Screening"),
+        ("sara/multi-agent-chat", "Multi Agent Chat"),
+        ("sara/UrbanFix_WebApp", "UrbanFix WebApp"),
+        ("sara/chat-with-the-docs", "Chat with the Docs"),
+        ("sara/PeerLess.AI", "PeerLess.AI"),
+        ("sara/__", "sara/__"),
+    ],
+)
+def test_project_names_read_well(project: str, title: str) -> None:
+    assert project_title(project) == title

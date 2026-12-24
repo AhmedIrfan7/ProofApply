@@ -18,6 +18,25 @@ def words(text: str) -> tuple[str, ...]:
     return tuple(re.findall(r"\w+", text.casefold()))
 
 
+_SHORT_FORMS = """ai api aws cli cnn css csv cv db gan gpt gui hr html http id iot ip js json jwt
+llm lstm mcp ml nlp ocr os pdf php qa rag rest rl rnn sdk sms sql svm tts ui url ux vr yolo"""
+_LETTERS = frozenset(_SHORT_FORMS.split())
+_SMALL = frozenset(["a", "an", "and", "for", "from", "in", "of", "on", "or", "the", "to", "with"])
+
+
+def project_title(project: str) -> str:
+    """The name of a repository as people write it: "sara/rag_chat-bot" is "RAG Chat Bot"."""
+    parts = re.split(r"[\s_-]+", project.rpartition("/")[2])
+    title: list[str] = []
+    for part in filter(None, parts):
+        if part in _LETTERS:
+            part = part.upper()
+        elif part.islower() and not (title and part in _SMALL):
+            part = part[0].upper() + part[1:]
+        title.append(part)
+    return " ".join(title) or project
+
+
 def alike(one: str, other: str, share: float | None = None) -> bool:
     """Whether two sentences share so many words that they say the same thing.
 

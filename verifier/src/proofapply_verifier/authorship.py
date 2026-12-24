@@ -10,7 +10,9 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import dataclass
+from datetime import date, timedelta
 from enum import StrEnum
 from weakref import WeakKeyDictionary
 
@@ -153,6 +155,20 @@ def git_commits(repo: Repo, candidate: Candidate) -> int:
     output = repo.git("log", "--no-mailmap", "--format=%ae%x00%ce", repo.commit)
     pairs = (line.partition("\0") for line in output.decode("utf-8", "replace").splitlines())
     return sum(candidate.wrote(author) and by != "noreply@github.com" for author, _, by in pairs)
+
+
+def commit_period(repo: Repo, candidate: Candidate) -> tuple[date, date] | None:
+    """The days of this person's first and last commit."""
+    output = repo.git("log", "--no-mailmap", "--format=%ae%x00%ad", "--date=short", repo.commit)
+    days = []
+    for line in output.decode("utf-8", "replace").splitlines():
+        email, _, day = line.partition("\0")
+        if candidate.wrote(email):
+            with suppress(ValueError):
+                days.append(date.fromisoformat(day))
+    # A clock that was wrong gives days before Git existed, or in the future.
+    days = [day for day in days if date(2005, 4, 7) <= day <= date.today() + timedelta(days=1)]
+    return (min(days), max(days)) if days else None
 
 
 def _share(own: int, total: int) -> bool:

@@ -1,3 +1,4 @@
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -96,15 +97,19 @@ def test_approved_application_is_exported(application: Application) -> None:
     cv = text_of(files["cv.pdf"])
     for text in ("Sara Khan", LIMIT, "FastAPI", "BS Computer Science", "github.com/sara/demo"):
         assert text in cv
+    today = date.today()
+    assert f"Demo {today:%b %Y} github.com/sara/demo FastAPI" in cv
+    assert "Libraries and tools: FastAPI" in cv
     # Text from code or a model is never treated as layout.
     assert '#link("x")[*y*]' in cv
     report = text_of(files["evidence.pdf"])
     assert "MAX_REQUESTS = 10" in report
+    assert "The applicant wrote this code" in report
     assert "We did not check them" in report
     email = files["email.txt"].decode()
     assert email.startswith("Subject: Application for Junior AI Engineer: Sara Khan\n")
-    assert f"- demo: {LIMIT}\n  https://github.com/sara/demo/blob/" in email
-    assert "My project demo limits each user to 10 requests." in files["linkedin.txt"].decode()
+    assert f"- Demo: {LIMIT}\n  https://github.com/sara/demo/blob/" in email
+    assert "My project Demo limits each user to 10 requests." in files["linkedin.txt"].decode()
     assert len(files["linkedin.txt"].decode()) <= LINKEDIN_LIMIT
 
 
