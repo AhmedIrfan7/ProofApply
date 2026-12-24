@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Application, type Claim, fileUrl, rewrite } from "./api";
+import { type Application, type Claim, type Need, fileUrl, rewrite } from "./api";
 import { NotUsed, SafeLink } from "./claims";
 import { Company } from "./company";
 import type { Act } from "./page";
@@ -42,29 +42,76 @@ export function Ready({ application, act }: { application: Application; act: Act
           </ul>
         </>
       )}
-      {application.gaps.length > 0 && (
-        <>
-          <h2>What the job also asks for</h2>
-          <p>
-            Your application does not show these. If you can do one of them, say so yourself. If
-            not, be ready for the question.
-          </p>
-          <ul>
-            {application.gaps.map((need) => (
-              <li key={need.id}>
-                {need.summary}
-                {!need.required && <span className="tag">a plus</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <Needs application={application} />
       <Company application={application} />
       <NotUsed application={application} />
       <p>
         <a href="#">Start another application</a>
       </p>
     </section>
+  );
+}
+
+function Needs({ application }: { application: Application }) {
+  const { answers, claims } = application;
+  if (answers.length === 0) return null;
+  const rows = answers.map(({ need, claims: ids, skills, stated }) => ({
+    need,
+    shown: [
+      ...claims.filter((claim) => ids.includes(claim.id)).map((claim) => claim.text),
+      ...(skills.length > 0 ? [`Your code uses ${skills.join(", ")}.`] : []),
+      ...(stated ? ["You state this yourself."] : []),
+    ],
+  }));
+  const missing = rows.filter((row) => row.shown.length === 0);
+  const shown = rows.filter((row) => row.shown.length > 0);
+  return (
+    <>
+      <h2>What the job asks for</h2>
+      <p>
+        Your application shows {shown.length} of {rows.length} needs. An AI model matched them, so
+        have a look yourself.
+      </p>
+      {missing.length > 0 && (
+        <>
+          <h3>Not shown</h3>
+          <p>
+            If you can do one of these, say so yourself. If not, be ready for the question.
+          </p>
+          <ul>
+            {missing.map(({ need }) => (
+              <NeedRow key={need.id} need={need} />
+            ))}
+          </ul>
+        </>
+      )}
+      {shown.length > 0 && (
+        <details>
+          <summary>{shown.length} shown, and by what</summary>
+          <ul className="facts">
+            {shown.map(({ need, shown: by }) => (
+              <NeedRow key={need.id} need={need}>
+                {by.map((text) => (
+                  <span key={text} className="quiet">
+                    {text}
+                  </span>
+                ))}
+              </NeedRow>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+function NeedRow({ need, children }: { need: Need; children?: React.ReactNode }) {
+  return (
+    <li>
+      {need.summary}
+      {!need.required && <span className="tag">a plus</span>}
+      {children}
+    </li>
   );
 }
 

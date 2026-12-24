@@ -67,6 +67,12 @@ def test_html_keeps_its_scripts() -> None:
         ("a.json", '{"description": "Encrypts every file twice"}', '{"description": " "}'),
         ("a.py", 'st.markdown("**7 agents** run")', 'st.markdown(" ")'),
         ("a.py", 'left.markdown(f"{n} agents run")', 'left.markdown(f"{n} ")'),
+        (
+            "a.py",
+            'add(Paragraph("7 agents run", styles["H1"]))',
+            'add(Paragraph(" ", styles["H1"]))',
+        ),
+        ("a.py", 'report.add_heading("7 agents run", 1)', 'report.add_heading(" ", 1)'),
         ("a.py", 'st.write(data.get("score"), "7 agents")', 'st.write(data.get("score"), " ")'),
         ("a.py", 'st.button("Run 7 agents")', None),
         ("a.py", 'page.write("7 agents")', None),
