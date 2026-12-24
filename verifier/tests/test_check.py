@@ -223,6 +223,7 @@ def test_wrapper_in_an_unreadable_notebook_is_not_ruled_out(make_repo) -> None:
         ("Counts requests in Redis.", ("Redis client",)),
         ("Uses LangGraph and langchain.", ("LangChain", "LangGraph")),
         ("Uses Kafka.", ()),
+        ("Creates embeddings with OpenAI.", ()),
     ],
 )
 def test_technologies_named_in_a_claim(text: str, names: tuple[str, ...]) -> None:

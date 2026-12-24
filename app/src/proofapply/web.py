@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -23,6 +24,7 @@ from .graph import Tools
 from .job import Job, Need
 from .ledger import Claim, Skill
 from .profile import Profile
+from .tracker import Stage
 from .write import DraftProject
 
 _TYPES = {".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8"}
@@ -45,6 +47,21 @@ class Needs(_Body):
 
 class Decisions(_Body):
     claims: dict[str, bool]
+
+
+class Move(_Body):
+    stage: Stage
+
+
+class Summary(BaseModel):
+    """One line in the list of applications."""
+
+    id: str
+    created: datetime
+    stage: Stage
+    status: Status
+    title: str
+    company: str
 
 
 class DraftView(BaseModel):
@@ -115,6 +132,28 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
     @app.post("/api/applications", status_code=201)
     def start(new: NewApplication) -> dict[str, str]:
         return {"id": desk.start(new.post, new.profile, new.repositories)}
+
+    @app.get("/api/applications")
+    def show_all() -> list[Summary]:
+        return [
+            Summary(
+                id=entry.id,
+                created=entry.created,
+                stage=entry.stage,
+                status=view.status,
+                title=view.job.title if view.job else "",
+                company=view.job.company if view.job else "",
+            )
+            for entry, view in desk.all()
+        ]
+
+    @app.post("/api/applications/{name}/stage", status_code=204)
+    def move(name: uuid.UUID, to: Move) -> None:
+        desk.move(str(name), to.stage)
+
+    @app.delete("/api/applications/{name}", status_code=204)
+    def delete(name: uuid.UUID) -> None:
+        desk.delete(str(name))
 
     @app.get("/api/applications/{name}")
     def show(name: uuid.UUID) -> ApplicationView:

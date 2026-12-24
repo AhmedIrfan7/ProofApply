@@ -16,8 +16,7 @@ the exact lines at a fixed version, so later changes do not affect it.
   == Claims
   #for (number, claim) in data.claims.enumerate(start: 1) {
     block(above: 1.2em, breakable: true)[
-      #strong[#number. #claim.text]
-
+      #block(sticky: true, strong[#number. #claim.text])
       Project: #claim.project, version #claim.commit \
       Written by the applicant: #claim.role \
       Result: #claim.verdict

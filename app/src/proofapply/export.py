@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from importlib import resources
 from typing import Any
@@ -154,10 +155,11 @@ def linkedin(application: Application) -> str:
     end = "I would be glad to connect."
     for claim in _shortest_first(claims):
         name = claim.project.rpartition("/")[2]
-        helped = "" if wrote_all([claim]) else ", which I contributed to"
-        text = f"{start} From my project {name}{helped}: {claim.text} {end}"
-        if helped:
-            text = text.replace("From my project", "From the project")
+        project = f"My project {name}" if wrote_all([claim]) else f"{name}, which I contributed to,"
+        # "Limits each user" becomes "My project limits each user".
+        verb = re.match(r"[A-Z][a-z]+s\b", claim.text)
+        said = f" {claim.text[0].lower()}{claim.text[1:]}" if verb else f": {claim.text}"
+        text = f"{start} {project}{said} {end}".replace(",:", ":")
         if len(text) <= LINKEDIN_LIMIT:
             return text + "\n"
     return f"{start} {end}"[:LINKEDIN_LIMIT] + "\n"

@@ -29,6 +29,11 @@ def script(*claims: str) -> Script:
                 }
             ],
         },
+        {
+            "claims": [],
+            "searches": [{"project": "sara/demo", "words": "limit"}],
+            "finished": False,
+        },
         {"claims": ideas, "searches": [], "finished": False},
         {"claims": [], "searches": [], "finished": True},
         {
@@ -77,14 +82,15 @@ def test_approved_application_is_exported(application: Application) -> None:
     email = files["email.txt"].decode()
     assert email.startswith("Subject: Application for Junior AI Engineer: Sara Khan\n")
     assert f"- demo: {LIMIT}\n  https://github.com/sara/demo/blob/" in email
-    assert LIMIT in files["linkedin.txt"].decode()
+    assert "My project demo limits each user to 10 requests." in files["linkedin.txt"].decode()
     assert len(files["linkedin.txt"].decode()) <= LINKEDIN_LIMIT
 
 
 def test_rejected_claim_disappears_everywhere(application: Application) -> None:
     files = export(application.approve("C2").reject("C1"))
     assert LIMIT not in text_of(files["cv.pdf"]) + text_of(files["evidence.pdf"])
-    assert LIMIT not in files["email.txt"].decode() + files["linkedin.txt"].decode()
+    texts = files["email.txt"].decode() + files["linkedin.txt"].decode()
+    assert LIMIT.lower() not in texts.lower()
 
 
 def test_student_hears_what_the_application_does_not_show(make_project, profile) -> None:

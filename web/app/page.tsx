@@ -5,6 +5,7 @@ import { type Application, retry, show } from "./api";
 import { Claims } from "./claims";
 import { Needs } from "./needs";
 import { Ready } from "./ready";
+import { Saved } from "./saved";
 import { StartForm } from "./start-form";
 
 const STEPS = ["Describe the job", "Confirm the needs", "Review the claims", "Copy and download"];
@@ -74,7 +75,12 @@ export default function Page() {
           {error}
         </p>
       )}
-      {!id && <StartForm onStart={(name) => (window.location.hash = name)} />}
+      {!id && (
+        <>
+          <Saved />
+          <StartForm onStart={(name) => (window.location.hash = name)} />
+        </>
+      )}
       {id && application && <Current application={application} act={act} />}
       {id && !application && !error && <p role="status">Loading</p>}
     </main>

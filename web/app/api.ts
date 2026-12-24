@@ -62,9 +62,22 @@ export type Profile = {
   github_login: string | null;
 };
 
+/** What the student did with an application. */
+export const STAGES = ["draft", "applied", "interview", "offer", "rejected"] as const;
+export type Stage = (typeof STAGES)[number];
+
+export type Summary = {
+  id: string;
+  created: string;
+  stage: Stage;
+  status: Status;
+  title: string;
+  company: string;
+};
+
 const BASE = "/api/applications";
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
   let response: Response;
   try {
     response = await fetch(
@@ -72,7 +85,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
       body === undefined
         ? undefined
         : {
-            method: "POST",
+            method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           },
@@ -101,6 +114,9 @@ function explain(detail: unknown): string {
   return "Something went wrong";
 }
 
+export const list = () => call<Summary[]>("");
+export const move = (id: string, stage: Stage) => call<null>(`/${id}/stage`, { stage });
+export const remove = (id: string) => call<null>(`/${id}`, {}, "DELETE");
 export const show = (id: string) => call<Application>(`/${id}`);
 export const start = (post: string, profile: Profile, repositories: string[]) =>
   call<{ id: string }>("", { post, profile, repositories });

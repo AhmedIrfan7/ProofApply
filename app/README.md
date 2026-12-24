@@ -29,7 +29,7 @@ cd app
 uv run proofapply serve --model gemma4:e4b
 ```
 
-Your work is saved in `proofapply.db`, so you can close the page and come back. Delete that file to delete everything.
+Your work is saved in `proofapply.db`, so you can close the page and come back. The start page lists your applications. There you can note which ones you sent and what came of them, or delete one. Deleting removes its text from the file too.
 
 **This is for one person on their own computer.** There are no accounts yet, so it only answers requests from the same computer.
 
@@ -93,7 +93,7 @@ Give `--repo` up to 8 times.
 | Approve | You | Say yes or no to every claim |
 | Export | Fixed rules | Write the files, only if you approved every claim in them |
 
-- **What we checked is what the employer reads.** Claims go into the CV, email and message word for word.
+- **What we checked is what the employer reads.** Claims go into the CV, email and message word for word. Only the first letter may become small, to fit into a sentence.
 - **An approval expires** if the claim, its evidence or its result changes.
 - **One sentence is written freely:** the opening of the email. It may only talk about the job. If it mentions you, a number or a technology, it is left out.
 - **You see the gaps.** After the draft, the app lists what the job asks for that your application does not show.

@@ -1,5 +1,7 @@
 import json
+import threading
 import time
+import uuid
 from collections.abc import Iterator
 from contextlib import nullcontext
 from pathlib import Path
@@ -175,3 +177,51 @@ def test_steps_are_never_sent_to_an_outside_service(
     with server.client:
         server.wait(server.post("", NEW).json()["id"])
     assert seen == [False]
+
+
+def test_saved_applications_are_listed_and_tracked(server: Server) -> None:
+    assert server.client.get("/api/applications").json() == []
+    name = server.post("", NEW).json()["id"]
+    server.wait(name)
+    (first,) = server.client.get("/api/applications").json()
+    assert (first["id"], first["stage"], first["status"]) == (name, "draft", "confirm needs")
+    assert (first["title"], first["company"]) == ("Junior AI Engineer", "Acme Labs")
+
+    assert server.post(f"/{name}/stage", {"stage": "applied"}).status_code == 204
+    assert server.client.get("/api/applications").json()[0]["stage"] == "applied"
+    assert server.post(f"/{name}/stage", {"stage": "hired"}).status_code == 422
+    assert server.post(f"/{uuid.uuid4()}/stage", {"stage": "applied"}).status_code == 404
+
+
+def test_deleting_leaves_nothing_behind(server: Server, tmp_path: Path) -> None:
+    name = server.post("", NEW).json()["id"]
+    server.wait(name)
+
+    def saved() -> bytes:
+        return b"".join(path.read_bytes() for path in tmp_path.glob("work.db*"))
+
+    assert b"sara.khan@example.com" in saved()
+    other = {"origin": "https://evil.example"}
+    assert server.client.delete(f"/api/applications/{name}", headers=other).status_code == 403
+    assert server.client.delete(f"/api/applications/{name}").status_code == 204
+    assert server.client.get(f"/api/applications/{name}").status_code == 404
+    assert server.client.get("/api/applications").json() == []
+    assert server.client.delete(f"/api/applications/{name}").status_code == 404
+    assert b"sara.khan@example.com" not in saved()
+    assert b"LangGraph" not in saved()
+
+
+def test_running_work_cannot_be_deleted(make_project, tmp_path: Path) -> None:
+    go = threading.Event()
+
+    class Waiting(Script):
+        def __call__(self, *question: Any) -> Any:
+            go.wait(10)
+            return super().__call__(*question)
+
+    server = Server(tmp_path / "work.db", make_project(), Waiting(*script(LIMIT).answers))
+    with server.client:
+        name = server.post("", NEW).json()["id"]
+        assert server.client.delete(f"/api/applications/{name}").status_code == 409
+        go.set()
+        assert server.wait(name)["status"] == "confirm needs"

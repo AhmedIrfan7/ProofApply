@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import sqlite3
 import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -14,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 from proofapply_verifier import GitError
 from proofapply_verifier.chat import ChatError
@@ -23,6 +23,7 @@ from .flow import MAX_PROJECTS, Tell
 from .graph import State, Tools, build_graph
 from .job import MAX_POST, Job
 from .profile import Profile
+from .tracker import Entry, Stage, Tracker, connect
 
 _log = logging.getLogger(__name__)
 _EXPECTED = (ChatError, GitError, NotApprovedError, ValueError)
@@ -55,9 +56,10 @@ class Desk:
     """``tools`` makes the models for one run, given a function that hears the progress."""
 
     def __init__(self, database: Path, tools: Callable[[Tell], Tools]) -> None:
-        database.touch(mode=0o600)  # It holds personal details, so other users cannot read it.
-        self._connection = sqlite3.connect(database, check_same_thread=False)
-        self._graph = build_graph(self._connection)
+        self._connection = connect(database)
+        self._saver = SqliteSaver(self._connection)
+        self._graph = build_graph(self._saver)
+        self._tracker = Tracker(database)
         self._tools = tools
         # One at a time. A computer with one graphics card cannot run two models at once.
         self._pool = ThreadPoolExecutor(1, thread_name_prefix="application")
@@ -67,6 +69,7 @@ class Desk:
 
     def close(self) -> None:
         self._pool.shutdown(wait=True, cancel_futures=True)
+        self._tracker.close()
         self._connection.close()
 
     def start(self, post: str, profile: Profile, addresses: Sequence[str]) -> str:
@@ -81,8 +84,29 @@ class Desk:
             "addresses": list(addresses),
             "profile": profile.model_dump(mode="json"),
         }
+        self._tracker.add(name)
         self._run(name, first)
         return name
+
+    def all(self) -> list[tuple[Entry, View]]:
+        """Every application, the newest first."""
+        return [(entry, self.view(entry.id)) for entry in self._tracker.newest_first()]
+
+    def move(self, name: str, stage: Stage) -> None:
+        self._tracker.move(name, stage)
+
+    def delete(self, name: str) -> None:
+        """Remove everything about one application from this computer."""
+        self.view(name)  # Fails if there is none.
+        with self._lock:
+            if name in self._running:
+                raise NotNowError("Wait until this step is finished, then delete it")
+            self._saver.delete_thread(name)
+            self._tracker.remove(name)
+            self._progress.pop(name, None)
+        with self._saver.lock:
+            # Changes wait in a second file first. Empty that one too.
+            self._connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     def confirm(self, name: str, needs: Sequence[str]) -> None:
         if not needs:
@@ -107,7 +131,7 @@ class Desk:
         with self._lock:
             running, progress = name in self._running, self._progress.get(name, "")
         saved = self._graph.get_state(_config(name))
-        if not saved.values and not running:
+        if not (saved.values or saved.next or running):
             raise KeyError(name)
         job, application = saved.values.get("job"), saved.values.get("application")
         waiting = [item.value for item in saved.interrupts]

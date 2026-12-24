@@ -99,11 +99,16 @@ def find_technology(name: str) -> Technology:
 
 
 def technologies_in(text: str) -> tuple[str, ...]:
-    """The technologies that a sentence names, such as "LangGraph" or "Redis"."""
+    """The technologies that a sentence names, such as "LangGraph" or "Redis".
+
+    "OpenAI" alone means the service, which code can call without the SDK.
+    """
+    names_sdk = re.search(r"(?<!\w)SDKs?(?!\w)", text) is not None
     return tuple(
         name
         for name in known_technologies()
-        if re.search(
+        if (names_sdk or not name.endswith(" SDK"))
+        and re.search(
             rf"(?<!\w){re.escape(name.removesuffix(' SDK').removesuffix(' client'))}(?!\w)",
             text,
             re.IGNORECASE,

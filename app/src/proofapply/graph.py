@@ -7,7 +7,6 @@ saved.
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -54,7 +53,7 @@ class Tools:
 Graph = CompiledStateGraph[State, Tools, State, State]
 
 
-def build_graph(database: sqlite3.Connection) -> Graph:
+def build_graph(saver: SqliteSaver) -> Graph:
     # LangGraph brings a library that can send every step to an outside service, code and
     # personal details included. A setting left over from another project must not turn it on.
     langsmith.configure(enabled=False)
@@ -68,7 +67,7 @@ def build_graph(database: sqlite3.Connection) -> Graph:
     graph.add_edge("confirm", "collect")
     graph.add_conditional_edges("collect", _next, ["review", END])
     graph.add_conditional_edges("review", _next, ["review", END])
-    return graph.compile(checkpointer=SqliteSaver(database))
+    return graph.compile(checkpointer=saver)
 
 
 def _read(state: State, runtime: Runtime[Tools]) -> State:
