@@ -1,10 +1,12 @@
 import json
 
+import pytest
 from conftest import APP, LIMIT, SARA, Script, judge
 from proofapply_verifier import Candidate, Role
 
-from proofapply.investigate import Budget, investigate
+from proofapply.investigate import Budget, describe, investigate
 from proofapply.job import Job, Need
+from proofapply.ledger import Skill, full_name
 
 JOB = Job(
     title="Engineer",
@@ -39,8 +41,9 @@ def test_agent_searches_and_every_claim_is_checked(make_project) -> None:
 
     first, second, third = model.messages
     assert "'app.py'" in first
-    assert "MAX_REQUESTS" not in first
-    assert "MAX_REQUESTS" in second
+    assert "Some code of sara/demo:" in first
+    assert "MAX_REQUESTS" in first
+    assert "Results in sara/demo for 'limit requests':" in second
     assert "Limits each user to 10 requests. -> accepted" in third
     assert "turned down (a number in the claim is not in the quoted code: 50)" in third
 
@@ -54,7 +57,7 @@ def test_agent_cannot_repeat_itself_or_use_unknown_projects(make_project) -> Non
     )
     claims = investigate(JOB, [make_project()], PERSON, model, judge)
     assert len(claims) == 1
-    assert "You did not search for anything new." in model.messages[2]
+    assert "There is no more code to show." in model.messages[2]
 
 
 def test_the_same_thing_in_other_words_is_checked_once(make_project) -> None:
@@ -73,10 +76,26 @@ def test_the_same_thing_in_other_words_is_checked_once(make_project) -> None:
     assert "Needs without an accepted claim: none" in model.messages[2]
 
 
-def test_a_claim_needs_code_that_the_agent_has_seen(make_project) -> None:
-    model = Script(turn(idea(LIMIT)), turn(), turn(idea(LIMIT)))
-    assert investigate(JOB, [make_project()], PERSON, model, judge) == []
-    assert len(model.messages) == 2
+def test_an_agent_without_ideas_sees_code_that_it_has_not_seen(make_project) -> None:
+    limits = {f"limits{n}__py": f"def limit_{n}(rate):\n    return rate + {n}\n" for n in range(9)}
+    first, second = make_project(**limits), make_project("sara/shop", app__py=APP)
+    model = Script(*(turn(finished=True) for _ in range(5)))
+    assert investigate(JOB, [first, second], PERSON, model, judge) == []
+    shown = [
+        {n for n in range(9) if f"def limit_{n}(" in message.partition("Some code of")[2]}
+        for message in model.messages
+    ]
+    assert [len(numbers) for numbers in shown] == [4, 4, 1, 0]
+    assert set().union(*shown) == set(range(9))
+
+
+def test_agent_may_stop_when_it_has_enough(make_project) -> None:
+    code = "\n\n".join(f"def add_{n}(x):\n    return x + {n}" for n in range(20, 60))
+    ideas = [idea(f"Adds {n} to a number.") for n in range(20, 26)]
+    model = Script(turn(*ideas[:3]), turn(*ideas[3:]), turn(finished=True))
+    claims = investigate(JOB, [make_project(app__py=code)], PERSON, model, judge)
+    assert sum(claim.passed for claim in claims) == 6
+    assert not model.answers
 
 
 def test_agent_gets_a_second_chance_to_search(make_project) -> None:
@@ -111,3 +130,88 @@ def test_someone_elses_code_is_no_claim(make_project) -> None:
     model = Script(turn(), turn(idea(LIMIT, "sara/other")), turn(), turn())
     (claim,) = investigate(JOB, [other], PERSON, model, judge)
     assert not claim.passed
+
+
+@pytest.mark.parametrize(
+    ("claim", "problem"),
+    [
+        (LIMIT, None),
+        ("Stores counts in memory with FastAPI and a Redis counter.", None),
+        ("Limit each user to 10 requests.", 'start with a verb that ends in "s"'),
+        ("The app limits each user.", 'start with a verb that ends in "s"'),
+        ("Calls limit_requests for each user.", "limit_requests is a name inside the code"),
+        ("Raises TooManyRequests for each user.", "TooManyRequests is a name inside the code"),
+        ("Limits users, suggesting a paid plan.", 'without "suggesting"'),
+        ("Serves users with a FastAPI app.", None),
+    ],
+)
+def test_claims_that_a_recruiter_cannot_read_are_returned(
+    make_project, claim: str, problem: str | None
+) -> None:
+    code = f"{APP}\n\nclass TooManyRequests(Exception):\n    pass\n"
+    model = Script(turn(), turn(idea(claim)), turn(), turn())
+    claims = investigate(JOB, [make_project(app__py=code)], PERSON, model, judge)
+    assert bool(claims) is (problem is None)
+    if problem:
+        news = model.messages[2].partition("Not checked, because of a problem:")[2]
+        assert f"{claim} -> " in news
+        assert problem in news
+
+
+def test_agent_hears_that_it_repeats_itself(make_project) -> None:
+    again = "Limits every user to only 10 requests."
+    model = Script(turn(), turn(idea(LIMIT)), turn(idea(again)), turn(), turn())
+    claims = investigate(JOB, [make_project()], PERSON, model, judge)
+    assert len(claims) == 1
+    assert f"{again} -> already said" in model.messages[3]
+
+
+def test_agent_sees_what_a_project_is_for(make_project) -> None:
+    readme = (
+        "# Demo\n\n[![Build](https://x.test/a.svg)](https://x.test)\n<img src='a.png'>\n"
+        "**Shop** for [shoes](https://shoes.test). Key: sk-proj-abcdefghijklmnop1234567890\n"
+        "```bash\nrun me\n```\nDone.\n"
+    )
+    project = make_project(app__py=APP, README__md=readme)
+    assert describe(project).startswith("Demo Shop for shoes.")
+    assert describe(project).endswith("Done.")
+    assert "abcdefghijklmnop" not in describe(project)
+    assert "run me" not in describe(project)
+
+    skill = Skill(
+        technology="FastAPI", project="sara/demo", commit="1", role=None, path="app.py", link=None
+    )
+    model = Script(turn(), turn())
+    investigate(JOB, [project], PERSON, model, judge, skills=[skill])
+    assert "Found in its code: FastAPI\nWhat it says about itself: Demo Shop" in model.messages[0]
+    assert describe(make_project("sara/empty")) == ""
+
+
+@pytest.mark.parametrize(
+    ("said", "meant"),
+    [
+        ("sara/demo", "sara/demo"),
+        ("Demo", "sara/demo"),
+        (" SARA/demo ", "sara/demo"),
+        ("shop", ""),  # Two projects have this name.
+        ("bilal/shop", "bilal/shop"),
+        ("other", ""),
+        ("", ""),
+    ],
+)
+def test_project_that_a_model_means(said: str, meant: str) -> None:
+    assert full_name(said, ["sara/demo", "sara/shop", "bilal/shop"]) == meant
+
+
+def test_agent_hears_about_a_wrong_project_name(make_project) -> None:
+    wrong = {"project": "nowhere", "words": "limit"}
+    short = {"project": "demo", "words": "limit"}
+    model = Script(
+        {"claims": [], "searches": [wrong, short], "finished": False},
+        turn(idea(LIMIT, "demo")),
+        turn(),
+    )
+    (claim,) = investigate(JOB, [make_project()], PERSON, model, judge)
+    assert claim.project == "sara/demo"
+    assert "There is no project 'nowhere'." in model.messages[1]
+    assert "Results in sara/demo for 'limit':" in model.messages[1]

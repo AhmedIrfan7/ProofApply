@@ -111,6 +111,8 @@ def known_names(names: list[str]) -> tuple[str, ...]:
     """Match names such as "langgraph" or "FAISS" to the ones our code check uses."""
     found: dict[str, None] = {}
     for name in names:
+        if name.casefold() in ("git", "github"):
+            found["Git"] = None
         with suppress(UnknownTechnologyError):
             found[find_technology(name).name] = None
     return tuple(found)

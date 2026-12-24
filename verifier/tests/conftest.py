@@ -21,7 +21,7 @@ class RepoBuilder:
         folder.mkdir()
         self.run("init", "-q", "-b", "main")
 
-    def run(self, *args: str, email: str = SARA) -> str:
+    def run(self, *args: str, email: str = SARA, committer: str = "test@example.com") -> str:
         env = {
             "PATH": os.environ["PATH"],
             "GIT_CONFIG_GLOBAL": os.devnull,
@@ -29,7 +29,7 @@ class RepoBuilder:
             "GIT_AUTHOR_NAME": email.partition("@")[0],
             "GIT_AUTHOR_EMAIL": email,
             "GIT_COMMITTER_NAME": "test",
-            "GIT_COMMITTER_EMAIL": "test@example.com",
+            "GIT_COMMITTER_EMAIL": committer,
         }
         done = subprocess.run(
             ["git", *args], cwd=self.folder, env=env, check=True, capture_output=True, text=True

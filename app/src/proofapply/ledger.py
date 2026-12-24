@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -16,9 +16,13 @@ from proofapply_verifier import (
     Verdict,
     build_index,
     check_technologies,
+    git_commits,
 )
 from proofapply_verifier.technologies import known_technologies
 from pydantic import BaseModel, ConfigDict
+
+_MIN_COMMITS = 5
+"""Fewer could be an accident, and would not show that somebody works with Git."""
 
 
 @dataclass(frozen=True)
@@ -85,6 +89,15 @@ class Claim(_Record):
         )
 
 
+def full_name(name: str, projects: Iterable[str]) -> str:
+    """The project that a model means. Small models often write only "demo" for "sara/demo"."""
+    name = name.strip().casefold()
+    exact = [project for project in projects if project.casefold() == name]
+    short = [project for project in projects if project.casefold().rpartition("/")[2] == name]
+    found = exact or short
+    return found[0] if len(found) == 1 else ""
+
+
 def cv_name(technology: str) -> str:
     """Code uses Redis through a client library, but people write "Redis"."""
     return technology.removesuffix(" client")
@@ -136,10 +149,26 @@ def find_skills(projects: Sequence[Project], candidate: Candidate) -> list[Skill
         found = check_technologies(project.repo, list(names), candidate)
         return [Skill.record(project.name, result) for result in _verified(found).values()]
 
+    def look_at_git(project: Project) -> Skill | None:
+        number = git_commits(project.repo, candidate)
+        address = project.repo.web_url
+        if number < _MIN_COMMITS:
+            return None
+        by = f"?author={candidate.github_login}" if candidate.github_login else ""
+        return Skill(
+            technology="Git",
+            project=project.name,
+            commit=project.repo.commit,
+            role=None,
+            path=f"{number} commits",
+            link=f"{address}/commits{by}" if address else None,
+        )
+
     order = known_technologies()
     with ThreadPoolExecutor(4) as pool:
         skills = [skill for found in pool.map(look, projects) for skill in found]
-    names = [cv_name(name) for name in order]
+        skills += filter(None, pool.map(look_at_git, projects))
+    names = [*(cv_name(name) for name in order), "Git"]
     return sorted(skills, key=lambda skill: names.index(skill.technology))
 
 

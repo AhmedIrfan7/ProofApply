@@ -144,6 +144,17 @@ def has_commits(repo: Repo, candidate: Candidate) -> bool:
     return any(candidate.wrote(email) for email in set(emails.values()))
 
 
+def git_commits(repo: Repo, candidate: Candidate) -> int:
+    """How many commits this person made with Git itself.
+
+    Files that were uploaded on the website of GitHub do not show that somebody can use Git.
+    There, GitHub is the committer.
+    """
+    output = repo.git("log", "--no-mailmap", "--format=%ae%x00%ce", repo.commit)
+    pairs = (line.partition("\0") for line in output.decode("utf-8", "replace").splitlines())
+    return sum(candidate.wrote(author) and by != "noreply@github.com" for author, _, by in pairs)
+
+
 def _share(own: int, total: int) -> bool:
     return total > 0 and own / total >= BUILT_SHARE
 

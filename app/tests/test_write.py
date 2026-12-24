@@ -46,7 +46,7 @@ def test_writer_can_only_choose_checked_claims() -> None:
         Script(
             plan(
                 projects=[
-                    {"project": "sara/two", "claims": ["C2", "C2", "C1", "C3", "C99"]},
+                    {"project": "two", "claims": ["C2", "C2", "C1", "C3", "C99"]},
                     {"project": "made/up", "claims": ["C1"]},
                 ],
                 skills=["Kubernetes", "FastAPI"],
@@ -110,6 +110,14 @@ def test_dropping_claims_removes_empty_projects() -> None:
     [
         ("Making hospital records easy to search is a problem worth solving.", True),
         ("The AI Engineer role at Acme Labs combines research and real products.", True),
+        ("I am interested in how Acme Labs designs and delivers safe agents.", True),
+        ("Acme Labs's work building tools for clinics matters to patients.", True),
+        ("I admire how your team built search for hospitals.", True),
+        ("I built agents like the ones at Acme Labs.", False),
+        ("Having developed similar agents, I admire Acme Labs.", False),
+        ("I am interested in Acme Labs because I trained models before.", False),
+        ("Acme Labs builds agents that match my projects.", False),
+        ("Building agents for years led me to Acme Labs.", False),
         ("I have strong Python skills.", False),
         ("I built three agents.", False),
         ("My background fits this role.", False),
@@ -130,3 +138,15 @@ def test_opening_may_use_names_that_we_found_out_about_the_company() -> None:
     fact = Fact(text="Acme Labs makes MediSafe.", quote="MediSafe, used in Lahore", source="x")
     assert not says_nothing_about_the_student(sentence, JOB)
     assert says_nothing_about_the_student(sentence, JOB, Company(facts=(fact,)))
+
+
+def test_skills_that_the_post_names_come_first() -> None:
+    skills = [
+        SKILL.model_copy(update={"technology": name}) for name in ("Python", "React", "Redis")
+    ]
+    need = Need(id="N1", summary="Caching", quote="x", required=True, technologies=("redis",))
+    job = Job(title="Engineer", company="Acme", needs=(need,))
+    draft = write(
+        job, Ledger(claims=[claim("C1")], skills=skills), Company(), Script(plan(skills=["React"]))
+    )
+    assert draft.skills == ("Redis", "React", "Python")
