@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -18,7 +19,9 @@ class Reply(BaseModel):
 
 
 class AskModel(Protocol):
-    def __call__[T: Reply](self, instructions: str, message: str, shape: type[T]) -> T: ...
+    def __call__[T: Reply](
+        self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
+    ) -> T: ...
 
 
 @dataclass
@@ -29,12 +32,14 @@ class ChatModel:
     tokens_in: int = field(default=0, init=False)
     tokens_out: int = field(default=0, init=False)
 
-    def __call__[T: Reply](self, instructions: str, message: str, shape: type[T]) -> T:
+    def __call__[T: Reply](
+        self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
+    ) -> T:
         chat = Chat(self.model, shape.model_json_schema(), self.url, self.key)
         try:
             for _ in range(_TRIES):
                 try:
-                    return shape.model_validate_json(chat(instructions, message))
+                    return shape.model_validate_json(chat(instructions, message, pictures))
                 except ValidationError:
                     continue  # Small models sometimes break the format. Ask once more.
         finally:

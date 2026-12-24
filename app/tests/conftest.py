@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +44,13 @@ class Script:
     def __init__(self, *answers: Mapping[str, Any]) -> None:
         self.answers = list(answers)
         self.messages: list[str] = []
+        self.pictures: list[str] = []
 
-    def __call__[T: Reply](self, instructions: str, message: str, shape: type[T]) -> T:
+    def __call__[T: Reply](
+        self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
+    ) -> T:
         self.messages.append(message)
+        self.pictures += pictures
         for answer in self.answers:
             if set(answer) == set(shape.model_fields):
                 self.answers.remove(answer)

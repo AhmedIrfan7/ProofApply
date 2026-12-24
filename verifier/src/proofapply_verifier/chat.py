@@ -10,6 +10,7 @@ import http.client
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -56,12 +57,17 @@ class Chat:
             handlers.append(urllib.request.ProxyHandler({}))
         return urllib.request.build_opener(*handlers).open(request, timeout=self.timeout_seconds)
 
-    def __call__(self, instructions: str, message: str) -> str:
+    def __call__(self, instructions: str, message: str, pictures: Sequence[str] = ()) -> str:
+        """``pictures`` are data addresses, such as ``data:image/png;base64,...``."""
+        question: str | list[dict[str, Any]] = message
+        if pictures:
+            question = [{"type": "text", "text": message}]
+            question += [{"type": "image_url", "image_url": {"url": item}} for item in pictures]
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": instructions},
-                {"role": "user", "content": message},
+                {"role": "user", "content": question},
             ],
             "response_format": {
                 "type": "json_schema",
