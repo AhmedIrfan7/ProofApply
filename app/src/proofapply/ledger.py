@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from proofapply_verifier import (
     Candidate,
@@ -113,10 +113,13 @@ class Skill(_Record):
         )
 
 
-@dataclass
-class Ledger:
-    claims: list[Claim] = field(default_factory=list)
-    skills: list[Skill] = field(default_factory=list)
+class Ledger(_Record):
+    claims: tuple[Claim, ...] = ()
+    skills: tuple[Skill, ...] = ()
+    links: Mapping[str, str] = {}
+    """The web address of each project."""
+    left_out: tuple[str, ...] = ()
+    """Projects without a commit by the student."""
 
     @property
     def usable(self) -> list[Claim]:

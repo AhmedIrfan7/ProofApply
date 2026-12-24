@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from contextlib import suppress
 
 from proofapply_verifier import UnknownTechnologyError
@@ -10,6 +9,7 @@ from proofapply_verifier.technologies import find_technology
 from pydantic import BaseModel, ConfigDict
 
 from .ask import AskModel, Reply
+from .words import letters
 
 MAX_POST = 20_000
 _MAX_NEEDS = 30
@@ -76,19 +76,19 @@ def read_job(post: str, ask: AskModel) -> Job:
     reply = ask(_INSTRUCTIONS, f"Job post:\n\n{post}", _Post)
 
     # The model may only point at the post. Whatever is not in there is dropped.
-    whole = _letters(post)
+    whole = letters(post)
     needs: list[Need] = []
     seen: set[str] = set()
     for need in reply.needs:
         quote = " ".join(need.quote.split())
-        if not _letters(quote) or _letters(quote) not in whole or _letters(quote) in seen:
+        if not letters(quote) or letters(quote) not in whole or letters(quote) in seen:
             continue
-        seen.add(_letters(quote))
+        seen.add(letters(quote))
         tools = tuple(
             dict.fromkeys(
                 name.strip()
                 for name in need.technologies
-                if _letters(name) and _letters(name) in _letters(quote)
+                if letters(name) and letters(name) in letters(quote)
             )
         )
         needs.append(
@@ -118,8 +118,4 @@ def known_names(names: list[str]) -> tuple[str, ...]:
 
 def _only_if_in(text: str, whole: str) -> str:
     text = " ".join(text.split())
-    return text if _letters(text) and _letters(text) in whole else ""
-
-
-def _letters(text: str) -> str:
-    return re.sub(r"[^\w+#]", "", text.casefold())
+    return text if letters(text) and letters(text) in whole else ""

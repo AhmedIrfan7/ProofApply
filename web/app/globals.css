@@ -224,6 +224,15 @@ button:disabled {
   margin: 0.15rem 0 0.75rem;
 }
 
+.facts > li {
+  margin: 0.5rem 0;
+}
+
+.facts .quiet {
+  display: block;
+  font-size: 0.9rem;
+}
+
 .code {
   padding: 0;
   font-size: 0.85rem;

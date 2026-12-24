@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { type Application, type Claim, decide } from "./api";
+import { Company } from "./company";
 import type { Act } from "./page";
 
 export function Claims({ application, act }: { application: Application; act: Act }) {
   const waiting = application.claims.filter((claim) => application.undecided.includes(claim.id));
   const [choices, setChoices] = useState<Record<string, boolean>>({});
+  const [keepOpening, setKeepOpening] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const done = waiting.every((claim) => claim.id in choices);
+  const opening = application.draft?.opening ?? "";
+  const done =
+    waiting.every((claim) => claim.id in choices) && (!opening || keepOpening !== null);
 
   return (
     <section>
@@ -20,35 +24,69 @@ export function Claims({ application, act }: { application: Application; act: Ac
         {waiting.map((claim) => (
           <li key={claim.id}>
             <ClaimText claim={claim} />
-            <div className="answers" role="group" aria-label={`Your answer to: ${claim.text}`}>
-              {[true, false].map((yes) => (
-                <button
-                  key={String(yes)}
-                  type="button"
-                  className="secondary"
-                  aria-pressed={choices[claim.id] === yes}
-                  onClick={() => setChoices({ ...choices, [claim.id]: yes })}
-                >
-                  {yes ? "Yes, use it" : "No, leave it out"}
-                </button>
-              ))}
-            </div>
+            <Answers
+              about={claim.text}
+              value={choices[claim.id] ?? null}
+              onAnswer={(yes) => setChoices({ ...choices, [claim.id]: yes })}
+            />
           </li>
         ))}
       </ul>
+      {opening && (
+        <>
+          <h2>The start of your email</h2>
+          <p>
+            An AI model wrote this sentence about the job and the company. Say yes only if you mean
+            it too.
+          </p>
+          <ul className="cards">
+            <li>
+              <p className="claim">{opening}</p>
+              <Answers about={opening} value={keepOpening} onAnswer={setKeepOpening} />
+            </li>
+          </ul>
+        </>
+      )}
       <button
         type="button"
         disabled={busy || !done}
         onClick={async () => {
           setBusy(true);
-          await act(() => decide(application.id, choices));
+          await act(() => decide(application.id, choices, keepOpening ?? true));
           setBusy(false);
         }}
       >
-        {done ? "Make my application" : "Answer every claim first"}
+        {done ? "Make my application" : "Answer everything first"}
       </button>
+      <Company application={application} />
       <NotUsed application={application} />
     </section>
+  );
+}
+
+function Answers({
+  about,
+  value,
+  onAnswer,
+}: {
+  about: string;
+  value: boolean | null;
+  onAnswer: (yes: boolean) => void;
+}) {
+  return (
+    <div className="answers" role="group" aria-label={`Your answer to: ${about}`}>
+      {[true, false].map((yes) => (
+        <button
+          key={String(yes)}
+          type="button"
+          className="secondary"
+          aria-pressed={value === yes}
+          onClick={() => onAnswer(yes)}
+        >
+          {yes ? "Yes, use it" : "No, leave it out"}
+        </button>
+      ))}
+    </div>
   );
 }
 

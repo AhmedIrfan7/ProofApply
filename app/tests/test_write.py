@@ -4,6 +4,7 @@ from proofapply_verifier import Role, Verdict
 
 from proofapply.job import Job, Need
 from proofapply.ledger import Claim, Ledger, Place, Skill
+from proofapply.research import Company, Fact
 from proofapply.write import says_nothing_about_the_student, write
 
 JOB = Job(title="AI Engineer", company="Acme Labs", needs=())
@@ -35,10 +36,13 @@ def plan(**changes: object) -> dict[str, object]:
 
 
 def test_writer_can_only_choose_checked_claims() -> None:
-    ledger = Ledger([claim("C1"), claim("C2", "sara/two"), claim("C3", passed=False)], [SKILL])
+    ledger = Ledger(
+        claims=[claim("C1"), claim("C2", "sara/two"), claim("C3", passed=False)], skills=[SKILL]
+    )
     draft = write(
         JOB,
         ledger,
+        Company(),
         Script(
             plan(
                 projects=[
@@ -58,8 +62,8 @@ def test_writer_can_only_choose_checked_claims() -> None:
 
 
 def test_useless_choice_falls_back_to_the_claims_in_order() -> None:
-    ledger = Ledger([claim(f"C{n}") for n in range(1, 9)], [])
-    draft = write(JOB, ledger, Script(plan(opening="I have 5 years of experience.")))
+    ledger = Ledger(claims=[claim(f"C{n}") for n in range(1, 9)])
+    draft = write(JOB, ledger, Company(), Script(plan(opening="I have 5 years of experience.")))
     assert draft.claim_ids == ("C1", "C2", "C3", "C4", "C5", "C6")
     assert draft.email_claims == ("C1", "C2", "C3")
     assert draft.opening == ""
@@ -80,7 +84,7 @@ def test_checked_claims_fill_the_needs_that_the_model_forgot() -> None:
     ]
     choice = plan(projects=[{"project": "sara/demo", "claims": ["C1"]}])
     job = JOB.model_copy(update={"needs": tuple(needs)})
-    draft = write(job, Ledger(claims, []), Script(choice))
+    draft = write(job, Ledger(claims=claims), Company(), Script(choice))
     assert {item.project: item.claims for item in draft.projects} == {
         "sara/demo": ("C1", "C4"),
         "sara/two": ("C6",),
@@ -88,13 +92,15 @@ def test_checked_claims_fill_the_needs_that_the_model_forgot() -> None:
 
 
 def test_nothing_to_choose_from_asks_no_model() -> None:
-    draft = write(JOB, Ledger([claim("C1", passed=False)], [SKILL]), Script())
+    draft = write(
+        JOB, Ledger(claims=[claim("C1", passed=False)], skills=[SKILL]), Company(), Script()
+    )
     assert (draft.claim_ids, draft.skills) == ((), ("FastAPI",))
 
 
 def test_dropping_claims_removes_empty_projects() -> None:
-    ledger = Ledger([claim("C1"), claim("C2", "sara/two")], [])
-    draft = write(JOB, ledger, Script(plan())).without(["C2"])
+    ledger = Ledger(claims=[claim("C1"), claim("C2", "sara/two")])
+    draft = write(JOB, ledger, Company(), Script(plan())).without(["C2"])
     assert [item.project for item in draft.projects] == ["sara/demo"]
     assert draft.email_claims == ("C1",)
 
@@ -117,3 +123,10 @@ def test_dropping_claims_removes_empty_projects() -> None:
 )
 def test_free_sentence_may_not_talk_about_the_student(sentence: str, safe: bool) -> None:
     assert says_nothing_about_the_student(sentence, JOB) is safe
+
+
+def test_opening_may_use_names_that_we_found_out_about_the_company() -> None:
+    sentence = "Acme Labs helps clinics in Lahore keep their records in MediSafe."
+    fact = Fact(text="Acme Labs makes MediSafe.", quote="MediSafe, used in Lahore", source="x")
+    assert not says_nothing_about_the_student(sentence, JOB)
+    assert says_nothing_about_the_student(sentence, JOB, Company(facts=(fact,)))

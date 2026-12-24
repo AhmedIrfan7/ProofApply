@@ -29,6 +29,14 @@ export type Claim = {
 
 export type Skill = { technology: string; project: string; path: string; link: string | null };
 
+export type Fact = {
+  text: string;
+  quote: string;
+  source: string;
+  link: string | null;
+  date: string | null;
+};
+
 export type Application = {
   id: string;
   status: Status;
@@ -39,9 +47,11 @@ export type Application = {
   turned_down: Claim[];
   left_out: string[];
   gaps: Need[];
+  company: { facts: Fact[]; note: string } | null;
   draft: {
     projects: { project: string; claims: string[] }[];
     skills: Skill[];
+    opening: string;
     email: string;
     linkedin: string;
   } | null;
@@ -128,7 +138,7 @@ export const show = (id: string) => call<Application>(`/${id}`);
 export const start = (post: string, profile: Profile, repositories: string[]) =>
   call<{ id: string }>("", { post, profile, repositories });
 export const keepNeeds = (id: string, keep: string[]) => call<null>(`/${id}/needs`, { keep });
-export const decide = (id: string, claims: Record<string, boolean>) =>
-  call<null>(`/${id}/claims`, { claims });
+export const decide = (id: string, claims: Record<string, boolean>, keepOpening: boolean) =>
+  call<null>(`/${id}/claims`, { claims, keep_opening: keepOpening });
 export const retry = (id: string) => call<null>(`/${id}/retry`, {});
 export const fileUrl = (id: string, name: string) => `${BASE}/${id}/files/${name}`;

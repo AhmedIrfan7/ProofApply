@@ -18,6 +18,8 @@ from .investigate import Budget, investigate
 from .job import Job, read_job
 from .ledger import Ledger, Project, find_skills
 from .profile import Profile
+from .research import Company, research
+from .search import Search
 from .write import write
 
 MAX_PROJECTS = 8
@@ -47,7 +49,7 @@ def open_projects(addresses: Sequence[str]) -> Iterator[list[Project]]:
         yield projects
 
 
-def gather_apart(
+def collect_apart(
     job: Job,
     profile: Profile,
     addresses: Sequence[str],
@@ -55,13 +57,13 @@ def gather_apart(
     judge: Ask,
     budget: Budget | None,
     tell: Tell,
-) -> Application:
+) -> Ledger:
     """Copy the projects and work on them in a separate process with hard limits."""
-    work = partial(_gather, job, profile, addresses, ask, judge, budget)
-    return Application.model_validate_json(run_apart(work, tell))
+    work = partial(_collect, job, profile, addresses, ask, judge, budget)
+    return Ledger.model_validate_json(run_apart(work, tell))
 
 
-def _gather(
+def _collect(
     job: Job,
     profile: Profile,
     addresses: Sequence[str],
@@ -83,10 +85,15 @@ def prepare(
     judge: Ask,
     budget: Budget | None = None,
     tell: Tell = lambda _: None,
+    search: Search | None = None,
 ) -> Application:
     """Everything up to the point where the student has to decide."""
     tell("Reading the job post")
-    return collect(read_job(post, ask), profile, projects, ask, judge, budget, tell)
+    job = read_job(post, ask)
+    ledger = collect(job, profile, projects, ask, judge, budget, tell)
+    company = research(job, post, ask, search, tell)
+    tell("Choosing the best claims")
+    return compose(job, profile, ledger, company, ask)
 
 
 def collect(
@@ -97,29 +104,38 @@ def collect(
     judge: Ask,
     budget: Budget | None = None,
     tell: Tell = lambda _: None,
-) -> Application:
-    """Search the code, check every claim and choose the best ones."""
+) -> Ledger:
+    """Search the code and check every claim."""
     own = [project for project in projects if has_commits(project.repo, profile.candidate)]
     if not own:
         raise NoCommitsError(
             "We found no commits by you in these projects. Start again and add the email"
             " addresses you commit with. The command 'git config user.email' shows yours."
         )
-    left_out = tuple(project.name for project in projects if project not in own)
-    projects = own
-    tell(f"Found {len(job.needs)} needs. Looking for technologies in {len(projects)} projects")
-    skills = find_skills(projects, profile.candidate)
+    tell(f"Looking for technologies in {len(own)} projects")
+    skills = find_skills(own, profile.candidate)
     tell(f"Found {len(skills)} uses of known technologies. Looking for claims")
-    claims = investigate(job, projects, profile.candidate, ask, judge, budget, tell)
-    ledger = Ledger(claims, skills)
-    tell(f"{len(ledger.usable)} of {len(claims)} claims passed. Choosing the best ones")
-    draft = write(job, ledger, ask)
+    claims = investigate(job, own, profile.candidate, ask, judge, budget, tell)
+    tell(f"{sum(claim.passed for claim in claims)} of {len(claims)} claims passed")
+    return Ledger(
+        claims=tuple(claims),
+        skills=tuple(skills),
+        links={project.name: project.repo.web_url for project in own if project.repo.web_url},
+        left_out=tuple(project.name for project in projects if project not in own),
+    )
+
+
+def compose(
+    job: Job, profile: Profile, ledger: Ledger, company: Company, ask: AskModel
+) -> Application:
+    """Choose the best claims. This step never sees code or the web."""
     return Application(
         job=job,
         profile=profile,
-        claims=tuple(claims),
-        skills=tuple(skills),
-        draft=draft,
-        left_out=left_out,
-        links={project.name: project.repo.web_url for project in projects if project.repo.web_url},
+        company=company,
+        claims=ledger.claims,
+        skills=ledger.skills,
+        links=ledger.links,
+        left_out=ledger.left_out,
+        draft=write(job, ledger, company, ask),
     )

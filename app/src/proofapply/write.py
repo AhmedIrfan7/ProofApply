@@ -17,11 +17,13 @@ from pydantic import BaseModel, ConfigDict
 from .ask import AskModel, Reply
 from .job import Job
 from .ledger import Claim, Ledger
+from .research import Company
 
 MAX_PROJECTS = 4
 MAX_BULLETS = 6
 MAX_SKILLS = 14
 _MAX_EMAIL_CLAIMS = 3
+NO_COMPANY = Company()
 
 _INSTRUCTIONS = """\
 You choose what goes into a student's job application. Every claim below was checked \
@@ -36,9 +38,10 @@ Reply with JSON only:
 say nearly the same thing or do not help for this job.
 - "skills": up to 14 skill names from the list, the ones this job asks for first.
 - "email_claims": the ids of the 2 or 3 claims that fit this job best.
-- "opening": one sentence of at most 25 words that says which part of this work matters and \
-why. Use plain words, not "excited", "passionate" or "innovative". Do not mention the \
-student's skills, experience, projects or qualities, and do not use numbers."""
+- "opening": one sentence of at most 25 words that says what interests the applicant about \
+this company or this work, and why it matters. Be specific: use what we know about the \
+company. Use plain words, not "excited", "passionate" or "innovative". Do not mention the \
+applicant's skills, experience, projects or qualities, and do not use numbers."""
 
 
 class _Choice(Reply):
@@ -92,12 +95,12 @@ class Draft(BaseModel):
         )
 
 
-def write(job: Job, ledger: Ledger, ask: AskModel) -> Draft:
+def write(job: Job, ledger: Ledger, company: Company, ask: AskModel) -> Draft:
     usable = {claim.id: claim for claim in ledger.usable}
     skills = list(dict.fromkeys(skill.technology for skill in ledger.skills))
     if not usable:
         return Draft(projects=(), skills=tuple(skills[:MAX_SKILLS]), email_claims=(), opening="")
-    plan = ask(_INSTRUCTIONS, _message(job, list(usable.values()), skills), _Plan)
+    plan = ask(_INSTRUCTIONS, _message(job, company, list(usable.values()), skills), _Plan)
 
     # Only ids that exist, only once, and only under their own project.
     projects: dict[str, list[str]] = {}
@@ -124,7 +127,7 @@ def write(job: Job, ledger: Ledger, ask: AskModel) -> Draft:
         ),
         skills=tuple(dict.fromkeys([*asked_for, *skills]))[:MAX_SKILLS],
         email_claims=tuple((email or in_cv)[:_MAX_EMAIL_CLAIMS]),
-        opening=opening if says_nothing_about_the_student(opening, job) else "",
+        opening=opening if says_nothing_about_the_student(opening, job, company) else "",
     )
 
 
@@ -145,8 +148,11 @@ def _answer_more_needs(job: Job, claims: Iterable[Claim], projects: dict[str, li
                 break
 
 
-def _message(job: Job, claims: Sequence[Claim], skills: Sequence[str]) -> str:
+def _message(job: Job, company: Company, claims: Sequence[Claim], skills: Sequence[str]) -> str:
     parts = [f"Job: {job.title or 'not stated'}", f"Company: {job.company or 'not stated'}"]
+    if company.facts:
+        parts += ["", "What we know about the company:"]
+        parts += [f"- {fact.text}" for fact in company.facts]
     parts += ["", "Needs, most important first:"]
     parts += [f"{need.id}. {need.summary}" for need in job.needs[:15]]
     parts += ["", "Checked claims:"]
@@ -169,12 +175,13 @@ _ABOUT_THE_STUDENT = re.compile(
 )
 
 
-def says_nothing_about_the_student(sentence: str, job: Job) -> bool:
-    """Whether the sentence is safe without a check, because it only talks about the job.
+def says_nothing_about_the_student(sentence: str, job: Job, company: Company = NO_COMPANY) -> bool:
+    """Whether the sentence only talks about the job and the company.
 
     Strict on purpose. If it fails, the email simply does without this sentence.
     """
-    about_job = f"{job.title} {job.company}"
+    facts = " ".join(f"{fact.text} {fact.quote}" for fact in company.facts)
+    about_job = f"{job.title} {job.company} {facts}"
     rest = sentence
     for name in (job.title, job.company):
         if name:
