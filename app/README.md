@@ -112,6 +112,7 @@ Give `--repo` up to 8 times.
 | Export | Fixed rules | Write the files, only if you approved every claim in them |
 
 - **What we checked is what the employer reads.** Claims go into the CV, email and message word for word. Only the first letter may become small, to fit into a sentence.
+- **Claims say what the code does, not how good it is.** Fixed rules cut endings such as "to ensure reliability", because code cannot prove them. They also drop a claim that repeats another one.
 - **An approval expires** if the claim, its evidence or its result changes.
 - **One sentence is written freely:** the opening of the email. It may only talk about the job and the company. If it mentions you, a number or a technology, it is left out. You decide whether to keep it.
 - **Facts about the company keep their source.** Each one comes with a link and the exact words it is based on. Fixed rules check that these words are on the page and that the fact adds no name or number to them. Companies can share a name, so open the links.

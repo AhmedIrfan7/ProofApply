@@ -46,16 +46,16 @@ Results on the development set, with the AI's labels:
 
 | Code search, 71 true claims | Linked code found |
 |---|---|
-| In the first result | 34 |
+| In the first result | 35 |
 | In the first 3 | 55 |
 | In the first 5 | 63 |
 | In the first 10 | 67 |
 
 | Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
 |---|---|
-| False claims let through | 0 of 69 |
-| True claims passed | 60 of 71 |
-| True claims left for a person to check, or not checked | 8 of 71 |
+| False claims let through | 1 of 69 |
+| True claims passed | 61 of 71 |
+| True claims left for a person to check, or not checked | 7 of 71 |
 | True claims wrongly called unsupported | 3 of 71 |
 
 ### Is our search and checking worth it?
@@ -65,17 +65,18 @@ We asked the same model about the same claims in three ways:
 | Way | False claims let through | True claims passed |
 |---|---|---|
 | One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
-| With our code search, believing the model | 0 of 69 | 67 of 71 |
-| With our code search and fixed rules (the full verifier) | 0 of 69 | 60 of 71 |
+| With our code search, believing the model | 1 of 69 | 68 of 71 |
+| With our code search and fixed rules (the full verifier) | 1 of 69 | 61 of 71 |
 
 - **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
 - **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 7 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
 - The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
+- The one that our verifier let through is "Uses a supervisor agent that decides which agent works next". In that code, the agents hand work to each other. The model saw the right lines and overlooked the word "supervisor". An earlier version stopped this claim. Small changes in what the model sees can change its answer, so a difference of one claim says little.
 - A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
 
 The full verifier uses about 4,400 tokens in and 900 out for each claim, or roughly $0.001 at $0.10 and $0.50 per million. Other models count tokens differently.
 
-**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 69 would still allow a true rate of about 4%.
+**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 1 of 69 would still allow a true rate of almost 7%.
 
 - "Passed" means that the model agreed and every rule was met. The tool still says "check this yourself", because no model has been tested enough.
 - The technology checker compares a claim with 33 technologies and only tests whether they are used, not the rest of the sentence.

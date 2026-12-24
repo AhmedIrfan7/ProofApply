@@ -153,7 +153,7 @@ def test_claims_that_a_recruiter_cannot_read_are_returned(
     claims = investigate(JOB, [make_project(app__py=code)], PERSON, model, judge)
     assert bool(claims) is (problem is None)
     if problem:
-        news = model.messages[2].partition("Not checked, because of a problem:")[2]
+        news = model.messages[2].partition("Not used, because of a problem:")[2]
         assert f"{claim} -> " in news
         assert problem in news
 
@@ -215,3 +215,19 @@ def test_agent_hears_about_a_wrong_project_name(make_project) -> None:
     assert claim.project == "sara/demo"
     assert "There is no project 'nowhere'." in model.messages[1]
     assert "Results in sara/demo for 'limit':" in model.messages[1]
+
+
+def test_a_repeated_claim_about_the_same_lines_is_dropped(make_project) -> None:
+    first = "Limits each user to 10 requests before an error."
+    again = "Counts requests and raises an error at 10 for the user."
+    model = Script(turn(idea(first)), turn(idea(again)), turn(idea(again)), turn())
+    claims = investigate(JOB, [make_project()], PERSON, model, judge)
+    assert [claim.text for claim in claims] == [first]
+    assert f"{again} -> already said" in model.messages[2]
+
+
+def test_reasons_are_cut_before_the_check(make_project) -> None:
+    model = Script(turn(idea("Limits each user to 10 requests to ensure stability.")), turn())
+    (claim, *_) = investigate(JOB, [make_project()], PERSON, model, judge)
+    assert claim.text == LIMIT
+    assert claim.passed

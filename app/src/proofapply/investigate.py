@@ -21,6 +21,7 @@ from proofapply_verifier.technologies import technologies_in
 from .ask import AskModel, Reply
 from .job import Job
 from .ledger import Claim, Project, Skill, full_name
+from .wording import problem, without_reasons
 from .words import alike, words
 
 _MAX_FILES = 120
@@ -29,13 +30,10 @@ _MAX_IDLE = 2
 _ENOUGH = 6
 """With this many claims, the agent may stop when it has no more ideas."""
 _MAX_ABOUT = 3_600
+_SAME_WORDS = 0.42
+_SAME_LINES = 0.25
+"""Two claims that share this much of both say the same thing. Chosen from 46 real claims."""
 _NOT_PROSE = re.compile(r"```.*?(```|\Z)|<!--.*?-->|<[^>]*>|!\[[^\]]*\](\([^)]*\))?", re.DOTALL)
-
-_GUESS = re.compile(
-    r"\b(apparent\w*|appear\w*|efficient\w*|likely|possibl\w*|"
-    r"potential\w*|probabl\w*|robust\w*|scalable|seamless\w*|seem\w*|suggest\w*)\b",
-    re.IGNORECASE,
-)
 
 _INSTRUCTIONS = """\
 You find true things about a student's projects that belong in a CV for one job.
@@ -61,7 +59,8 @@ Reply with JSON only:
   - "project": the project's name, copied from the list.
   - "claim": one sentence of 8 to 25 words. Start with a verb that ends in "s". Never use \
 names of classes, functions, variables or files. Take numbers and names of tools from the \
-code, not from a need. Do not praise, do not guess at results, and do not say who wrote it.
+code, not from a need. Do not praise, do not guess at results, and do not say who wrote it. \
+Leave out why something is good, such as "to ensure reliability".
   - "needs": the ids of the job needs that this claim really answers, such as ["N1"].
 - "searches": up to 3 searches for your next turn, best first. For each one:
   - "project": the project's name, copied from the list.
@@ -119,6 +118,7 @@ def investigate(
     by_name = {project.name: project for project in projects}
     needs = {need.id for need in job.needs}
     checked: dict[tuple[str, ...], Claim] = {}
+    repeats: set[tuple[str, ...]] = set()
     about = _about(projects, skills)
     leads = {project.name: _Leads(project, job) for project in projects}
     news = "\n\n".join([_files(projects), *filter(None, (lead.next() for lead in leads.values()))])
@@ -133,15 +133,15 @@ def investigate(
         returned: list[str] = []
         for idea in reply.claims[:3]:
             project = by_name.get(full_name(idea.project, names))
-            text = " ".join(idea.claim.split())
+            text = without_reasons(" ".join(idea.claim.split()))
             key = words(text)
-            if project is None or not key or key in checked or len(text) > 300:
+            if project is None or not key or key in checked or key in repeats or len(text) > 300:
                 continue
             if _already_said(text, project.name, checked.values()):
                 returned.append(f"- {project.name}: {text} -> already said. Find something new")
                 continue
-            if problem := _problem(text, project):
-                returned.append(f"- {project.name}: {text} -> {problem}")
+            if wrong := problem(text, project):
+                returned.append(f"- {project.name}: {text} -> {wrong}")
                 continue
             result = verify_claim(
                 project.repo,
@@ -152,11 +152,16 @@ def investigate(
                 candidate=candidate,
             )
             wanted = [name for name in idea.needs if name in needs]
-            checked[key] = Claim.record(f"C{len(checked) + 1}", project.name, wanted, result)
-            if len(checked) >= budget.claims_checked:
+            claim = Claim.record(f"C{len(checked) + 1}", project.name, wanted, result)
+            if claim.passed and _repeats(claim, checked.values()):
+                repeats.add(key)
+                returned.append(f"- {project.name}: {text} -> already said. Find something new")
+            else:
+                checked[key] = claim
+            if len(checked) + len(repeats) >= budget.claims_checked:
                 break
         good = sum(claim.passed for claim in checked.values())
-        if good >= budget.claims_wanted or len(checked) >= budget.claims_checked:
+        if good >= budget.claims_wanted or len(checked) + len(repeats) >= budget.claims_checked:
             break
 
         results = []
@@ -182,7 +187,7 @@ def investigate(
             break
         news = "\n\n".join(results) or "There is no more code to show. Search with other words."
         if returned:
-            news = "\n".join(["Not checked, because of a problem:", *returned, "", news])
+            news = "\n".join(["Not used, because of a problem:", *returned, "", news])
     return list(checked.values())
 
 
@@ -274,21 +279,6 @@ def describe(project: Project) -> str:
     return " ".join(re.sub(r"[#*_`|>]|-{3,}|https?://\S+", " ", text).split())
 
 
-def _problem(claim: str, project: Project) -> str | None:
-    """Why a recruiter could not read this claim. Found by rules, so it costs nothing."""
-    if not re.match(r"[A-Z][a-z]+s\b", claim):
-        return 'start with a verb that ends in "s", such as "Stores"'
-    if guess := _GUESS.search(claim):
-        return f'say only what the code does, without "{guess[0]}"'
-    own = {part for piece in project.index.pieces for part in (piece.name or "").split(".")}
-    known = " ".join(technologies_in(claim)).casefold()
-    for word in re.findall(r"\w+", claim)[1:]:
-        inside = "_" in word or (word in own and not word.islower())
-        if inside and word.casefold() not in known:
-            return f"{word} is a name inside the code. Say what it does for the user"
-    return None
-
-
 def _files(projects: Sequence[Project]) -> str:
     """The names of the main code files, so that the first searches are not blind."""
     share = _MAX_FILES // max(len(projects), 1)
@@ -302,6 +292,21 @@ def _files(projects: Sequence[Project]) -> str:
         paths.sort(key=lambda path: (path.count("/"), path))
         parts.append(f"Files in {project.name}:\n" + "\n".join(map(repr, paths[:share])))
     return "\n\n".join(parts)
+
+
+def _repeats(claim: Claim, claims: Iterable[Claim]) -> bool:
+    """Whether an accepted claim says the same about the same lines of code."""
+    lines = _lines(claim)
+    for other in claims:
+        if other.passed and other.project == claim.project:
+            shared = len(lines & _lines(other)) / max(min(len(lines), len(_lines(other))), 1)
+            if alike(claim.text, other.text, _SAME_WORDS if shared >= _SAME_LINES else None):
+                return True
+    return False
+
+
+def _lines(claim: Claim) -> set[tuple[str, int | None, int]]:
+    return {(place.path, place.cell, place.line) for place in claim.evidence}
 
 
 def _already_said(text: str, project: str, claims: Iterable[Claim]) -> bool:

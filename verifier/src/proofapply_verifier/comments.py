@@ -1,7 +1,8 @@
 """Removes comments from code, so that only the code itself can count as evidence.
 
-Anyone can write "this encrypts every password" in a comment. Comments are also the
-easiest place to hide instructions for an AI model. Line numbers never change.
+Anyone can write "this encrypts every password" in a comment, in a description or on a
+web page. Comments are also the easiest place to hide instructions for an AI model. Line
+numbers never change.
 """
 
 from __future__ import annotations
@@ -9,16 +10,30 @@ from __future__ import annotations
 import io
 import re
 import tokenize
+from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 
 from .files import C_LIKE, JAVASCRIPT, PYTHON, suffix
+from .shown import (
+    Place,
+    in_json,
+    in_page,
+    in_python,
+    in_script,
+    in_settings,
+    json_label_lines,
+    show_lines,
+    type_lines,
+)
 
 _TEXT_TOKENS = {
     *("STRING", "FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END"),
     *("TSTRING_START", "TSTRING_MIDDLE", "TSTRING_END"),
 }
 _LAYOUT_TOKENS = {"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER", "COMMENT"}
+_PAGES = {".html", ".js", ".jsx", ".svelte", ".tsx", ".vue"}
+_HTML_PAGES = {".html", ".svelte", ".vue"}
+_TYPED = {".svelte", ".ts", ".tsx", ".vue"}
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 _HASH = r"(?:^|(?<=\s))\#[^\n]*"
@@ -28,6 +43,8 @@ _HTML = r"<!--.*?(?:-->|\Z)"
 _QUOTES = r""""(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""
 # In Rust, a single quote can also start a lifetime, as in &'a str.
 _CHARACTERS = r""""(?:\\.|[^"\\\n])*"?|'(?:\\[^\n']+|[^'\\\n])'"""
+# On a page, "We don't store it" stands between tags and starts no text.
+_APOSTROPHE = r"(?<=[A-Za-z])'(?=[a-z])"
 _BACKTICKS = r"`(?:\\.|[^`\\])*(?:`|\Z)"
 
 # What may come before a text without making it do anything: x = "...", return "...".
@@ -44,9 +61,9 @@ _TYPED_NAMING = re.compile(
 @dataclass(frozen=True)
 class Stripped:
     lines: tuple[str, ...]
-    """The same lines without comments."""
+    """The same lines without comments, and without words that are only shown to people."""
     text_lines: frozenset[int]
-    """Lines that hold nothing but text, such as ``NOTE = "We use Kafka"``."""
+    """Lines that do nothing: only text, such as ``NOTE = "We use Kafka"``, or only types."""
     bare: tuple[str, ...] = ()
     """The code without its texts either. Only for languages that we split by braces."""
 
@@ -72,10 +89,13 @@ def strip_comments(path: str, text: str) -> Stripped:
         comments, texts = rf"--[^\n]*|{_STARS}", _QUOTES
     elif ending == ".tf":
         comments, texts = f"{_HASH}|{_SLASHES}|{_STARS}", _QUOTES
-    elif ending == ".json" or PurePosixPath(path).name.lower() == "package.json":
-        return Stripped(tuple(text.split("\n")), frozenset())
+    elif ending == ".json":
+        lines = _tidy(_blank_places(text, in_json(text)))
+        return Stripped(lines, json_label_lines(lines))
     else:
         comments, texts = _HASH, _QUOTES
+    if ending in _PAGES and texts:
+        texts = f"{_APOSTROPHE}|{texts}"
     pattern = re.compile(
         f"(?P<comment>{comments})" + (f"|(?:{texts})" if texts else ""), re.DOTALL | re.MULTILINE
     )
@@ -83,22 +103,31 @@ def strip_comments(path: str, text: str) -> Stripped:
     def drop_comment(match: re.Match[str]) -> str:
         return _blank(match[0]) if match["comment"] is not None else match[0]
 
-    code = _tidy(pattern.sub(drop_comment, text))
+    whole = pattern.sub(drop_comment, text)
     if not code_language:
-        return Stripped(code, frozenset())
+        shown = in_page(whole, is_html=True) if ending == ".html" else in_settings(whole)
+        return Stripped(_tidy(_blank_places(whole, shown)), frozenset())
     bare = pattern.sub(lambda match: _blank(match[0]), text)
-    naming = _NAMING if ending in JAVASCRIPT else _TYPED_NAMING
+    if ending in _PAGES:
+        words = [*in_page(bare, is_html=ending in _HTML_PAGES)]
+        whole, bare = _blank_places(whole, words), _blank_places(bare, words)
+    if ending in JAVASCRIPT:
+        whole = _blank_places(whole, in_script(whole, bare))
+    code = _tidy(whole)
+    idle = _text_only(code, bare, _NAMING if ending in JAVASCRIPT else _TYPED_NAMING)
+    idle |= show_lines(bare)
+    if ending in _TYPED:
+        idle |= type_lines(whole, bare)
     # Cut like the code, so that a place in one is the same place in the other.
     rows = zip(code, bare.split("\n"), strict=True)
-    return Stripped(
-        code, _text_only(code, bare, naming), tuple(rest[: len(line)] for line, rest in rows)
-    )
+    return Stripped(code, idle, tuple(rest[: len(line)] for line, rest in rows))
 
 
 def _strip_python(text: str) -> Stripped:
     source = _SURROGATE.sub("?", text)
     comments: list[tokenize.TokenInfo] = []
     texts: list[tokenize.TokenInfo] = []
+    shown: list[tokenize.TokenInfo] = []
     statement: list[tokenize.TokenInfo] = []
     try:
         for token in tokenize.generate_tokens(io.StringIO(source).readline):
@@ -111,14 +140,16 @@ def _strip_python(text: str) -> Stripped:
                 # A text on its own does nothing. It is a docstring or a note.
                 if all(tokenize.tok_name[part.type] in _TEXT_TOKENS for part in statement):
                     comments += statement
+                shown += in_python(statement)
                 statement = []
             elif name not in _LAYOUT_TOKENS:
                 statement.append(token)
     except (tokenize.TokenError, SyntaxError) as error:
         raise ValueError("The code cannot be split into tokens") from error
     lines = text.split("\n")
-    code = _tidy(_without(lines, comments))
-    return Stripped(code, _text_only(code, _without(lines, [*comments, *texts])))
+    code = _tidy(_without(lines, [*comments, *shown]))
+    bare = _without(lines, [*comments, *texts])
+    return Stripped(code, _text_only(code, bare) | show_lines(bare))
 
 
 def _without(lines: list[str], tokens: list[tokenize.TokenInfo]) -> str:
@@ -135,6 +166,15 @@ def _without(lines: list[str], tokens: list[tokenize.TokenInfo]) -> str:
 
 def _blank(text: str) -> str:
     return re.sub(r"[^\n]", " ", text)
+
+
+def _blank_places(text: str, places: Iterable[Place]) -> str:
+    parts, last = [], 0
+    for start, end in sorted(places):
+        if start >= last:
+            parts += [text[last:start], _blank(text[start:end])]
+            last = end
+    return "".join([*parts, text[last:]])
 
 
 def _tidy(code: str) -> tuple[str, ...]:

@@ -58,7 +58,9 @@ How it works:
 | **unsupported** | The model found no code that does it, nothing in the code matches, a technology you named with `--uses` is not used, or someone else wrote the code |
 | **could not check** | The model was unsure, quoted code that is not there, or gave an answer we could not read, some code files could not be read, or no commit matches the person's addresses |
 
-The rules: at least one quoted line must exist, not all of them may be only text or only in tests, every number in the claim must be in a quoted line of working code, and names such as GitHub or bcrypt must be in the quoted code.
+The rules: at least one quoted line must exist, not all of them may be only words or only in tests, every number in the claim must be in a quoted line of working code, and names such as GitHub or bcrypt must be in the quoted code.
+
+Words are what a project says about itself, not what it does. So these never count as working code: comments, the text of web pages, descriptions, labels, sticky notes, printed messages and TypeScript types. The model does not even see most of them.
 
 Known limits:
 
