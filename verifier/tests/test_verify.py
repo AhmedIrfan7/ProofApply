@@ -5,13 +5,16 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import BILAL, SARA
 
 import proofapply_verifier
 from proofapply_verifier import (
+    Candidate,
     ClaimReason,
     ClaimResult,
     Limits,
     Repo,
+    Role,
     Verdict,
     build_index,
     verify_claim,
@@ -146,6 +149,41 @@ def test_model_can_turn_a_claim_down(make_repo) -> None:
     assert (result.verdict, result.reason) == (Verdict.UNCHECKED, ClaimReason.UNSURE)
 
 
+class SecondLook(Model):
+    """Says no or unsure to everything until it sees the function called ``last``."""
+
+    def __call__(self, instructions: str, message: str) -> str:
+        self.messages.append(message)
+        found = "retry_last" in message
+        evidence = [{"line": 1, "quote": "return send_last(3)"}] if found else []
+        answer = "supported" if found else self.answer
+        return json.dumps({"explanation": answer, "evidence": evidence, "answer": answer})
+
+
+def test_looks_twice_before_turning_a_claim_down(make_repo) -> None:
+    # The last function matches the claim less well than the ten others.
+    files = {f"a{n}.py": f"def retry_request_{n}():\n    return send({n})\n" for n in range(10)}
+    files["last.py"] = "def retry_last():\n    return send_last(3)\n"
+    model = SecondLook("not_supported")
+    result = verify(make_repo, "Retries a request", model, files)
+    assert result.passed
+    assert [proof.path for proof in result.evidence] == ["last.py"]
+    assert len(model.messages) == 2
+    assert "retry_last" not in model.messages[0]
+    assert "retry_request" not in model.messages[1]
+
+
+def test_never_looks_more_than_twice(make_repo) -> None:
+    files = {f"a{n}.py": f"def retry_request_{n}():\n    return send({n})\n" for n in range(30)}
+    for answer, reason in (
+        ("not_supported", ClaimReason.NO_PROOF),
+        ("unsure", ClaimReason.UNSURE),
+    ):
+        model = SecondLook(answer)
+        assert verify(make_repo, "Retries a request", model, files).reason is reason
+        assert len(model.messages) == 2
+
+
 def test_unread_code_means_we_cannot_rule_a_claim_out(make_repo) -> None:
     files = {"app.py": APP, "old.py": "print 'hello'\n"}
     result = verify(make_repo, "Retries requests", Model("not_supported"), files)
@@ -250,6 +288,70 @@ def test_notebook_evidence_links_to_the_cell(make_repo) -> None:
     assert (proof.cell, proof.line) == (2, 2)
     assert proof.link is not None
     assert "a.ipynb?plain=1#L" in proof.link
+
+
+SENT = "def retry_{0}(x):\n    return send_{0}_again_and_again(x, limit=3)  # {0} retry\n"
+
+
+def check_author(make_repo, person: Candidate, *quotes: str) -> ClaimResult:
+    """Sara wrote one retry function and Bilal the other, in the same file."""
+    builder = make_repo()
+    builder.commit({"a.py": SENT.format("sara")}, email=SARA)
+    builder.commit({"a.py": SENT.format("sara") + SENT.format("bilal")}, email=BILAL)
+    repo = builder.open()
+    return verify_claim(
+        repo, build_index(repo), "Retries", Model("supported", *quotes), candidate=person
+    )
+
+
+def test_someone_elses_code_does_not_prove_your_claim(make_repo) -> None:
+    sara = Candidate(frozenset({SARA}))
+    quote = "send_{}_again_and_again(x, limit=3)"
+    own = check_author(make_repo, sara, quote.format("sara"))
+    assert own.passed
+    assert own.authorship and own.authorship.role is Role.BUILT
+
+    both = check_author(make_repo, sara, quote.format("sara"), quote.format("bilal"))
+    assert both.authorship and (both.authorship.lines, both.authorship.total_lines) == (1, 2)
+
+    # Sara has other commits in this file, so she helped with it but did not build it.
+    other = check_author(make_repo, sara, quote.format("bilal"))
+    assert other.authorship and other.authorship.role is Role.CONTRIBUTED
+
+
+def test_code_in_a_file_you_never_changed_is_not_yours(make_repo) -> None:
+    builder = make_repo()
+    builder.commit({"b.py": "x = 1\n"}, email=SARA)
+    builder.commit({"a.py": SENT.format("bilal")}, email=BILAL)
+    repo = builder.open()
+    for email, verdict, reason in (
+        (SARA, Verdict.UNSUPPORTED, ClaimReason.OTHER_AUTHOR),
+        ("nobody@example.com", Verdict.UNCHECKED, ClaimReason.NOT_IN_HISTORY),
+    ):
+        result = verify_claim(
+            repo,
+            build_index(repo),
+            "Retries",
+            Model("supported", "send_bilal_again_and_again(x, limit=3)"),
+            candidate=Candidate(frozenset({email})),
+            model_is_tested=True,
+        )
+        assert (result.verdict, result.reason) == (verdict, reason)
+        assert not result.passed
+
+
+def test_author_of_a_notebook_line_is_found_despite_its_comment(make_repo) -> None:
+    source = ["import x\n", "forest = x.train()  # retry"]
+    cells = [{"cell_type": "code", "source": source, "outputs": []}]
+    repo = make_repo({"a.ipynb": json.dumps({"cells": cells, "metadata": {}}, indent=1)}).open()
+    result = verify_claim(
+        repo,
+        build_index(repo),
+        "Trains a forest",
+        Model("supported", "forest = x.train()"),
+        candidate=Candidate(frozenset({SARA})),
+    )
+    assert result.authorship and result.authorship.role is Role.BUILT
 
 
 @pytest.mark.parametrize("claim", ["", "  \n", "x" * 501])

@@ -12,7 +12,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
-from .authorship import Candidate, Role
+from .authorship import Authorship, Candidate, Role
 from .chat import LOCAL, Chat, ChatError
 from .check import TechnologyResult, check_technology
 from .gitrepo import GitError, Repo
@@ -28,6 +28,21 @@ def _parser(name: str, description: str, epilog: str | None = None) -> argparse.
     return parser
 
 
+def _add_person(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--email", action="append", default=[], help="an address the candidate commits with"
+    )
+    parser.add_argument(
+        "--github-login", help="also match GitHub's private addresses for this username"
+    )
+
+
+def _person(options: argparse.Namespace) -> Candidate | None:
+    if options.email or options.github_login:
+        return Candidate(frozenset(options.email), options.github_login)
+    return None
+
+
 @contextmanager
 def _opened(address: str, rev: str) -> Iterator[Repo]:
     if "://" not in address:
@@ -40,11 +55,8 @@ def _opened(address: str, rev: str) -> Iterator[Repo]:
 
 def _check(options: argparse.Namespace) -> TechnologyResult:
     find_technology(options.technology)  # Fail before downloading anything.
-    candidate = None
-    if options.email or options.github_login:
-        candidate = Candidate(frozenset(options.email), options.github_login)
     with _opened(options.repository, options.rev) as repo:
-        return check_technology(repo, options.technology, candidate)
+        return check_technology(repo, options.technology, _person(options))
 
 
 def _printable(text: str) -> str:
@@ -52,19 +64,22 @@ def _printable(text: str) -> str:
     return text.encode("unicode_escape").decode("ascii") if not text.isprintable() else text
 
 
+def _describe_author(who: Authorship) -> str:
+    if who.role in (Role.UNKNOWN, Role.NOT_FOUND):
+        return f"Author: {who.role}"
+    return (
+        f"Author: {who.role} ({who.commits} of {who.total_commits} commits,"
+        f" {who.lines} of {who.total_lines} evidence lines)"
+    )
+
+
 def _describe(result: TechnologyResult) -> str:
     lines = [
         f"{result.technology}: {result.verdict.upper()} ({result.reason})",
         f"Commit: {result.commit}",
     ]
-    if result.authorship is not None:
-        who = result.authorship
-        lines.append(f"Author: {who.role}")
-        if who.role not in (Role.UNKNOWN, Role.NOT_FOUND):
-            lines[-1] += (
-                f" ({who.commits} of {who.total_commits} commits,"
-                f" {who.lines} of {who.total_lines} evidence lines)"
-            )
+    if result.authorship:
+        lines.append(_describe_author(result.authorship))
     if result.evidence:
         note = ", all in tests" if result.only_in_tests else ""
         lines.append(f"Evidence: {result.evidence_total} places{note}")
@@ -89,12 +104,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "Technologies: " + ", ".join(known_technologies()),
     )
     parser.add_argument("technology", help='for example "LangGraph"')
-    parser.add_argument(
-        "--email", action="append", default=[], help="an address the candidate commits with"
-    )
-    parser.add_argument(
-        "--github-login", help="also match GitHub's private addresses for this username"
-    )
+    _add_person(parser)
     parser.add_argument("--json", action="store_true", help="print the full result as JSON")
     options = parser.parse_args(arguments)
     try:
@@ -144,6 +154,8 @@ def find(arguments: Sequence[str] | None = None) -> int:
 def _describe_claim(result: ClaimResult) -> str:
     detail = f": {result.detail}" if result.detail else ""
     lines = [f"{result.verdict.upper()} ({result.reason}{detail})", f"Commit: {result.commit}"]
+    if result.authorship:
+        lines.append(_describe_author(result.authorship))
     for proof in result.evidence:
         place = proof.link or f"{_printable(proof.path)}:{proof.line}"
         lines += [f"  {place}", f"    {_printable(proof.text)}"]
@@ -165,6 +177,7 @@ def verify(arguments: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--uses", action="append", default=[], help="a technology that the claim names"
     )
+    _add_person(parser)
     parser.add_argument("--json", action="store_true", help="print the full result as JSON")
     options = parser.parse_args(arguments)
     try:
@@ -173,7 +186,12 @@ def verify(arguments: Sequence[str] | None = None) -> int:
         chat = Chat(options.model, ANSWER_SCHEMA, options.url, os.environ.get("PROOFAPPLY_API_KEY"))
         with _opened(options.repository, options.rev) as repo:
             result = verify_claim(
-                repo, build_index(repo), options.claim, chat, technologies=options.uses
+                repo,
+                build_index(repo),
+                options.claim,
+                chat,
+                technologies=options.uses,
+                candidate=_person(options),
             )
     except (ChatError, GitError, UnknownTechnologyError, ValueError) as error:
         print(f"Error: {_printable(str(error))}", file=sys.stderr)

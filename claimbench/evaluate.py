@@ -31,6 +31,7 @@ from proofapply_verifier.technologies import known_technologies
 from proofapply_verifier.verify import ANSWER_SCHEMA
 
 from claims import Claim, Project, load
+from plain import check_plainly, says_yes
 
 HERE = Path(__file__).resolve().parent
 DEPTHS = (1, 3, 5, 10)
@@ -46,6 +47,10 @@ class Row:
     """Position of the first search result that overlaps the linked code."""
     result: ClaimResult | None = None
     """What the full verifier said, if a model was given."""
+    model_agreed: bool = False
+    """Whether the model alone would have passed it, before the fixed rules."""
+    plain: bool | None = None
+    """What the same model says without our search and rules."""
 
 
 @dataclass
@@ -108,11 +113,20 @@ def find(index: Index, claim: Claim) -> int | None:
     return next((n for n, hit in enumerate(hits, start=1) if shows(hit.piece, claim)), None)
 
 
-def judge(repo: Repo, index: Index, claim: Claim, ask: Ask | None) -> ClaimResult | None:
-    if ask is None or claim.type == "role":
-        return None
+def judge(repo: Repo, index: Index, claim: Claim, ask: Ask) -> tuple[ClaimResult, bool]:
+    """What the full verifier says, and whether the model alone would have said yes."""
+    replies: list[str] = []
+
+    def listen(instructions: str, message: str) -> str:
+        replies.append(ask(instructions, message))
+        return replies[-1]
+
     tools = list(named_technologies(claim.text)) if claim.type == "technology" else []
-    return verify_claim(repo, index, claim.text, ask, technologies=tools)
+    result = verify_claim(repo, index, claim.text, listen, technologies=tools)
+    if not replies:
+        # A fixed rule answered first. Ask anyway, to see what the model would have said.
+        verify_claim(repo, index, claim.text, listen)
+    return result, any(says_yes(reply) for reply in replies)
 
 
 def measure(
@@ -121,19 +135,20 @@ def measure(
     supported: set[str],
     folder: Path,
     ask: Ask | None = None,
+    compare: bool = False,
 ) -> list[Row]:
     repo = open_project(project, folder)
     index = build_index(repo)
-    return [
-        Row(
-            claim,
-            claim.id in supported,
-            check(repo, claim),
-            find(index, claim),
-            judge(repo, index, claim, ask),
-        )
-        for claim in claims
-    ]
+    rows = []
+    for claim in claims:
+        result, agreed, plain = None, False, None
+        if ask and claim.type != "role":
+            result, agreed = judge(repo, index, claim, ask)
+            plain = check_plainly(repo, claim.text, ask) if compare else None
+        rank = find(index, claim)
+        supports = claim.id in supported
+        rows.append(Row(claim, supports, check(repo, claim), rank, result, agreed, plain))
+    return rows
 
 
 def report(rows: list[Row]) -> Iterator[str]:
@@ -179,6 +194,25 @@ def report_verifier(rows: list[Row]) -> Iterator[str]:
             yield f"    {count:>3}  {reason}"
 
 
+def report_comparison(rows: list[Row]) -> Iterator[str]:
+    judged = [row for row in rows if row.result is not None]
+    ways = {
+        "One plain question": [bool(row.plain) for row in judged],
+        "With our code search": [row.model_agreed for row in judged],
+        "With search and rules": [bool(row.result and row.result.passed) for row in judged],
+    }
+    yield ""
+    yield "The same model, asked in three ways"
+    for name, passed in ways.items():
+        pairs = list(zip(judged, passed, strict=True))
+        false = [yes for row, yes in pairs if not row.supported]
+        true = [yes for row, yes in pairs if row.supported]
+        yield (
+            f"  {name:<23}false claims let through {sum(false):>2} of {len(false)},"
+            f" true claims passed {sum(true)} of {len(true)}"
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--labels", type=Path, default=HERE / "labels" / "development.ai.json")
@@ -186,6 +220,9 @@ def main() -> int:
     parser.add_argument("--show-missed", action="store_true")
     parser.add_argument("--model", help="also run the full verifier, for example gemma4:e4b")
     parser.add_argument("--url", default=LOCAL, help="where the model runs")
+    parser.add_argument(
+        "--compare", action="store_true", help="also ask the model without our search and rules"
+    )
     options = parser.parse_args()
 
     dataset = load(HERE / "data" / "development.json")
@@ -202,7 +239,7 @@ def main() -> int:
         mine = [
             claim for claim in dataset.claims if claim.project == project and claim.id in labels
         ]
-        return measure(project, mine, supported, options.copies, ask)
+        return measure(project, mine, supported, options.copies, ask, options.compare)
 
     try:
         with ThreadPoolExecutor(1 if ask else 4) as pool:
@@ -214,6 +251,8 @@ def main() -> int:
     print("\n".join(report(rows)))
     if ask:
         print("\n".join(report_verifier(rows)))
+        if options.compare:
+            print("\n".join(report_comparison(rows)))
         for row in rows:
             if row.result and row.result.passed != row.supported:
                 kind = "Missed" if row.supported else "LET THROUGH"
