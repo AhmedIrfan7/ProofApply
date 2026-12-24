@@ -109,7 +109,7 @@ class ClaimReason(StrEnum):
     UNTESTED_MODEL = "the code seems to support it, but this AI model has not been tested enough"
     NUMBER = "a number in the claim is not in the quoted code"
     NAME = "a name in the claim is not in the quoted code"
-    TEXT_ONLY = "the quoted lines are only words or types, not working code"
+    TEXT_ONLY = "the quoted lines are only words, types or lists of packages, not working code"
     ONLY_TESTS = "the quoted code is only in tests"
     OTHER_AUTHOR = "the history shows that someone else wrote this code"
     NOT_IN_HISTORY = "none of the commits match this person's addresses"
