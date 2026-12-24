@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from pathlib import Path
 
+from proofapply_verifier.index import split_words
 from pydantic import BaseModel, ConfigDict
 
 from .job import Job, Need, known_names
@@ -13,6 +15,11 @@ from .ledger import Claim, Skill, cv_name
 from .profile import Profile
 from .research import Company
 from .write import Draft
+
+_BACHELOR = re.compile(r"(?i:\b(bachelor|undergraduate))|\bB\.?Sc?\b")
+_HIGHER = re.compile(r"(?i:\b(master'?s|ph\.?d|doctorate)\b)|\bM\.?Sc\b|\bMS (?=in\b|degree\b)")
+_DEGREE = re.compile(r"\bdegree\b", re.IGNORECASE)
+_DEGREE_WORDS = set(split_words("bachelor bachelors master masters degree bs bsc ms msc in of"))
 
 
 class NotApprovedError(RuntimeError):
@@ -54,6 +61,7 @@ class Application(BaseModel):
             need
             for need in self.job.needs
             if need.id not in answered
+            and not _is_stated(need, self.profile)
             and not skills.intersection(map(cv_name, known_names(list(need.technologies))))
         )
 
@@ -95,6 +103,24 @@ class Application(BaseModel):
     @classmethod
     def load(cls, path: Path) -> Application:
         return cls.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def _is_stated(need: Need, profile: Profile) -> bool:
+    """Whether the student's own details answer this need, such as a degree or a language."""
+    text = f"{need.quote}. {need.summary}"
+    if any(
+        re.search(rf"(?<!\w){re.escape(skill)}(?!\w)", text, re.IGNORECASE)
+        for skill in profile.other_skills
+    ):
+        return True
+    bachelor, higher = _BACHELOR.search(text), _HIGHER.search(text)
+    if not (bachelor or higher or _DEGREE.search(text)):
+        return False
+    titles = [item.title for item in profile.education]
+    if higher and not bachelor:
+        titles = [title for title in titles if _HIGHER.search(title)]
+    fields = {word for title in titles for word in split_words(title)} - _DEGREE_WORDS
+    return bool(fields.intersection(split_words(text)))
 
 
 def fingerprint(claim: Claim) -> str:

@@ -3,7 +3,16 @@ from __future__ import annotations
 import pytest
 from conftest import BILAL, SARA
 
-from proofapply_verifier import Candidate, Limits, Reason, Repo, Role, Verdict, check_technology
+from proofapply_verifier import (
+    Candidate,
+    Limits,
+    Reason,
+    Repo,
+    Role,
+    Verdict,
+    check_technology,
+    git_commits,
+)
 
 SETUP = "from langgraph.graph import StateGraph\n"
 
@@ -191,3 +200,14 @@ def test_unknown_address_is_not_called_someone_else(make_repo) -> None:
 def test_a_candidate_needs_an_identity() -> None:
     with pytest.raises(ValueError, match="needs"):
         Candidate(frozenset({" "}))
+
+
+def test_uploads_on_the_website_are_not_commits_made_with_git(make_repo) -> None:
+    builder = make_repo({"main.py": "x = 1\n"})
+    builder.commit({"main.py": "x = 2\n"}, email=BILAL)
+    (builder.folder / "main.py").write_text("x = 3\n")
+    builder.run("commit", "-qam", "Add files via upload", committer="noreply@github.com")
+    repo = builder.open()
+    assert git_commits(repo, Candidate(frozenset({SARA}))) == 1
+    assert git_commits(repo, Candidate(frozenset({BILAL}))) == 1
+    assert git_commits(repo, Candidate(github_login="nobody")) == 0

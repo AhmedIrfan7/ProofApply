@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -18,7 +18,7 @@ from .authorship import Authorship, Candidate, Role, Spot, check_authorship
 from .check import Verdict, check_technology
 from .files import CODE, JAVASCRIPT, NOTEBOOK, PYTHON, suffix
 from .gitrepo import Repo
-from .index import NUMBER_WORDS, Hit, Index, Piece, PieceKind, split_words
+from .index import CAMEL, NUMBER_WORDS, Hit, Index, Piece, PieceKind, split_words
 from .redact import redact
 from .technologies import UnknownTechnologyError, find_technology
 
@@ -249,7 +249,7 @@ def verify_claim(
         return review(ClaimReason.ONLY_TESTS)
     if missing := _missing_number(claim, lines):
         return review(ClaimReason.NUMBER, missing)
-    if missing := _missing_name(claim, lines, shown):
+    if missing := _missing_name(claim, lines, shown, index):
         return review(ClaimReason.NAME, missing)
     if not model_is_tested:
         return review(ClaimReason.UNTESTED_MODEL)
@@ -469,8 +469,41 @@ tensorflow terraform tesseract torch vue weaviate websocket whisper xgboost
 # These say what kind of thing is meant, not which one.
 _GENERIC = {
     *("ai", "api", "apis", "cli", "crud", "gui", "http", "id", "ids", "llm", "llms", "ml", "nlp"),
+    "nosql",
     *("rag", "rest", "restful", "sdk", "ui", "url", "urls"),
 }
+# Names that code spells in another way, and packages that show them as well. The patterns
+# need whole words: "sse" is also a part of "assert", and "lora" of "exploration".
+_SPELLINGS = [
+    (re.compile(name, re.IGNORECASE), re.compile(in_code, re.IGNORECASE), packages)
+    for name, in_code, packages in (
+        (
+            r"\bserver[- ]sent events?\b|\bSSE\b",
+            r"event[-_]?stream|eventsource|server[-_ ]?sent|(?<![a-z])sse(?![a-z])",
+            ("sse_starlette",),
+        ),
+        (
+            r"\bJSON web tokens?\b|\bJWTs?\b",
+            r"jwt|json[-_ ]?web[-_ ]?token",
+            ("jose",),
+        ),
+        (r"\bweb ?sockets?\b", r"web[-_ ]?socket", ()),
+        (r"\bpostgres(ql)?\b", r"postgres|psycopg|asyncpg", ()),
+        (r"\bMongo ?DB\b", r"mongo", ()),
+        (r"\b(CORS|cross-origin)\b", r"(?<![a-z])cors", ()),
+        (r"\bdocker compose\b", r"docker[-_ ]?compose|(?<![a-z])compose\.ya?ml", ()),
+        (
+            r"\bhugging ?face\b",
+            r"hugging[-_ ]?face",
+            ("transformers", "peft", "trl", "diffusers"),
+        ),
+        (
+            r"\bQLoRA\b",
+            r"qlora|(?s:(?<![a-z])lora.*(?<!\d)4[-_ ]?bit|(?<!\d)4[-_ ]?bit.*(?<![a-z])lora)",
+            (),
+        ),
+    )
+]
 _SMALL_NAMES = set(_SMALL_NAMES_TEXT.split())
 
 
@@ -505,7 +538,9 @@ def _missing_number(claim: str, lines: Sequence[_Line]) -> str | None:
     )
 
 
-def _missing_name(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> str | None:
+def _missing_name(
+    claim: str, lines: Sequence[_Line], shown: Sequence[_Line], index: Index
+) -> str | None:
     """The first name in the claim, such as GitHub or FAISS, that the quoted code lacks."""
     cited = {id(line.piece): line.piece for line in lines}
     seen = " ".join(
@@ -516,20 +551,42 @@ def _missing_name(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) ->
         ]
     )
     known = _letters(seen)
-    uses = [use for piece in cited.values() for use in piece.uses]
+    # The page of a website does not import React again in every part of the file.
+    paths = {piece.path for piece in cited.values()}
+    uses = {use for piece in index.pieces if piece.path in paths for use in piece.uses}
+    for name, in_code, packages in _SPELLINGS:
+        if in_code.search(seen) or _imports(packages, uses):
+            claim = name.sub(" ", claim)
     return next(
-        (word for word, name in _names(claim) if name not in known and not _is_used(word, uses)),
+        (
+            word
+            for word, name in _names(claim)
+            if not (name in known if len(name) > 3 else _is_short_name_in(word, name, seen))
+            and not _is_used(word, uses)
+        ),
         None,
     )
 
 
-def _is_used(name: str, uses: Sequence[str]) -> bool:
+def _is_short_name_in(word: str, name: str, text: str) -> bool:
+    """Short names are parts of many words: "SSE" of "assert", "GRU" of "congruent"."""
+    if len(name) < 2:  # C, C++, C# and R
+        return word.lower() in re.split(r"[^a-z0-9+#]+", text.lower())
+    runs = re.findall(r"[A-Za-z0-9]+", text)
+    parts = {part for run in runs for part in (run, *CAMEL.findall(run))}
+    return any(part.lower().startswith(name) or part.lower().endswith(name) for part in parts)
+
+
+def _is_used(name: str, uses: Iterable[str]) -> bool:
     """Whether the code imports a technology under another name, as in ``import torch``."""
     try:
         technology = find_technology(name)
     except UnknownTechnologyError:
         return False
-    packages = (*technology.imports, *technology.npm)
+    return _imports((*technology.imports, *technology.npm), uses)
+
+
+def _imports(packages: Iterable[str], uses: Iterable[str]) -> bool:
     return any(
         use == package or use.startswith((f"{package}.", f"{package}/"))
         for use in uses
@@ -561,6 +618,8 @@ def _names(claim: str) -> Iterator[tuple[str, str]]:
         has_capital = any(character.isupper() for character in capitals)
         if word.lower() in _GENERIC or not (has_capital or word.lower() in _SMALL_NAMES):
             continue
+        if len(word) == 1 and claim[: match.start()][-1:].isdigit():
+            continue  # 7B is a size, and sizes have their own check.
         yield word, _letters(re.sub(r"(?<=[A-Z]{2})s$", "", word))
 
 

@@ -380,7 +380,7 @@ def _text_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
 # Words
 
 _RUN = re.compile(r"[^\W\d_]+|\d+(?:\.\d+)?")
-_CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 _DIGIT_GROUP = re.compile(r"(?<=\d)[,_](?=\d{3}(?!\d))")
 _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve"
 NUMBER_WORDS = {word: str(value) for value, word in enumerate(_NUMBERS.split())}
@@ -395,7 +395,7 @@ _COMMON = set(_COMMON_TEXT.split())
 def split_words(text: str) -> Iterator[str]:
     """Words in a comparable form: ``hashPasswords`` gives hashpassword, hash, password."""
     for run in _RUN.findall(_DIGIT_GROUP.sub("", text)):
-        parts = _CAMEL.findall(run) if run.isascii() else []
+        parts = CAMEL.findall(run) if run.isascii() else []
         for part in {run, *parts}:
             word = part.lower()
             if word not in _COMMON:

@@ -115,7 +115,7 @@ def collect(
     tell(f"Looking for technologies in {len(own)} projects")
     skills = find_skills(own, profile.candidate)
     tell(f"Found {len(skills)} uses of known technologies. Looking for claims")
-    claims = investigate(job, own, profile.candidate, ask, judge, budget, tell)
+    claims = investigate(job, own, profile.candidate, ask, judge, budget, tell, skills)
     tell(f"{sum(claim.passed for claim in claims)} of {len(claims)} claims passed")
     return Ledger(
         claims=tuple(claims),

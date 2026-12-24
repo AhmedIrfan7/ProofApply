@@ -154,6 +154,61 @@ def test_technology_with_another_name_in_code(make_repo) -> None:
     assert (result.reason, result.detail) == (ClaimReason.NAME, "TensorFlow")
 
 
+@pytest.mark.parametrize(
+    ("claim", "line", "passes"),
+    [
+        ("Streams users over Server-Sent Events", 'reply("text/event-stream")', True),
+        ("Streams users over Server-Sent Events", 'reply("text/plain")', False),
+        ("Checks users with JSON Web Tokens", "jwt.decode(token)", True),
+        ("Streams users over WebSockets", "websocket.send(users)", True),
+        ("Streams users to MongoDB", "mongoose.save(users)", True),
+        ("Streams users to MongoDB", "store.save(users)", False),
+        ("Checks tokens with QLoRA", "tokens = lora(load_in_4bit=True)", True),
+        ("Checks tokens with QLoRA", "tokens = lora(rank=8)", False),
+        ("Checks tokens with Hugging Face", "tokens = huggingface(token)", True),
+        ("Checks tokens with Hugging Face", "tokens = ctrl(token)", False),
+        ("Checks tokens with QLoRA", "exploration(load_in_4bit=True)", False),
+        ("Streams users with SSE", "assert users.classes", False),
+        ("Streams users with SSE", "sse_users(store)", True),
+    ],
+)
+def test_names_that_code_spells_differently(make_repo, claim: str, line: str, passes: bool) -> None:
+    code = f"def users_streams_checks(token):\n    {line}\n"
+    result = verify(make_repo, claim, Model("supported", line), {"a.py": code})
+    assert (result.reason is ClaimReason.NAME) is not passes
+
+
+@pytest.mark.parametrize(
+    ("claim", "line", "passes"),
+    [
+        ("Loads users with a GRU", "congruent.load(users)", False),
+        ("Loads users with a GRU", "GruModel().load(users)", True),
+        ("Loads users with a GRU", "MyGRUModel().load(users)", True),
+        ("Loads users from SQL", "sqlalchemy.load(users)", True),
+        ("Loads users in C++", "cache.load(users)", False),
+        ("Loads users in R", "return load(users)", False),
+    ],
+)
+def test_short_names_are_not_found_inside_other_words(
+    make_repo, claim: str, line: str, passes: bool
+) -> None:
+    code = f"def load_users(users):\n    {line}\n"
+    result = verify(make_repo, claim, Model("supported", line), {"a.py": code})
+    assert (result.reason is ClaimReason.NAME) is not passes
+
+
+@pytest.mark.parametrize(
+    ("module", "passes"), [("transformers", True), ("sklearn.datasets", False)]
+)
+def test_hugging_face_is_known_by_its_packages(make_repo, module: str, passes: bool) -> None:
+    line = "return load(model)"
+    code = f"from {module} import load\n\ndef load_model(model):\n    {line}\n"
+    result = verify(
+        make_repo, "Loads a model from Hugging Face", Model("supported", line), {"a.py": code}
+    )
+    assert (result.reason is ClaimReason.NAME) is not passes
+
+
 def test_kind_of_thing_is_not_a_name(make_repo) -> None:
     code = "@app.get('/users')\ndef users():\n    return load_users()\n"
     model = Model("supported", "return load_users()")

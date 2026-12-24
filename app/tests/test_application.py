@@ -109,6 +109,31 @@ def test_student_hears_what_the_application_does_not_show(make_project, profile)
     assert [need.id for need in application.reject("C1").gaps] == ["N1", "N3", "N4"]
 
 
+@pytest.mark.parametrize(
+    ("quote", "missing"),
+    [
+        ("Bachelor's degree in Computer Science or a related field", False),
+        ("BS/MS in Computer Science", False),
+        ("Degree in Computer Science, AI or Data Science", False),
+        ("Master's degree in Computer Science", True),
+        ("MS in Computer Science", True),
+        ("PhD in Computer Science", True),
+        ("Bachelor's degree in Mechanical Engineering", True),
+        ("Latency below 20 ms", True),
+        ("Fluent in Urdu", False),
+        ("Knowledge of Java", True),
+    ],
+)
+def test_the_students_own_details_answer_a_need(
+    application: Application, quote: str, missing: bool
+) -> None:
+    need = Need(id="N9", summary="Something", quote=quote, required=True, technologies=())
+    profile = application.profile.model_copy(update={"other_skills": ("Urdu", "JavaScript")})
+    job = application.job.model_copy(update={"needs": (need,)})
+    application = application.model_copy(update={"job": job, "profile": profile})
+    assert bool(application.gaps) is missing
+
+
 def test_an_approval_is_only_for_what_was_shown(application: Application, tmp_path: Path) -> None:
     approved = approve_all(application)
     path = tmp_path / "application.json"
