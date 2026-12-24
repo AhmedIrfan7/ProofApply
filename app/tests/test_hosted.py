@@ -20,7 +20,7 @@ import pytest
 from conftest import LIMIT, POST, SARA, Script, judge
 from fastapi.testclient import TestClient
 from proofapply_verifier.chat import ChatError
-from test_application import script
+from test_application import another, script
 
 from proofapply.flow import collect
 from proofapply.graph import Tools
@@ -32,6 +32,7 @@ from proofapply.hosted.services import OwnKey
 from proofapply.hosted.shelf import RESERVE, HostedShelf, Prices
 from proofapply.hosted.web import Settings, create_hosted_app
 from proofapply.search import Page
+from proofapply.shelf import Work
 
 OWNER = os.environ.get("PROOFAPPLY_TEST_DATABASE", "")
 needs_postgres = pytest.mark.skipif(
@@ -247,7 +248,9 @@ def test_a_student_makes_a_whole_application(make_app, github, owner, addresses)
     client.post(f"/api/applications/{name}/needs", json={"keep": ["N1"]})
     view = wait(client, name)
     assert [claim["text"] for claim in view["claims"]] == [LIMIT]
-    client.post(f"/api/applications/{name}/claims", json={"claims": {"C1": True}})
+    client.post(
+        f"/api/applications/{name}/claims", json={"claims": {"C1": True}, "keep_opening": True}
+    )
     assert wait(client, name)["status"] == "ready"
     cv = client.get(f"/api/applications/{name}/files/cv.pdf")
     assert cv.content.startswith(b"%PDF")
@@ -276,6 +279,7 @@ def test_nobody_reaches_the_work_of_another_student(make_app, github, addresses)
         bilal.post(f"{place}/needs", json={"keep": ["N1"]}),
         bilal.post(f"{place}/claims", json={"claims": {"C1": True}}),
         bilal.post(f"{place}/retry"),
+        bilal.post(f"{place}/rewrite", json={"wish": ""}),
         bilal.post(f"{place}/stage", json={"stage": "offer"}),
         bilal.delete(place),
     ):
@@ -345,7 +349,7 @@ def test_many_clicks_at_once_get_no_more_than_three(database, owner, addresses) 
         shelf = HostedShelf(database, student, PRICES, own_key=False)
         shelf.add(str(number))
         try:
-            shelf.begin(str(number))
+            shelf.begin(str(number), Work.APPLICATION)
         except LimitError:
             return False
         return True
@@ -435,6 +439,74 @@ def test_failures_give_the_application_back(make_app, github, owner, addresses) 
     client.post(f"/api/applications/{name}/retry")
     assert wait(client, name)["status"] == "confirm needs"
     assert free(client) == 2
+
+
+def test_each_free_application_has_two_rewrites(make_app, github, owner, addresses) -> None:
+    model = script(LIMIT)
+
+    class Moody:
+        broken = False
+
+        def __call__(self, *question: Any) -> Any:
+            if self.broken:
+                raise ChatError("The model's server answered with error 500")
+            return model(*question)
+
+    moody = Moody()
+    client = sign_in(make_app(moody)(), github)
+    (code,) = new_invites(addresses[0], 1, SCRAMBLE.invite)
+    client.post("/api/invite", json={"code": code})
+    name = client.post("/api/applications", json=NEW).json()["id"]
+    place = f"/api/applications/{name}"
+    wait(client, name)
+    client.post(f"{place}/needs", json={"keep": ["N1"]})
+    first = wait(client, name)
+    assert first["rewrites_left"] == 2
+
+    moody.broken = True
+    client.post(f"{place}/rewrite", json={"wish": ""})
+    failed = wait(client, name)
+    assert "could not write another version" in failed["progress"]
+    assert failed["draft"] == first["draft"]
+    assert failed["rewrites_left"] == 2  # What did not work costs nothing.
+
+    moody.broken = False
+    for left, helped in ((1, "patients"), (0, "nurses")):
+        model.answers.append(another(f"I am interested in how Acme Labs helps {helped}."))
+        assert client.post(f"{place}/rewrite", json={"wish": "Shorter"}).status_code == 202
+        view = wait(client, name)
+        assert (view["status"], view["rewrites_left"]) == ("review claims", left)
+        assert view["can_rewrite"] is (left > 0)
+    refused = client.post(f"{place}/rewrite", json={"wish": ""})
+    assert refused.status_code == 403
+    assert "used both rewrites" in refused.json()["detail"]
+    assert free(client) == 2
+    reserved = owner.execute("SELECT reserved FROM applications").fetchall()
+    assert [row[0] for row in reserved] == [0]
+
+
+def test_the_database_refuses_a_third_rewrite(database, addresses) -> None:
+    accounts = Accounts(database, SCRAMBLE)
+    accounts.sign_in(visitor(7, "sara"))
+    student = SCRAMBLE.student(7)
+    (code,) = new_invites(addresses[0], 1, SCRAMBLE.invite)
+    accounts.use_invite(student, code)
+    HostedShelf(database, student, PRICES, own_key=False).add("x")
+
+    def click(_: int) -> bool:
+        try:
+            HostedShelf(database, student, PRICES, own_key=False).begin("x", Work.REWRITE)
+        except LimitError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(click, range(8))) == 2
+    with (
+        pytest.raises(psycopg.errors.CheckViolation),
+        database.lend(student) as connection,
+    ):
+        connection.execute("UPDATE applications SET rewrites = 3")
 
 
 def test_free_use_stops_when_the_money_is_used_up(make_app, github, owner, addresses) -> None:
@@ -600,12 +672,12 @@ def test_a_day_has_a_limit(database, addresses) -> None:
     with pytest.raises(LimitError, match="enough for one day"):
         shelf.begin_pictures(1)
     for _ in range(20):
-        shelf.begin("x")
+        shelf.begin("x", Work.APPLICATION)
     with pytest.raises(LimitError, match="enough for one day"):
-        shelf.begin("x")
+        shelf.begin("x", Work.APPLICATION)
     with psycopg.connect(OWNER, autocommit=True) as connection:
         connection.execute("UPDATE days SET today = today - 1")
-    shelf.begin("x")
+    shelf.begin("x", Work.APPLICATION)
     shelf.begin_pictures(24)
 
 

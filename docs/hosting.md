@@ -105,6 +105,7 @@ Each code gives one GitHub account 3 free applications. There are never more tha
 | Limit | Value |
 |---|---|
 | Free applications for one student | 3 |
+| New versions of each free application | 2 |
 | Invite codes | 40 |
 | Money for all free applications together | $10, then only own API keys work |
 | Runs for one student in a day | 20 |

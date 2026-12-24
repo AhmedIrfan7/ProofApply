@@ -18,14 +18,15 @@ from proofapply_verifier.chat import ChatError
 from .apart import Tell
 from .application import Application, NotApprovedError
 from .crew import Crew, NotNowError
-from .flow import MAX_PROJECTS
+from .flow import MAX_PROJECTS, rewrite
 from .graph import Decisions, State, Tools, build_graph
 from .job import MAX_POST, Job
 from .profile import Profile
 from .screenshot import read_screenshots
-from .shelf import Shelf
+from .shelf import Shelf, Work
 from .tracker import Entry, Stage
 
+MAX_WISH = 300
 _EXPECTED = (ChatError, GitError, NotApprovedError, ValueError)
 
 
@@ -119,15 +120,36 @@ class Desk:
         self._run(name, Command(resume=list(needs)))
 
     def decide(
-        self, name: str, decisions: Mapping[str, bool], *, keep_opening: bool = True
+        self, name: str, decisions: Mapping[str, bool], *, keep_opening: bool | None = None
     ) -> None:
-        """Approve or reject claims. Claims that are not named stay undecided."""
+        """Approve or reject claims. What is not named stays undecided."""
         view = self._expect(name, Status.CLAIMS)
         waiting = {claim.id for claim in view.application.undecided} if view.application else set()
-        if not decisions or not set(decisions) <= waiting:
+        if not set(decisions) <= waiting or (not decisions and keep_opening is None):
             raise ValueError("Decide about claims that are still waiting")
         answer: Decisions = {"claims": dict(decisions), "keep_opening": keep_opening}
         self._run(name, Command(resume=answer), asks_model=False)
+
+    def rewrite(self, name: str, wish: str) -> None:
+        """Another version from the same checked claims. If it fails, the last one stays."""
+        view = self.view(name)
+        if view.status not in (Status.CLAIMS, Status.READY) or view.application is None:
+            raise NotNowError(f"There is nothing to write again. Status: {view.status}")
+        if not view.application.usable:
+            raise ValueError("No claims are left to write another version with")
+        application, wish = view.application, " ".join(wish.split())
+        if len(wish) > MAX_WISH:
+            raise ValueError(f"Say what should be different in at most {MAX_WISH} characters")
+        self._crew.hold(name, self._student)
+        try:
+            self._shelf.begin(name, Work.REWRITE)
+        except BaseException:
+            self._crew.let_go(name)
+            raise
+        self._crew.run(name, lambda tell: self._write_again(name, application, wish, tell))
+
+    def rewrites_left(self, name: str) -> int | None:
+        return self._shelf.rewrites_left(name)
 
     def retry(self, name: str) -> None:
         """Go on from the last finished step."""
@@ -179,7 +201,7 @@ class Desk:
                 # Saved before it waits for its turn, so that nothing is lost if we stop now.
                 self._graph.update_state(_config(name), first, as_node=START)
             if asks_model:
-                self._shelf.begin(name)
+                self._shelf.begin(name, Work.APPLICATION)
             self._crew.run(name, lambda tell: self._work(name, given, tell, asks_model))
         except BaseException:
             if first:
@@ -200,7 +222,22 @@ class Desk:
             tell(str(error))
         finally:
             if asks_model:
-                self._shelf.end(name, tools, worked=worked)
+                self._shelf.end(name, Work.APPLICATION, tools, worked=worked)
+
+    def _write_again(self, name: str, application: Application, wish: str, tell: Tell) -> None:
+        tools, worked = None, False
+        try:
+            tell("Writing another version")
+            tools = self._tools(tell)
+            again = rewrite(application, wish, tools.ask).model_dump(mode="json")
+            self._graph.update_state(_config(name), {"application": again}, as_node="write")
+            self._graph.invoke(None, _config(name), context=tools)
+            tell("")
+            worked = True
+        except _EXPECTED as error:
+            tell(f"We could not write another version. {error}")
+        finally:
+            self._shelf.end(name, Work.REWRITE, tools, worked=worked)
 
 
 def _config(name: str) -> RunnableConfig:

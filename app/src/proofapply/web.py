@@ -65,7 +65,13 @@ class Needs(_Body):
 
 class Decisions(_Body):
     claims: dict[str, bool]
-    keep_opening: bool = True
+    keep_opening: bool | None = None
+
+
+class Wish(_Body):
+    """What should be different in another version. May be empty."""
+
+    wish: str = ""
 
 
 class Move(_Body):
@@ -128,6 +134,11 @@ class ApplicationView(BaseModel):
     claims: list[ClaimView]
     """Claims that are in the draft, in order."""
     undecided: list[str]
+    waiting_opening: str
+    """The free sentence of the email, until the student has accepted or refused it."""
+    can_rewrite: bool
+    rewrites_left: int | None
+    """None if there is no limit."""
     turned_down: list[ClaimView]
     """Suggestions that did not pass the check, so the student can see what is missing."""
     left_out: list[str]
@@ -263,7 +274,8 @@ def new_app(
 
     @app.get("/api/applications/{name}")
     def show(desk: TheirDesk, name: uuid.UUID) -> ApplicationView:
-        return _view(desk.view(str(name)))
+        view = desk.view(str(name))
+        return _view(view, desk.rewrites_left(view.id) if view.application else None)
 
     @app.post("/api/applications/{name}/needs", status_code=202)
     def confirm(desk: TheirDesk, name: uuid.UUID, needs: Needs) -> None:
@@ -272,6 +284,10 @@ def new_app(
     @app.post("/api/applications/{name}/claims", status_code=202)
     def decide(desk: TheirDesk, name: uuid.UUID, decisions: Decisions) -> None:
         desk.decide(str(name), decisions.claims, keep_opening=decisions.keep_opening)
+
+    @app.post("/api/applications/{name}/rewrite", status_code=202)
+    def rewrite(desk: TheirDesk, name: uuid.UUID, wish: Wish) -> None:
+        desk.rewrite(str(name), wish.wish)
 
     @app.post("/api/applications/{name}/retry", status_code=202)
     def retry(desk: TheirDesk, name: uuid.UUID) -> None:
@@ -311,7 +327,7 @@ def add_site(app: FastAPI, site: Path | None) -> None:
     app.mount("/", StaticFiles(directory=site, html=True))
 
 
-def _view(view: View) -> ApplicationView:
+def _view(view: View, rewrites_left: int | None) -> ApplicationView:
     application = view.application
     shown = ApplicationView(
         id=view.id,
@@ -320,6 +336,9 @@ def _view(view: View) -> ApplicationView:
         job=view.job,
         claims=[],
         undecided=[],
+        waiting_opening="",
+        can_rewrite=False,
+        rewrites_left=rewrites_left,
         turned_down=[],
         left_out=[],
         gaps=[],
@@ -335,6 +354,8 @@ def _view(view: View) -> ApplicationView:
         update={
             "claims": [ClaimView.of(application.claim(name)) for name in draft.claim_ids],
             "undecided": [claim.id for claim in application.undecided],
+            "waiting_opening": application.waiting_opening,
+            "can_rewrite": bool(application.usable) and rewrites_left != 0,
             "turned_down": [
                 ClaimView.of(claim) for claim in application.claims if not claim.passed
             ],

@@ -12,6 +12,7 @@ from pydantic import TypeAdapter
 
 from ..graph import Tools
 from ..search import Page, Search
+from ..shelf import Work
 from ..tracker import Entry, Stage
 from .accounts import LimitError
 from .database import Connection, Database, one
@@ -19,6 +20,8 @@ from .database import Connection, Database, one
 RUNS_A_DAY = 20
 """An application needs two runs: one to read the job post and one to do the work."""
 PICTURES_A_DAY = 24
+REWRITES = 2
+"""For each free application. The database checks this too."""
 MOST_APPLICATIONS = 100
 RESERVE = 150_000
 """15 cents: more than one run should ever cost. What was not needed goes back after it."""
@@ -88,8 +91,8 @@ class HostedShelf:
         with self._database.lend(self._student) as connection:
             connection.execute("DELETE FROM applications WHERE id = %s", (name,))
 
-    def begin(self, name: str) -> None:
-        """Take one free application and some money before any AI model is asked.
+    def begin(self, name: str, work: Work) -> None:
+        """Take a free application or a rewrite, and some money, before any AI model is asked.
 
         All of it happens in one transaction, so many clicks at once cannot get more.
         """
@@ -99,12 +102,19 @@ class HostedShelf:
                 return
             row = one(
                 connection.execute(
-                    "SELECT own_key, counted FROM applications WHERE id = %s FOR UPDATE", (name,)
+                    "SELECT own_key, counted, rewrites FROM applications WHERE id = %s FOR UPDATE",
+                    (name,),
                 )
             )
             if row["own_key"]:
                 raise LimitError("You started this with your own API key. Enter it again to go on")
-            if not row["counted"]:
+            if work is Work.REWRITE:
+                if row["rewrites"] >= REWRITES:
+                    raise LimitError(f"You have used both rewrites. {_USE_OWN_KEY}")
+                connection.execute(
+                    "UPDATE applications SET rewrites = rewrites + 1 WHERE id = %s", (name,)
+                )
+            elif not row["counted"]:
                 done = connection.execute(
                     "UPDATE invites SET remaining = remaining - 1"
                     " WHERE student = %s AND remaining > 0",
@@ -112,14 +122,14 @@ class HostedShelf:
                 )
                 if not done.rowcount:
                     raise LimitError(f"You have no free applications left. {_USE_OWN_KEY}")
+                connection.execute("UPDATE applications SET counted = true WHERE id = %s", (name,))
             take_money(connection, RESERVE)
             connection.execute(
-                "UPDATE applications SET counted = true, reserved = %s WHERE id = %s",
-                (RESERVE, name),
+                "UPDATE applications SET reserved = %s WHERE id = %s", (RESERVE, name)
             )
 
-    def end(self, name: str, tools: Tools | None, *, worked: bool) -> None:
-        """Give back what was not used, and the free application if it did not work."""
+    def end(self, name: str, work: Work, tools: Tools | None, *, worked: bool) -> None:
+        """Give back the money that was not used, and what we took if it did not work."""
         if self._own_key:
             return
         cost = self._prices.cost(tools) if tools else 0
@@ -129,15 +139,30 @@ class HostedShelf:
             ).fetchone()
             # The student may have deleted everything while we worked. The money was still spent.
             settle(connection, row["reserved"] if row else RESERVE, cost)
-            connection.execute(
-                "UPDATE applications SET reserved = 0, counted = counted AND %s WHERE id = %s",
-                (worked, name),
-            )
-            if row and not worked:
+            connection.execute("UPDATE applications SET reserved = 0 WHERE id = %s", (name,))
+            if worked or not row:
+                return
+            if work is Work.REWRITE:
                 connection.execute(
-                    "UPDATE invites SET remaining = least(remaining + 1, 3) WHERE student = %s",
-                    (self._student,),
+                    "UPDATE applications SET rewrites = rewrites - 1 WHERE id = %s", (name,)
                 )
+                return
+            connection.execute("UPDATE applications SET counted = false WHERE id = %s", (name,))
+            connection.execute(
+                "UPDATE invites SET remaining = least(remaining + 1, 3) WHERE student = %s",
+                (self._student,),
+            )
+
+    def rewrites_left(self, name: str) -> int | None:
+        if self._own_key:
+            return None
+        with self._database.lend(self._student) as connection:
+            row = one(
+                connection.execute(
+                    "SELECT own_key, rewrites FROM applications WHERE id = %s", (name,)
+                )
+            )
+        return None if row["own_key"] else REWRITES - row["rewrites"]
 
     def begin_pictures(self, number: int) -> None:
         """Reading a screenshot also costs money, so it needs a free application in reserve."""

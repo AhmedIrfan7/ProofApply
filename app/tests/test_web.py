@@ -14,7 +14,7 @@ from conftest import LIMIT, POST, Script, judge
 from fastapi.testclient import TestClient
 from langsmith.utils import tracing_is_enabled
 from proofapply_verifier.chat import ChatError
-from test_application import script, text_of
+from test_application import another, script, text_of
 
 from proofapply.flow import collect
 from proofapply.graph import Tools
@@ -42,8 +42,10 @@ class Server:
         def look(job: Job, profile: Profile, _: object, *rest: Any) -> Ledger:
             return collect(job, profile, [project], *rest)
 
+        self.answer = model
+
         def tools(tell: object) -> Tools:
-            return Tools(model, judge, tell, collect=look, search=search)
+            return Tools(self.answer, judge, tell, collect=look, search=search)
 
         self.client = TestClient(create_app(database, tools), base_url="http://127.0.0.1")
 
@@ -83,6 +85,10 @@ def test_application_waits_for_the_student_twice(server: Server) -> None:
     server.post(f"/{name}/claims", {"claims": {"C1": True}})
     assert server.wait(name)["undecided"] == ["C2"]
     server.post(f"/{name}/claims", {"claims": {"C2": False}})
+    view = server.wait(name)
+    assert (view["status"], view["undecided"]) == ("review claims", [])
+    assert view["waiting_opening"] == view["draft"]["opening"]
+    server.post(f"/{name}/claims", {"claims": {}, "keep_opening": True})
     view = server.wait(name)
     assert view["status"] == "ready"
     assert LIMIT in view["draft"]["email"]
@@ -344,6 +350,57 @@ def test_student_decides_about_the_opening(server: Server, keep: bool) -> None:
     assert opening
     server.post(f"/{name}/claims", {"claims": {"C1": True, "C2": True}, "keep_opening": keep})
     assert (opening in server.wait(name)["draft"]["email"]) is keep
+
+
+def test_another_version_after_the_first_is_ready(make_project, tmp_path: Path) -> None:
+    opening = "I am interested in how Acme Labs serves its users."
+    model = script(LIMIT, "Raises an error for too many requests.")
+    server = Server(tmp_path / "work.db", make_project(), model)
+    with server.client:
+        name = server.post("", NEW).json()["id"]
+        assert server.wait(name)["can_rewrite"] is False
+        assert server.post(f"/{name}/rewrite", {"wish": ""}).status_code == 409
+        server.post(f"/{name}/needs", {"keep": ["N1"]})
+        server.wait(name)
+        decisions = {"claims": {"C1": True, "C2": False}, "keep_opening": True}
+        server.post(f"/{name}/claims", decisions)
+        view = server.wait(name)
+        assert (view["status"], view["can_rewrite"], view["rewrites_left"]) == ("ready", True, None)
+
+        assert server.post(f"/{name}/rewrite", {"wish": "x" * 301}).status_code == 422
+        model.answers.append(another(opening, "C1", "C2"))
+        assert server.post(f"/{name}/rewrite", {"wish": "Shorter"}).status_code == 202
+        view = server.wait(name)
+        assert (view["status"], view["undecided"]) == ("review claims", [])
+        assert view["waiting_opening"] == opening
+        # Nothing can be downloaded until the student has seen the new sentence.
+        assert server.client.get(f"/api/applications/{name}/files/email.txt").status_code == 409
+        server.post(f"/{name}/claims", {"claims": {}, "keep_opening": True})
+        view = server.wait(name)
+        assert view["status"] == "ready"
+        assert opening in view["draft"]["email"]
+        assert "too many" not in view["draft"]["email"]
+
+
+def test_a_failed_rewrite_keeps_the_last_version(make_project, tmp_path: Path) -> None:
+    model = script(LIMIT)
+    server = Server(tmp_path / "work.db", make_project(), model)
+    with server.client:
+        name = server.post("", NEW).json()["id"]
+        server.wait(name)
+        server.post(f"/{name}/needs", {"keep": ["N1"]})
+        server.wait(name)
+        server.post(f"/{name}/claims", {"claims": {"C1": True}, "keep_opening": True})
+        ready = server.wait(name)
+
+        def broken(*_: object) -> Any:
+            raise ChatError("Could not reach the model")
+
+        server.answer = broken
+        server.post(f"/{name}/rewrite", {"wish": ""})
+        view = server.wait(name)
+        assert (view["status"], view["draft"]) == ("ready", ready["draft"])
+        assert view["progress"] == ("We could not write another version. Could not reach the model")
 
 
 def test_broken_search_does_not_stop_the_application(make_project, tmp_path: Path) -> None:

@@ -5,7 +5,7 @@ from proofapply_verifier import Role, Verdict
 from proofapply.job import Job, Need
 from proofapply.ledger import Claim, Ledger, Place, Skill
 from proofapply.research import Company, Fact
-from proofapply.write import says_nothing_about_the_student, write
+from proofapply.write import Before, Draft, says_nothing_about_the_student, write
 
 JOB = Job(title="AI Engineer", company="Acme Labs", needs=())
 
@@ -32,7 +32,12 @@ SKILL = Skill(
 
 
 def plan(**changes: object) -> dict[str, object]:
-    return {"projects": [], "skills": [], "email_claims": [], "opening": ""} | changes
+    return {
+        "projects": [],
+        "skills": [],
+        "email_claims": [],
+        "opening": "Tools for clinics matter to patients.",
+    } | changes
 
 
 def test_writer_can_only_choose_checked_claims() -> None:
@@ -41,7 +46,8 @@ def test_writer_can_only_choose_checked_claims() -> None:
     )
     draft = write(
         JOB,
-        ledger,
+        ledger.usable,
+        ledger.skills,
         Company(),
         Script(
             plan(
@@ -63,7 +69,13 @@ def test_writer_can_only_choose_checked_claims() -> None:
 
 def test_useless_choice_falls_back_to_the_claims_in_order() -> None:
     ledger = Ledger(claims=[claim(f"C{n}") for n in range(1, 9)])
-    draft = write(JOB, ledger, Company(), Script(plan(opening="I have 5 years of experience.")))
+    draft = write(
+        JOB,
+        ledger.usable,
+        ledger.skills,
+        Company(),
+        Script(plan(opening="I have 5 years of experience."), {"opening": "I am an expert."}),
+    )
     assert draft.claim_ids == ("C1", "C2", "C3", "C4", "C5", "C6")
     assert draft.email_claims == ("C1", "C2", "C3")
     assert draft.opening == ""
@@ -84,23 +96,34 @@ def test_checked_claims_fill_the_needs_that_the_model_forgot() -> None:
     ]
     choice = plan(projects=[{"project": "sara/demo", "claims": ["C1"]}])
     job = JOB.model_copy(update={"needs": tuple(needs)})
-    draft = write(job, Ledger(claims=claims), Company(), Script(choice))
+    draft = write(job, Ledger(claims=claims).usable, [], Company(), Script(choice))
     assert {item.project: item.claims for item in draft.projects} == {
         "sara/demo": ("C1", "C4"),
         "sara/two": ("C6",),
     }
 
 
+def test_a_wish_is_stronger_than_unanswered_needs() -> None:
+    need = Need(id="N1", summary="x", quote="x", required=True, technologies=())
+    job = JOB.model_copy(update={"needs": (need,)})
+    claims = [claim("C1"), claim("C2", needs="N1")]
+    choice = plan(projects=[{"project": "sara/demo", "claims": ["C1"]}])
+    last = Draft(projects=(), skills=(), email_claims=(), opening="")
+    for wish, expected in (("", ("C1", "C2")), ("Shorter", ("C1",))):
+        draft = write(job, claims, [], Company(), Script(choice), Before(last, wish=wish))
+        assert draft.claim_ids == expected
+
+
 def test_nothing_to_choose_from_asks_no_model() -> None:
     draft = write(
-        JOB, Ledger(claims=[claim("C1", passed=False)], skills=[SKILL]), Company(), Script()
+        JOB, Ledger(claims=[claim("C1", passed=False)]).usable, [SKILL], Company(), Script()
     )
     assert (draft.claim_ids, draft.skills) == ((), ("FastAPI",))
 
 
 def test_dropping_claims_removes_empty_projects() -> None:
     ledger = Ledger(claims=[claim("C1"), claim("C2", "sara/two")])
-    draft = write(JOB, ledger, Company(), Script(plan())).without(["C2"])
+    draft = write(JOB, ledger.usable, ledger.skills, Company(), Script(plan())).without(["C2"])
     assert [item.project for item in draft.projects] == ["sara/demo"]
     assert draft.email_claims == ("C1",)
 
@@ -140,13 +163,26 @@ def test_opening_may_use_names_that_we_found_out_about_the_company() -> None:
     assert says_nothing_about_the_student(sentence, JOB, Company(facts=(fact,)))
 
 
+def test_the_model_gets_a_second_chance_for_the_opening() -> None:
+    good = "I am interested in how Acme Labs helps clinics."
+    model = Script(plan(opening="I built agents."), {"opening": good})
+    draft = write(JOB, [claim("C1")], [], Company(), model)
+    assert draft.opening == good
+    assert "This one cannot be used: I built agents." in model.messages[1]
+
+
+def test_opening_may_use_words_of_the_post() -> None:
+    sentence = "I am interested in how Acme Labs keeps its APIs fast."
+    need = Need(id="N1", summary="x", quote="Build APIs", required=True, technologies=())
+    assert not says_nothing_about_the_student(sentence, JOB)
+    assert says_nothing_about_the_student(sentence, JOB.model_copy(update={"needs": (need,)}))
+
+
 def test_skills_that_the_post_names_come_first() -> None:
     skills = [
         SKILL.model_copy(update={"technology": name}) for name in ("Python", "React", "Redis")
     ]
     need = Need(id="N1", summary="Caching", quote="x", required=True, technologies=("redis",))
     job = Job(title="Engineer", company="Acme", needs=(need,))
-    draft = write(
-        job, Ledger(claims=[claim("C1")], skills=skills), Company(), Script(plan(skills=["React"]))
-    )
+    draft = write(job, [claim("C1")], skills, Company(), Script(plan(skills=["React"])))
     assert draft.skills == ("Redis", "React", "Python")

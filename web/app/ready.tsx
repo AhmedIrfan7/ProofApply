@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { type Application, fileUrl } from "./api";
+import { type Application, fileUrl, rewrite } from "./api";
 import { NotUsed, SafeLink } from "./claims";
 import { Company } from "./company";
+import type { Act } from "./page";
 
-export function Ready({ application }: { application: Application }) {
+export function Ready({ application, act }: { application: Application; act: Act }) {
   const draft = application.draft;
   if (!draft) return null;
   return (
@@ -24,6 +25,7 @@ export function Ready({ application }: { application: Application }) {
       </p>
       <CopyText title="Email" text={draft.email} />
       <CopyText title="LinkedIn message" text={draft.linkedin} />
+      <Rewrite application={application} act={act} />
       {draft.skills.length > 0 && (
         <>
           <h2>Skills found in your code</h2>
@@ -62,6 +64,57 @@ export function Ready({ application }: { application: Application }) {
         <a href="#">Start another application</a>
       </p>
     </section>
+  );
+}
+
+function Rewrite({ application, act }: { application: Application; act: Act }) {
+  const [wish, setWish] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { can_rewrite: possible, progress: problem, rewrites_left: left } = application;
+  return (
+    <>
+      <h2>Not happy with it?</h2>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+      {possible ? (
+        <form
+          className="rewrite"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setBusy(true);
+            await act(() => rewrite(application.id, wish));
+            setBusy(false);
+          }}
+        >
+          <p>
+            Another version chooses again from the claims that passed the check, and starts the
+            email differently. It replaces this version. Claims that you turned down stay out.
+          </p>
+          <label>
+            What should be different? <span className="quiet">You can leave this empty</span>
+            <input
+              value={wish}
+              maxLength={300}
+              placeholder="More about APIs, less about training models"
+              onChange={(event) => setWish(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="secondary" disabled={busy}>
+            Write another version
+          </button>
+          {left !== null && <span className="quiet"> {left} of 2 left</span>}
+        </form>
+      ) : (
+        <p>
+          {left === 0
+            ? "You have used both rewrites of this application."
+            : "No claims are left to write another version with."}
+        </p>
+      )}
+    </>
   );
 }
 

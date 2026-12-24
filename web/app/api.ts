@@ -36,6 +36,11 @@ export type Application = {
   job: { title: string; company: string; needs: Need[] } | null;
   claims: Claim[];
   undecided: string[];
+  /** The sentence that an AI model wrote freely, until the student has answered. */
+  waiting_opening: string;
+  can_rewrite: boolean;
+  /** Null if there is no limit. */
+  rewrites_left: number | null;
   turned_down: Claim[];
   left_out: string[];
   gaps: Need[];
@@ -131,7 +136,7 @@ async function send<T>(address: string, body?: unknown, method = "POST"): Promis
 
 /** The key goes along only where an AI model is asked. */
 function keyHeaders(address: string): Record<string, string> {
-  if (!ownKey || !/(applications|needs|retry|screenshots)$/.test(address)) return {};
+  if (!ownKey || !/(applications|needs|retry|rewrite|screenshots)$/.test(address)) return {};
   return { "X-Service": ownKey.service, "X-Model": ownKey.model, "X-Own-Key": ownKey.key };
 }
 
@@ -164,7 +169,12 @@ export const show = (id: string) => call<Application>(`/${id}`);
 export const start = (post: string, profile: Profile, repositories: string[]) =>
   call<{ id: string }>("", { post, profile, repositories });
 export const keepNeeds = (id: string, keep: string[]) => call<null>(`/${id}/needs`, { keep });
-export const decide = (id: string, claims: Record<string, boolean>, keepOpening: boolean) =>
+export const decide = (
+  id: string,
+  claims: Record<string, boolean>,
+  keepOpening: boolean | null,
+) =>
   call<null>(`/${id}/claims`, { claims, keep_opening: keepOpening });
 export const retry = (id: string) => call<null>(`/${id}/retry`, {});
+export const rewrite = (id: string, wish: string) => call<null>(`/${id}/rewrite`, { wish });
 export const fileUrl = (id: string, name: string) => `${BASE}/${id}/files/${name}`;

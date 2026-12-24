@@ -34,6 +34,7 @@ export function Welcome({ failed }: { failed: boolean }) {
 
 export function Account({ me, changed }: { me: Student; changed: () => Promise<void> }) {
   const [own, setOwn] = useState<OwnKey | null>(null);
+  const [open, setOpen] = useState(me.free === 0);
   const [error, setError] = useState("");
 
   const act = async (work: () => Promise<unknown>) => {
@@ -48,6 +49,7 @@ export function Account({ me, changed }: { me: Student; changed: () => Promise<v
   const use = (key: OwnKey | null) => {
     setOwnKey(key);
     setOwn(key);
+    setOpen(false);
   };
 
   return (
@@ -76,8 +78,9 @@ export function Account({ me, changed }: { me: Student; changed: () => Promise<v
           {error}
         </p>
       )}
-      <details open={me.free === 0 && !own}>
-        <summary>Your own API key</summary>
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary>Your key and account</summary>
+        <h2>Your own API key</h2>
         {own ? (
           <button type="button" className="secondary" onClick={() => use(null)}>
             Forget the key
@@ -85,9 +88,7 @@ export function Account({ me, changed }: { me: Student; changed: () => Promise<v
         ) : (
           <KeyForm services={me.services} use={use} />
         )}
-      </details>
-      <details>
-        <summary>Sign out or delete</summary>
+        <h2>Your account</h2>
         <div className="answers">
           <button
             type="button"
