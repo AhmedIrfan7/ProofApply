@@ -8,6 +8,15 @@ export type Need = {
   technologies: string[];
 };
 
+export type Answer = {
+  need: Need;
+  claims: string[];
+  /** Technologies that were found in the code. */
+  skills: string[];
+  /** Whether it is in the student's own details. */
+  stated: boolean;
+};
+
 export type Passage = { where: string; text: string; link: string | null };
 
 export type Claim = {
@@ -46,7 +55,8 @@ export type Application = {
   rewrites_left: number | null;
   turned_down: Claim[];
   left_out: string[];
-  gaps: Need[];
+  /** What shows each need of the job. */
+  answers: Answer[];
   company: { facts: Fact[]; note: string } | null;
   draft: {
     projects: { project: string; claims: string[] }[];

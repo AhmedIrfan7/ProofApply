@@ -47,7 +47,9 @@ _JSON_LABEL = re.compile(
 _JSON_NAMING = re.compile(r'"(?:description|name|node|notes|title)"\s*:')
 
 _PYTHON_QUOTES = re.compile(r"""[A-Za-z]*(\"{3}|'{3}|"|')""")
-_PYTHON_SHOWS = {"caption", "markdown", "subheader"}
+_PYTHON_SHOWS = {"add_heading", "add_paragraph", "caption", "markdown", "subheader"}
+_PYTHON_SHOWS_ALONE = {"Paragraph"}
+"""Called without anything before it. Paragraph writes into a PDF."""
 _PYTHON_TOOLKITS = {"gr", "gradio", "st", "streamlit"}
 _TOOLKIT_SHOWS = {
     *("HTML", "Markdown", "caption", "error", "header", "html", "info", "markdown", "subheader"),
@@ -169,9 +171,11 @@ def _is_described(tokens: Sequence[tokenize.TokenInfo], number: int) -> bool:
 
 
 def _shows(tokens: Sequence[tokenize.TokenInfo], number: int) -> bool:
+    method = tokens[number - 1].string if number else ""
+    if method in _PYTHON_SHOWS_ALONE:
+        return True
     if number < 3 or tokens[number - 2].string != ".":
         return False
-    method = tokens[number - 1].string
     if method in _PYTHON_SHOWS:
         return True
     return method in _TOOLKIT_SHOWS and tokens[number - 3].string in _PYTHON_TOOLKITS

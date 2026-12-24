@@ -21,13 +21,13 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field, StringConstraint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .apart import Tell
-from .application import NotApprovedError
+from .application import Answer, NotApprovedError
 from .crew import Crew, NotNowError
 from .desk import Desk, Status, View
 from .door import Door
 from .export import email, export, linkedin
 from .graph import Tools
-from .job import Job, Need
+from .job import Job
 from .ledger import Claim, Skill, passages
 from .profile import Profile
 from .questions import ask_about
@@ -147,7 +147,8 @@ class ApplicationView(BaseModel):
     turned_down: list[ClaimView]
     """Suggestions that did not pass the check, so the student can see what is missing."""
     left_out: list[str]
-    gaps: list[Need]
+    answers: list[Answer]
+    """What shows each need of the job."""
     company: Company | None
     draft: DraftView | None
 
@@ -346,7 +347,7 @@ def _view(view: View, rewrites_left: int | None) -> ApplicationView:
         rewrites_left=rewrites_left,
         turned_down=[],
         left_out=[],
-        gaps=[],
+        answers=[],
         company=None,
         draft=None,
     )
@@ -367,7 +368,7 @@ def _view(view: View, rewrites_left: int | None) -> ApplicationView:
                 ClaimView.of(claim) for claim in application.claims if not claim.passed
             ],
             "left_out": list(application.left_out),
-            "gaps": list(application.gaps),
+            "answers": list(application.answers),
             "company": application.company,
             "draft": DraftView(
                 projects=[

@@ -19,6 +19,7 @@ from .ask import AskModel, ChatModel
 from .investigate import Budget, investigate
 from .job import Job, read_job
 from .ledger import Ledger, Project, find_period, find_skills
+from .needs import match_needs
 from .profile import Profile
 from .research import Company, research
 from .search import Search
@@ -178,16 +179,18 @@ def compose(
     job: Job, profile: Profile, ledger: Ledger, company: Company, ask: AskModel
 ) -> Application:
     """Choose the best claims. This step never sees code or the web."""
+    claims = match_needs(job, ledger.claims, ask)
+    usable = [claim for claim in claims if claim.passed]
     return Application(
         job=job,
         profile=profile,
         company=company,
-        claims=ledger.claims,
+        claims=claims,
         skills=ledger.skills,
         links=ledger.links,
         periods=ledger.periods,
         left_out=ledger.left_out,
-        draft=write(job, ledger.usable, ledger.skills, company, ask),
+        draft=write(job, usable, ledger.skills, company, ask),
         approved_opening="",
     )
 

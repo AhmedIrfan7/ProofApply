@@ -107,6 +107,7 @@ Give `--repo` up to 8 times.
 | Find claims | An AI agent | Search your code and suggest claims. It cannot browse the web |
 | Check claims | The [verifier](../verifier/README.md) | Turn claims down, with fixed rules after the AI model |
 | Read about the company | An AI agent | Search the web, at most 4 times. It never sees your details or your code |
+| Match claims to needs | One AI call | Say which claim shows which need. You see every match |
 | Choose claims | One AI call | Pick from claims that passed. It cannot write or change one |
 | Approve | You | Say yes or no to every claim |
 | Export | Fixed rules | Write the files, only if you approved every claim in them |
@@ -119,7 +120,7 @@ Give `--repo` up to 8 times.
 - **One sentence is written freely:** the opening of the email. It may only talk about the job and the company. If it mentions you, a number or a technology, the model gets one more try, and then it is left out. You decide whether to keep it, and nothing is exported before you have.
 - **Facts about the company keep their source.** Each one comes with a link and the exact words it is based on. Fixed rules check that these words are on the page and that the fact adds no name or number to them. Companies can share a name, so open the links.
 - **You can prepare for the interview.** Under each claim you see questions that an interviewer could ask. Fixed rules choose them.
-- **You see the gaps.** After the draft, the app lists what the job asks for that your application does not show.
+- **You see the gaps.** The app lists what the job asks for that your application does not show, and what shows the rest.
 - **Nothing is sent.** You copy the texts yourself.
 - Copies of your repositories are deleted when the draft is ready.
 - **Projects are read in a separate process** with limits on memory and time, so a file made to break the reader cannot stop the app. This is for the website. Windows has no such limits, and macOS ignores the one for memory.

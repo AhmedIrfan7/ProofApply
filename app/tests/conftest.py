@@ -33,6 +33,7 @@ def limit_requests(user, counts):
 LIMIT = "Limits each user to 10 requests."
 NO_NEWS = {"same_company": [], "facts": [], "searches": [], "finished": True}
 """What the company researcher says when it finds nothing."""
+MATCHES = {"matches": [{"need": "N1", "claims": ["C1", "C2"]}]}
 
 
 class Script:
@@ -55,8 +56,9 @@ class Script:
             if set(answer) == set(shape.model_fields):
                 self.answers.remove(answer)
                 return shape.model_validate_json(json.dumps(answer))
-        if set(shape.model_fields) == set(NO_NEWS):
-            return shape.model_validate_json(json.dumps(NO_NEWS))
+        for usual in (NO_NEWS, MATCHES):
+            if set(shape.model_fields) == set(usual):
+                return shape.model_validate_json(json.dumps(usual))
         raise AssertionError(f"No answer prepared for {shape}")
 
 

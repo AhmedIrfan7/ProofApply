@@ -26,6 +26,24 @@ class NotApprovedError(RuntimeError):
     """The student has not decided about every claim yet."""
 
 
+class Answer(BaseModel):
+    """What shows one need of the job, if anything does."""
+
+    model_config = ConfigDict(frozen=True)
+
+    need: Need
+    claims: tuple[str, ...]
+    """Ids of claims in the draft."""
+    skills: tuple[str, ...]
+    """Technologies that fixed rules found in the code."""
+    stated: bool
+    """Whether it is in the student's own details, such as a degree or a language."""
+
+    @property
+    def is_shown(self) -> bool:
+        return bool(self.claims or self.skills or self.stated)
+
+
 class Application(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -73,17 +91,28 @@ class Application(BaseModel):
         )
 
     @property
-    def gaps(self) -> tuple[Need, ...]:
-        """What the job asks for and this application does not show. Only for the student."""
-        answered = {need for name in self.draft.claim_ids for need in self.claim(name).needs}
+    def answers(self) -> tuple[Answer, ...]:
+        """What shows each need of the job. Only for the student."""
+        claims = [self.claim(name) for name in self.draft.claim_ids]
         skills = {skill.technology for skill in self.skills}
         return tuple(
-            need
+            Answer(
+                need=need,
+                claims=tuple(claim.id for claim in claims if need.id in claim.needs),
+                skills=tuple(
+                    name
+                    for name in map(cv_name, known_names(list(need.technologies)))
+                    if name in skills
+                ),
+                stated=_is_stated(need, self.profile),
+            )
             for need in self.job.needs
-            if need.id not in answered
-            and not _is_stated(need, self.profile)
-            and not skills.intersection(map(cv_name, known_names(list(need.technologies))))
         )
+
+    @property
+    def gaps(self) -> tuple[Need, ...]:
+        """What the job asks for and this application does not show."""
+        return tuple(answer.need for answer in self.answers if not answer.is_shown)
 
     def approve(self, name: str) -> Application:
         claim = self.claim(name)

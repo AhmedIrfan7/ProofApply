@@ -55,6 +55,11 @@ a {
   color: var(--accent);
 }
 
+h3 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+
 .quiet,
 small {
   color: var(--quiet);
