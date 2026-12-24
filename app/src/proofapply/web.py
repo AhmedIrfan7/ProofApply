@@ -24,6 +24,7 @@ from .graph import Tools
 from .job import Job, Need
 from .ledger import Claim, Skill
 from .profile import Profile
+from .research import Company
 from .tracker import Stage
 from .write import DraftProject
 
@@ -52,6 +53,7 @@ class Needs(_Body):
 
 class Decisions(_Body):
     claims: dict[str, bool]
+    keep_opening: bool = True
 
 
 class Move(_Body):
@@ -72,6 +74,7 @@ class Summary(BaseModel):
 class DraftView(BaseModel):
     projects: list[DraftProject]
     skills: list[Skill]
+    opening: str
     email: str
     linkedin: str
 
@@ -88,6 +91,7 @@ class ApplicationView(BaseModel):
     """Suggestions that did not pass the check, so the student can see what is missing."""
     left_out: list[str]
     gaps: list[Need]
+    company: Company | None
     draft: DraftView | None
 
 
@@ -175,7 +179,7 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
 
     @app.post("/api/applications/{name}/claims", status_code=202)
     def decide(name: uuid.UUID, decisions: Decisions) -> None:
-        desk.decide(str(name), decisions.claims)
+        desk.decide(str(name), decisions.claims, keep_opening=decisions.keep_opening)
 
     @app.post("/api/applications/{name}/retry", status_code=202)
     def retry(name: uuid.UUID) -> None:
@@ -212,6 +216,7 @@ def _view(view: View) -> ApplicationView:
         turned_down=[],
         left_out=[],
         gaps=[],
+        company=None,
         draft=None,
     )
     if application is None:
@@ -226,12 +231,14 @@ def _view(view: View) -> ApplicationView:
             "turned_down": [claim for claim in application.claims if not claim.passed],
             "left_out": list(application.left_out),
             "gaps": list(application.gaps),
+            "company": application.company,
             "draft": DraftView(
                 projects=[
                     DraftProject(project=item.project, claims=item.claims)
                     for item in draft.projects
                 ],
                 skills=[skills[name] for name in draft.skills],
+                opening=draft.opening,
                 email=email(application) if ready else "",
                 linkedin=linkedin(application) if ready else "",
             ),

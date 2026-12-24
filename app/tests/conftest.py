@@ -31,10 +31,15 @@ def limit_requests(user, counts):
         raise ValueError("too many requests")
 """
 LIMIT = "Limits each user to 10 requests."
+NO_NEWS = {"same_company": [], "facts": [], "searches": [], "finished": True}
+"""What the company researcher says when it finds nothing."""
 
 
 class Script:
-    """Stands in for an AI model and gives prepared answers, one for each question."""
+    """Stands in for an AI model and gives prepared answers, one for each question.
+
+    Two steps can ask at the same time, so each question gets the first answer that fits.
+    """
 
     def __init__(self, *answers: Mapping[str, Any]) -> None:
         self.answers = list(answers)
@@ -42,7 +47,13 @@ class Script:
 
     def __call__[T: Reply](self, instructions: str, message: str, shape: type[T]) -> T:
         self.messages.append(message)
-        return shape.model_validate_json(json.dumps(self.answers.pop(0)))
+        for answer in self.answers:
+            if set(answer) == set(shape.model_fields):
+                self.answers.remove(answer)
+                return shape.model_validate_json(json.dumps(answer))
+        if set(shape.model_fields) == set(NO_NEWS):
+            return shape.model_validate_json(json.dumps(NO_NEWS))
+        raise AssertionError(f"No answer prepared for {shape}")
 
 
 def judge(_: str, message: str) -> str:

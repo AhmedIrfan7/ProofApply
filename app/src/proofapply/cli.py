@@ -17,12 +17,14 @@ from .ask import ChatModel
 from .export import export
 from .flow import open_projects, prepare
 from .profile import load_profile
+from .search import Search, Tavily
 
 _STATE = "application.json"
 _SITE = Path(__file__).resolve().parents[3] / "web" / "out"
 _KEYS = (
     "For a paid service, put its key in PROOFAPPLY_API_KEY, and the judge's key in"
     " PROOFAPPLY_JUDGE_API_KEY. Parts of your code are then sent to that service."
+    " With a key from tavily.com in TAVILY_API_KEY, it also reads about the company on the web."
 )
 
 
@@ -84,12 +86,19 @@ def _draft(options: argparse.Namespace) -> None:
     print("Copying the projects", flush=True)
     with open_projects(options.repo) as projects:
         application = prepare(
-            post, profile, projects, ask, judge, tell=lambda text: print(text, flush=True)
+            post,
+            profile,
+            projects,
+            ask,
+            judge,
+            tell=lambda text: print(text, flush=True),
+            search=_search(),
         )
     options.out.mkdir(parents=True, exist_ok=True)
     application.save(options.out / _STATE)
     for name in application.left_out:
         print(f"Left out, because no commit in it is yours: {name}")
+    _print_company(application)
     _print_gaps(application)
     print(
         f"Tokens: {ask.tokens_in + judge.tokens_in} in, {ask.tokens_out + judge.tokens_out} out\n"
@@ -111,6 +120,11 @@ def _models(options: argparse.Namespace) -> tuple[ChatModel, Chat]:
     )
 
 
+def _search() -> Search | None:
+    key = os.environ.get("TAVILY_API_KEY")
+    return Tavily(key) if key else None
+
+
 def _serve(options: argparse.Namespace) -> None:
     # Loaded here, so that the other commands start quickly.
     import uvicorn
@@ -121,7 +135,9 @@ def _serve(options: argparse.Namespace) -> None:
     if not (options.site / "index.html").is_file():
         raise ValueError(f"No website in {options.site}. Build it first: see web/README.md")
     _models(options)  # Fail now if an address is wrong.
-    app = create_app(options.data, lambda tell: Tools(*_models(options), tell), options.site)
+    app = create_app(
+        options.data, lambda tell: Tools(*_models(options), tell, search=_search()), options.site
+    )
     print(f"Open http://127.0.0.1:{options.port}")
     uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning")
 
@@ -152,6 +168,16 @@ def _export(options: argparse.Namespace) -> None:
     for name, content in export(application).items():
         (options.folder / name).write_bytes(content)
         print(f"Wrote {options.folder / name}")
+
+
+def _print_company(application: Application) -> None:
+    company = application.company
+    if company.facts:
+        print(f"\nAbout {_printable(application.job.company)}:")
+        for fact in company.facts:
+            print(f"  - {_printable(fact.text)} ({_printable(fact.link or fact.source)})")
+    if company.note:
+        print(f"\n{_printable(company.note)}")
 
 
 def _print_gaps(application: Application) -> None:

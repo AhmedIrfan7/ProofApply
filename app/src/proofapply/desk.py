@@ -7,7 +7,7 @@ import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -21,9 +21,11 @@ from proofapply_verifier.chat import ChatError
 from .apart import Tell
 from .application import Application, NotApprovedError
 from .flow import MAX_PROJECTS
-from .graph import State, Tools, build_graph
+from .graph import Decisions, State, Tools, build_graph
 from .job import MAX_POST, Job
 from .profile import Profile
+from .research import names
+from .search import SavedSearches
 from .tracker import Entry, Stage, Tracker, connect
 
 _log = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ class Desk:
         self._saver = SqliteSaver(self._connection)
         self._graph = build_graph(self._saver)
         self._tracker = Tracker(database)
+        self._searches = SavedSearches(database)
         self._tools = tools
         # One at a time. A computer with one graphics card cannot run two models at once.
         self._pool = ThreadPoolExecutor(1, thread_name_prefix="application")
@@ -71,6 +74,7 @@ class Desk:
     def close(self) -> None:
         self._pool.shutdown(wait=True, cancel_futures=True)
         self._tracker.close()
+        self._searches.close()
         self._connection.close()
 
     def start(self, post: str, profile: Profile, addresses: Sequence[str]) -> str:
@@ -106,13 +110,15 @@ class Desk:
 
     def delete(self, name: str) -> None:
         """Remove everything about one application from this computer."""
-        self.view(name)  # Fails if there is none.
+        job = self.view(name).job  # Fails if there is none.
         with self._lock:
             if name in self._running:
                 raise NotNowError("Wait until this step is finished, then delete it")
             self._saver.delete_thread(name)
             self._tracker.remove(name)
             self._progress.pop(name, None)
+        if job and job.company:
+            self._searches.forget(lambda query: names(job.company, query))
         with self._saver.lock:
             # Changes wait in a second file first. Empty that one too.
             self._connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -123,13 +129,16 @@ class Desk:
         self._expect(name, Status.NEEDS)
         self._run(name, Command(resume=list(needs)))
 
-    def decide(self, name: str, decisions: Mapping[str, bool]) -> None:
+    def decide(
+        self, name: str, decisions: Mapping[str, bool], *, keep_opening: bool = True
+    ) -> None:
         """Approve or reject claims. Claims that are not named stay undecided."""
         view = self._expect(name, Status.CLAIMS)
         waiting = {claim.id for claim in view.application.undecided} if view.application else set()
         if not decisions or not set(decisions) <= waiting:
             raise ValueError("Decide about claims that are still waiting")
-        self._run(name, Command(resume=dict(decisions)))
+        answer: Decisions = {"claims": dict(decisions), "keep_opening": keep_opening}
+        self._run(name, Command(resume=answer))
 
     def retry(self, name: str) -> None:
         """Go on from the last finished step."""
@@ -181,7 +190,10 @@ class Desk:
                 self._progress[name] = text
 
         try:
-            self._graph.invoke(given, _config(name), context=self._tools(tell))
+            tools = self._tools(tell)
+            if tools.search:
+                tools = replace(tools, search=self._searches.through(tools.search))
+            self._graph.invoke(given, _config(name), context=tools)
             tell("")
         except _EXPECTED as error:
             tell(str(error))

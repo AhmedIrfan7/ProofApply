@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type Application, fileUrl } from "./api";
 import { NotUsed, SafeLink } from "./claims";
+import { Company } from "./company";
 
 export function Ready({ application }: { application: Application }) {
   const draft = application.draft;
@@ -55,6 +56,7 @@ export function Ready({ application }: { application: Application }) {
           </ul>
         </>
       )}
+      <Company application={application} />
       <NotUsed application={application} />
       <p>
         <a href="#">Start another application</a>

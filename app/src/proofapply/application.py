@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from .job import Job, Need, known_names
 from .ledger import Claim, Skill, cv_name
 from .profile import Profile
+from .research import Company
 from .write import Draft
 
 
@@ -26,6 +27,7 @@ class Application(BaseModel):
     claims: tuple[Claim, ...]
     skills: tuple[Skill, ...]
     draft: Draft
+    company: Company = Company()
     links: Mapping[str, str]
     """The web address of each project."""
     left_out: tuple[str, ...] = ()
@@ -64,6 +66,10 @@ class Application(BaseModel):
     def reject(self, name: str) -> Application:
         kept = {key: value for key, value in self.approvals.items() if key != name}
         return self._with(approvals=kept, draft=self.draft.without([name]))
+
+    def without_opening(self) -> Application:
+        """The student does not want the sentence that the AI model wrote."""
+        return self._with(draft=self.draft.model_copy(update={"opening": ""}))
 
     def check_ready(self) -> None:
         """The last gate. Only this code decides, never an AI model."""

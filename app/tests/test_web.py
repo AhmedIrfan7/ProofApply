@@ -14,11 +14,12 @@ from langsmith.utils import tracing_is_enabled
 from proofapply_verifier.chat import ChatError
 from test_application import script, text_of
 
-from proofapply.application import Application
 from proofapply.flow import collect
 from proofapply.graph import Tools
 from proofapply.job import Job
+from proofapply.ledger import Ledger
 from proofapply.profile import Profile
+from proofapply.search import Page, Search, SearchError
 from proofapply.web import create_app
 
 NEW = {
@@ -33,12 +34,14 @@ NEW = {
 
 
 class Server:
-    def __init__(self, database: Path, project: object, model: object) -> None:
-        def gather(job: Job, profile: Profile, _: object, *rest: Any) -> Application:
+    def __init__(
+        self, database: Path, project: object, model: object, search: Search | None = None
+    ) -> None:
+        def look(job: Job, profile: Profile, _: object, *rest: Any) -> Ledger:
             return collect(job, profile, [project], *rest)
 
         def tools(tell: object) -> Tools:
-            return Tools(model, judge, tell, gather=gather)
+            return Tools(model, judge, tell, collect=look, search=search)
 
         self.client = TestClient(create_app(database, tools), base_url="http://127.0.0.1")
 
@@ -242,3 +245,76 @@ def test_running_work_cannot_be_deleted(make_project, tmp_path: Path) -> None:
         assert server.client.delete(f"/api/applications/{name}").status_code == 409
         go.set()
         assert server.wait(name)["status"] == "confirm needs"
+
+
+NEWS = Page(
+    url="https://acme.example/news",
+    title="Acme Labs news",
+    text="Acme Labs now helps forty hospitals plan their night shifts.",
+)
+FOUND = {
+    "same_company": [1, 2],
+    "facts": [
+        {
+            "fact": "Acme Labs helps hospitals plan night shifts.",
+            "quote": "helps forty hospitals plan their night shifts",
+            "source": 2,
+        }
+    ],
+    "searches": ["Acme Labs hospitals"],
+    "finished": False,
+}
+
+
+def test_company_is_researched_and_forgotten_again(make_project, tmp_path: Path) -> None:
+    model = script(LIMIT)
+    model.answers += [FOUND, FOUND | {"finished": True}]
+    asked: list[str] = []
+
+    def search(query: str) -> list[Page]:
+        asked.append(query)
+        return [NEWS]
+
+    server = Server(tmp_path / "work.db", make_project(), model, search)
+    with server.client:
+        name = server.post("", NEW).json()["id"]
+        server.wait(name)
+        server.post(f"/{name}/needs", {"keep": ["N1"]})
+        view = server.wait(name)
+        assert [fact["link"] for fact in view["company"]["facts"]] == [NEWS.url]
+        assert view["draft"]["opening"]
+        assert view["draft"]["email"] == ""
+        assert asked == ["acme labs hospitals"]
+        assert not any("sara" in message for message in model.messages if "Source 1" in message)
+
+        server.client.request("DELETE", f"/api/applications/{name}", json={})
+        saved = b"".join(path.read_bytes() for path in tmp_path.glob("work.db*"))
+        assert b"night shifts" not in saved
+        assert b"acme labs hospitals" not in saved
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_student_decides_about_the_opening(server: Server, keep: bool) -> None:
+    name = server.post("", NEW).json()["id"]
+    server.wait(name)
+    server.post(f"/{name}/needs", {"keep": ["N1"]})
+    opening = server.wait(name)["draft"]["opening"]
+    assert opening
+    server.post(f"/{name}/claims", {"claims": {"C1": True, "C2": True}, "keep_opening": keep})
+    assert (opening in server.wait(name)["draft"]["email"]) is keep
+
+
+def test_broken_search_does_not_stop_the_application(make_project, tmp_path: Path) -> None:
+    def broken(_: str) -> list[Page]:
+        raise SearchError("The web search is busy")
+
+    model = script(LIMIT)
+    model.answers.append(FOUND)
+    server = Server(tmp_path / "work.db", make_project(), model, broken)
+    with server.client:
+        name = server.post("", NEW).json()["id"]
+        server.wait(name)
+        server.post(f"/{name}/needs", {"keep": ["N1"]})
+        view = server.wait(name)
+        assert view["status"] == "review claims"
+        assert view["company"]["note"].startswith("The web search is busy")

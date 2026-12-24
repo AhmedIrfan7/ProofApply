@@ -33,6 +33,16 @@ Your work is saved in `proofapply.db`, so you can close the page and come back. 
 
 **This is for one person on their own computer.** There are no accounts yet, so it only answers requests from the same computer.
 
+### Company research
+
+With a free key from [Tavily](https://tavily.com), the app also reads about the company on the web. Copy `.env.example` to `.env` in the main folder, add the key, and start the app like this:
+
+```bash
+uv run --env-file ../.env proofapply serve --model gemma4:e4b
+```
+
+One application uses at most 4 of the 1,000 free searches a month. Without a key, the app only uses what the job post says about the company.
+
 ## From the command line
 
 Save the job post as `job.txt`, and describe yourself in `me.toml`:
@@ -79,7 +89,7 @@ Give `--repo` up to 8 times.
 
 ## Other models
 
-`--url` accepts a paid service that understands the OpenAI "chat completions" format, with its key in the `PROOFAPPLY_API_KEY` environment variable. `--judge-model` and `--judge-url` let a different model check the claims. **With a paid service, parts of your code and the job post are sent to it.**
+`--url` accepts a paid service that understands the OpenAI "chat completions" format, with its key as `PROOFAPPLY_API_KEY` in the same `.env` file. `--judge-model` and `--judge-url` let a different model check the claims. **With a paid service, parts of your code and the job post are sent to it.**
 
 ## How it works
 
@@ -89,13 +99,15 @@ Give `--repo` up to 8 times.
 | Find technologies | Fixed rules | Confirm that a technology is used in code you worked on |
 | Find claims | An AI agent | Search your code and suggest claims. It cannot browse the web |
 | Check claims | The [verifier](../verifier/README.md) | Turn claims down, with fixed rules after the AI model |
+| Read about the company | An AI agent | Search the web, at most 4 times. It never sees your details or your code |
 | Choose claims | One AI call | Pick from claims that passed. It cannot write or change one |
 | Approve | You | Say yes or no to every claim |
 | Export | Fixed rules | Write the files, only if you approved every claim in them |
 
 - **What we checked is what the employer reads.** Claims go into the CV, email and message word for word. Only the first letter may become small, to fit into a sentence.
 - **An approval expires** if the claim, its evidence or its result changes.
-- **One sentence is written freely:** the opening of the email. It may only talk about the job. If it mentions you, a number or a technology, it is left out.
+- **One sentence is written freely:** the opening of the email. It may only talk about the job and the company. If it mentions you, a number or a technology, it is left out. You decide whether to keep it.
+- **Facts about the company keep their source.** Each one comes with a link and the exact words it is based on. Fixed rules check that these words are on the page and that the fact adds no name or number to them. Companies can share a name, so open the links.
 - **You see the gaps.** After the draft, the app lists what the job asks for that your application does not show.
 - **Nothing is sent.** You copy the texts yourself.
 - Copies of your repositories are deleted when the draft is ready.
@@ -105,7 +117,7 @@ Give `--repo` up to 8 times.
 
 - **No model has been tested enough yet**, so every claim says "check this yourself". Read each one before you approve it.
 - Education, experience and other skills are what you state. The evidence report says so.
-- It does not research the company yet.
+- Web pages about a company can be old or wrong. The app shows you the source, but it cannot know whether the source is right.
 - Only public GitHub repositories work.
 
 ## Development

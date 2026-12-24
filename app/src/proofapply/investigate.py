@@ -6,7 +6,6 @@ Every suggestion goes through the verifier, and the agent hears why one was turn
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
@@ -17,12 +16,11 @@ from proofapply_verifier.technologies import technologies_in
 from .ask import AskModel, Reply
 from .job import Job
 from .ledger import Claim, Project
+from .words import alike, words
 
 _MAX_FILES = 120
 _HITS = 4
 _MAX_IDLE = 2
-_SAME = 0.5
-"""The share of words two claims may have in common before they count as one."""
 
 _INSTRUCTIONS = """\
 You look through a student's code for true and specific things to say in a job application.
@@ -95,7 +93,7 @@ def investigate(
     budget = budget or Budget()
     by_name = {project.name: project for project in projects}
     needs = {need.id for need in job.needs}
-    checked: dict[str, Claim] = {}
+    checked: dict[tuple[str, ...], Claim] = {}
     news = _files(projects)
     past: list[str] = []
     idle = 0
@@ -110,7 +108,7 @@ def investigate(
         for idea in ideas:
             project = by_name.get(idea.project)
             text = " ".join(idea.claim.split())
-            key = _key(text)
+            key = words(text)
             if project is None or not key or key in checked or len(text) > 300:
                 continue
             if _already_said(text, project.name, checked.values()):
@@ -151,7 +149,7 @@ def investigate(
 def _message(
     job: Job,
     projects: Sequence[Project],
-    checked: dict[str, Claim],
+    checked: dict[tuple[str, ...], Claim],
     past: Sequence[str],
     news: str,
     left: int,
@@ -191,13 +189,6 @@ def _files(projects: Sequence[Project]) -> str:
 
 def _already_said(text: str, project: str, claims: Iterable[Claim]) -> bool:
     """Whether an accepted claim about this project uses mostly the same words."""
-    words = set(_key(text).split())
     return any(
-        len(words & (other := set(_key(claim.text).split()))) >= _SAME * len(words | other)
-        for claim in claims
-        if claim.passed and claim.project == project
+        alike(text, claim.text) for claim in claims if claim.passed and claim.project == project
     )
-
-
-def _key(text: str) -> str:
-    return re.sub(r"\W+", " ", text.casefold()).strip()
