@@ -13,12 +13,14 @@ from proofapply_verifier import Ask, Repo
 from .application import Application
 from .ask import AskModel
 from .investigate import Budget, investigate
-from .job import read_job
+from .job import Job, read_job
 from .ledger import Ledger, Project, find_skills
 from .profile import Profile
 from .write import write
 
 MAX_PROJECTS = 8
+Tell = Callable[[str], None]
+"""Hears what is happening, to show progress."""
 
 
 @contextmanager
@@ -48,11 +50,23 @@ def prepare(
     ask: AskModel,
     judge: Ask,
     budget: Budget | None = None,
-    tell: Callable[[str], None] = lambda _: None,
+    tell: Tell = lambda _: None,
 ) -> Application:
     """Everything up to the point where the student has to decide."""
     tell("Reading the job post")
-    job = read_job(post, ask)
+    return collect(read_job(post, ask), profile, projects, ask, judge, budget, tell)
+
+
+def collect(
+    job: Job,
+    profile: Profile,
+    projects: Sequence[Project],
+    ask: AskModel,
+    judge: Ask,
+    budget: Budget | None = None,
+    tell: Tell = lambda _: None,
+) -> Application:
+    """Search the code, check every claim and choose the best ones."""
     tell(f"Found {len(job.needs)} needs. Looking for technologies in {len(projects)} projects")
     skills = find_skills(projects, profile.candidate)
     tell(f"Found {len(skills)} uses of known technologies. Looking for claims")

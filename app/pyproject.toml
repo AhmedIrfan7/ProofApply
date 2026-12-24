@@ -5,13 +5,27 @@ description = "Drafts job applications in which every technical claim is checked
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["proofapply-verifier", "pydantic>=2.12", "typst>=0.15"]
+dependencies = [
+    "fastapi>=0.120",
+    "langgraph>=1",
+    "langgraph-checkpoint-sqlite>=3",
+    "proofapply-verifier",
+    "pydantic>=2.12",
+    "typst>=0.15",
+    "uvicorn>=0.38",
+]
 
 [project.scripts]
 proofapply = "proofapply.cli:main"
 
 [dependency-groups]
-dev = ["mypy>=2.5", "pypdf>=6", "pytest>=9.2", "ruff>=0.17"]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.5",
+    "pypdf>=6",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
 
 [build-system]
 requires = ["hatchling>=1.33"]
@@ -36,6 +50,8 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S603", "S607"]
+# The settings above these imports must come first.
+"src/proofapply/web.py" = ["E402"]
 
 [tool.mypy]
 strict = true
