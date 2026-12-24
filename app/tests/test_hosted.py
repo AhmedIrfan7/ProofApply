@@ -148,10 +148,10 @@ class Counting:
     def __init__(self, model: Any) -> None:
         self.model, self.tokens_in, self.tokens_out = model, 0, 0
 
-    def __call__(self, *question: Any) -> Any:
+    def __call__(self, *question: Any, **options: Any) -> Any:
         self.tokens_in += 1000
         self.tokens_out += 100
-        return self.model(*question)
+        return self.model(*question, **options)
 
 
 Browser = Callable[[], TestClient]
@@ -421,10 +421,10 @@ def test_failures_give_the_application_back(make_app, github, owner, addresses) 
     class Moody:
         broken = True
 
-        def __call__(self, *question: Any) -> Any:
+        def __call__(self, *question: Any, **options: Any) -> Any:
             if self.broken:
                 raise ChatError("The model's server answered with error 500")
-            return model(*question)
+            return model(*question, **options)
 
     moody = Moody()
     client = sign_in(make_app(moody)(), github)
@@ -447,10 +447,10 @@ def test_each_free_application_has_two_rewrites(make_app, github, owner, address
     class Moody:
         broken = False
 
-        def __call__(self, *question: Any) -> Any:
+        def __call__(self, *question: Any, **options: Any) -> Any:
             if self.broken:
                 raise ChatError("The model's server answered with error 500")
-            return model(*question)
+            return model(*question, **options)
 
     moody = Moody()
     client = sign_in(make_app(moody)(), github)
@@ -641,9 +641,9 @@ def test_one_application_at_a_time(make_app, github, addresses) -> None:
     go = threading.Event()
     model = script(LIMIT)
 
-    def slow(*question: Any) -> Any:
+    def slow(*question: Any, **options: Any) -> Any:
         go.wait(10)
-        return model(*question)
+        return model(*question, **options)
 
     client = sign_in(make_app(slow)(), github)
     (code,) = new_invites(addresses[0], 1, SCRAMBLE.invite)

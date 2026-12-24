@@ -9,7 +9,7 @@ from pypdf import PdfReader
 
 from proofapply import cli
 from proofapply.application import Application, NotApprovedError
-from proofapply.export import LINKEDIN_LIMIT, email, export
+from proofapply.export import LINKEDIN_LIMIT, _cv, _one_page, email, export
 from proofapply.flow import NoCommitsError, open_projects, prepare, rewrite
 from proofapply.job import Need
 from proofapply.ledger import Place, passages
@@ -126,6 +126,15 @@ def test_email_promises_links_only_if_there_are_some(application: Application) -
     assert promise not in email(done.model_copy(update={"claims": tuple(claims)}))
 
 
+@pytest.mark.parametrize(("lines", "pages"), [(4, 1), (8, 1), (16, 2)])
+def test_a_long_cv_gets_smaller_letters(application: Application, lines: int, pages: int) -> None:
+    data = _cv(approve_all(application))
+    (project,) = data["projects"]
+    project["bullets"] = [f"{LIMIT} And again." for _ in range(lines)]
+    cv = _one_page("cv.typ", data | {"projects": [project] * 4})
+    assert len(PdfReader(BytesIO(cv)).pages) == pages
+
+
 def test_rejected_claim_disappears_everywhere(application: Application) -> None:
     files = export(application.approve("C2").reject("C1").approve_opening())
     assert LIMIT not in text_of(files["cv.pdf"]) + text_of(files["evidence.pdf"])
@@ -147,6 +156,21 @@ def test_student_hears_what_the_application_does_not_show(make_project, profile)
     assert "Redis" in {skill.technology for skill in application.skills}
     assert [need.id for need in application.gaps] == ["N3", "N4"]
     assert [need.id for need in application.reject("C1").gaps] == ["N1", "N3", "N4"]
+
+
+@pytest.mark.parametrize(
+    ("summary", "shown"),
+    [
+        ("Strong programming skills in Python", True),
+        ("Build and train machine learning models with Python and its frameworks", False),
+    ],
+)
+def test_a_language_alone_shows_little(application: Application, summary: str, shown: bool) -> None:
+    need = Need(id="N7", summary=summary, quote="x", required=True, technologies=("Python",))
+    skill = application.skills[0].model_copy(update={"technology": "Python"})
+    job = application.job.model_copy(update={"needs": (need,)})
+    (answer,) = application.model_copy(update={"job": job, "skills": (skill,)}).answers
+    assert answer.is_shown is shown
 
 
 @pytest.mark.parametrize(

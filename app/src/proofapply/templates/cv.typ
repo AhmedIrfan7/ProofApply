@@ -3,11 +3,11 @@
 
 #set document(title: data.name + " - CV", author: data.name)
 #set page(paper: "a4", margin: (x: 1.8cm, y: 1.6cm))
-#set text(font: "Libertinus Serif", size: 10.5pt, lang: "en")
+#set text(font: "Libertinus Serif", size: data.size * 1pt, lang: "en")
 #set par(leading: 0.6em, justify: false)
 #set list(indent: 0.4em, spacing: 0.55em)
 #show heading.where(level: 1): it => {
-  set text(size: 11.5pt)
+  set text(size: data.size * 1.1pt)
   block(above: 1.2em, below: 0.7em, width: 100%, stroke: (bottom: 0.6pt), inset: (bottom: 0.3em), it.body)
 }
 
@@ -18,7 +18,7 @@
 ]
 
 #align(center)[
-  #text(size: 19pt, weight: "bold", data.name)
+  #text(size: 1.8em, weight: "bold", data.name)
   #v(-0.4em)
   // Boxes keep an address on one line.
   #data.contact.map(it => box(it)).join("  |  ")
@@ -37,7 +37,7 @@
       #strong(item.name)
       #if item.role != none [ (#item.role)]
       #h(1fr) #box(item.period) \
-      #text(size: 9.5pt)[
+      #text(size: 0.9em)[
         #if item.link != none [#link(item.link, short(item.link)) \ ]
         #emph(item.technologies.join(", "))
       ]
@@ -61,3 +61,5 @@
   = Experience
   #for item in data.experience { entry(item) }
 ]
+
+#context [#metadata(counter(page).final().first()) <pages>]

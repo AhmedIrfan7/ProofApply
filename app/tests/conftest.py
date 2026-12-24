@@ -48,7 +48,13 @@ class Script:
         self.pictures: list[str] = []
 
     def __call__[T: Reply](
-        self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
+        self,
+        instructions: str,
+        message: str,
+        shape: type[T],
+        pictures: Sequence[str] = (),
+        *,
+        think: bool = True,
     ) -> T:
         self.messages.append(message)
         self.pictures += pictures
