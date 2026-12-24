@@ -13,6 +13,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
+import langsmith
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -54,6 +55,9 @@ Graph = CompiledStateGraph[State, Tools, State, State]
 
 
 def build_graph(database: sqlite3.Connection) -> Graph:
+    # LangGraph brings a library that can send every step to an outside service, code and
+    # personal details included. A setting left over from another project must not turn it on.
+    langsmith.configure(enabled=False)
     graph = StateGraph(State, context_schema=Tools)
     graph.add_node("read", _read)
     graph.add_node("confirm", _confirm)

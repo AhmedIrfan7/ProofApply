@@ -7,8 +7,10 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
     "fastapi>=0.120",
+    "langchain-core>=1.9",
     "langgraph>=1",
     "langgraph-checkpoint-sqlite>=3",
+    "langsmith>=0.18",
     "proofapply-verifier",
     "pydantic>=2.12",
     "typst>=0.15",
@@ -50,8 +52,6 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S603", "S607"]
-# The settings above these imports must come first.
-"src/proofapply/web.py" = ["E402"]
 
 [tool.mypy]
 strict = true

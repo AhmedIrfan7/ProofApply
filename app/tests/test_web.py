@@ -5,9 +5,11 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
+import langsmith
 import pytest
 from conftest import LIMIT, POST, Script, judge
 from fastapi.testclient import TestClient
+from langsmith.utils import tracing_is_enabled
 from proofapply_verifier.chat import ChatError
 from test_application import script, text_of
 
@@ -147,3 +149,23 @@ def test_work_survives_a_restart_and_holds_no_key(make_project, tmp_path: Path) 
     saved = b"".join(path.read_bytes() for path in tmp_path.glob("work.db*"))
     assert b"sk-very-secret" not in saved
     assert json.dumps(NEW["profile"]["name"]).strip('"').encode() in saved
+
+
+def test_steps_are_never_sent_to_an_outside_service(
+    make_project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even if the student's computer has tracing switched on for another project."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    seen = []
+
+    class Watching(Script):
+        def __call__(self, *question: Any) -> Any:
+            seen.append(tracing_is_enabled())
+            return super().__call__(*question)
+
+    langsmith.configure(enabled=None)
+    assert tracing_is_enabled()
+    server = Server(tmp_path / "work.db", make_project(), Watching(*script(LIMIT).answers))
+    with server.client:
+        server.wait(server.post("", NEW).json()["id"])
+    assert seen == [False]
