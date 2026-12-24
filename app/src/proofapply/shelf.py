@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -13,6 +14,13 @@ from .graph import Tools
 from .research import names
 from .search import SavedSearches, Search
 from .tracker import Entry, Stage, Tracker, connect
+
+
+class Work(StrEnum):
+    """What an AI model is asked for. The hosted version counts both."""
+
+    APPLICATION = "application"
+    REWRITE = "rewrite"
 
 
 class Shelf(Protocol):
@@ -28,11 +36,14 @@ class Shelf(Protocol):
     def remove(self, name: str, company: str) -> None:
         """Delete everything about one application."""
 
-    def begin(self, name: str) -> None:
+    def begin(self, name: str, work: Work) -> None:
         """Called before work that asks an AI model. An error here stops it."""
 
-    def end(self, name: str, tools: Tools | None, *, worked: bool) -> None:
+    def end(self, name: str, work: Work, tools: Tools | None, *, worked: bool) -> None:
         """Called after that work. There are no tools if they could not even be made."""
+
+    def rewrites_left(self, name: str) -> int | None:
+        """None if there is no limit."""
 
     def through(self, search: Search) -> Search:
         """The same search, but answers that we already have are not asked for again."""
@@ -58,11 +69,14 @@ class LocalShelf:
             # Changes wait in a second file first. Empty that one too.
             self._connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
-    def begin(self, name: str) -> None:
+    def begin(self, name: str, work: Work) -> None:
         """Your own computer has no limits."""
 
-    def end(self, name: str, tools: Tools | None, *, worked: bool) -> None:
+    def end(self, name: str, work: Work, tools: Tools | None, *, worked: bool) -> None:
         pass
+
+    def rewrites_left(self, name: str) -> int | None:
+        return None
 
     def close(self) -> None:
         self._tracker.close()

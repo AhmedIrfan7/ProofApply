@@ -192,6 +192,12 @@ def _review(options: argparse.Namespace) -> None:
         else:
             application = application.reject(claim.id)
         application.save(path)
+    if application.waiting_opening:
+        print("\nAn AI model wrote this sentence for the start of your email:")
+        print(f"  {_printable(application.waiting_opening)}")
+        keep = input("Do you mean it too? [y/N] ").strip().lower() in ("y", "yes")
+        application = application.approve_opening() if keep else application.without_opening()
+        application.save(path)
     _print_gaps(application)
     print(f"Everything is decided. Next: proofapply export {options.folder}")
 

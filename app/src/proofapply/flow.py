@@ -22,7 +22,7 @@ from .ledger import Ledger, Project, find_skills
 from .profile import Profile
 from .research import Company, research
 from .search import Search
-from .write import write
+from .write import Before, write
 
 MAX_PROJECTS = 8
 
@@ -185,5 +185,19 @@ def compose(
         skills=ledger.skills,
         links=ledger.links,
         left_out=ledger.left_out,
-        draft=write(job, ledger, company, ask),
+        draft=write(job, ledger.usable, ledger.skills, company, ask),
+        approved_opening="",
     )
+
+
+def rewrite(application: Application, wish: str, ask: AskModel) -> Application:
+    """Another version from the same checked claims, without those that were turned down."""
+    draft = write(
+        application.job,
+        application.usable,
+        application.skills,
+        application.company,
+        ask,
+        Before(application.draft, application.old_openings, wish),
+    )
+    return application.rewritten(draft)

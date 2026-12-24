@@ -33,7 +33,8 @@ from .search import Search
 
 class Decisions(TypedDict):
     claims: dict[str, bool]
-    keep_opening: bool
+    keep_opening: bool | None
+    """None if the student has not decided yet."""
 
 
 class State(TypedDict, total=False):
@@ -139,8 +140,9 @@ def _review(state: State) -> State:
     """Wait for decisions about claims. Each answer is saved before we wait again."""
     application = Application.model_validate(state["application"])
     answer: Decisions = interrupt("claims")
-    if not answer["keep_opening"]:
-        application = application.without_opening()
+    keep = answer["keep_opening"]
+    if application.waiting_opening and keep is not None:
+        application = application.approve_opening() if keep else application.without_opening()
     decisions = answer["claims"]
     for claim in application.undecided:
         if claim.id in decisions:
@@ -151,5 +153,5 @@ def _review(state: State) -> State:
 
 def _next(state: State) -> str:
     """Only finished when nothing in the draft waits for a yes or a no."""
-    undecided = Application.model_validate(state["application"]).undecided
-    return "review" if undecided else END
+    application = Application.model_validate(state["application"])
+    return "review" if application.undecided or application.waiting_opening else END

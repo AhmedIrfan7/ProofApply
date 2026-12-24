@@ -145,7 +145,7 @@ function Current(props: { application: Application; act: Act; hosted: boolean })
     case "review claims":
       return <Claims application={application} act={act} />;
     case "ready":
-      return <Ready application={application} />;
+      return <Ready application={application} act={act} />;
     case "failed":
       return (
         <section>

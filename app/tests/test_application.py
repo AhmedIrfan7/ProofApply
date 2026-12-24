@@ -9,7 +9,7 @@ from pypdf import PdfReader
 from proofapply import cli
 from proofapply.application import Application, NotApprovedError
 from proofapply.export import LINKEDIN_LIMIT, email, export
-from proofapply.flow import NoCommitsError, open_projects, prepare
+from proofapply.flow import NoCommitsError, open_projects, prepare, rewrite
 from proofapply.job import Need
 from proofapply.ledger import Place, passages
 from proofapply.profile import load_profile
@@ -46,6 +46,17 @@ def script(*claims: str) -> Script:
     )
 
 
+def another(opening: str, *claims: str) -> dict[str, object]:
+    """What a model answers when it is asked for another version."""
+    chosen = list(claims or ("C1",))
+    return {
+        "projects": [{"project": "sara/demo", "claims": chosen}],
+        "skills": ["FastAPI"],
+        "email_claims": chosen[:1],
+        "opening": opening,
+    }
+
+
 @pytest.fixture
 def application(make_project, profile) -> Application:
     model = script(LIMIT, 'Raises an error with "too many requests" #link("x")[*y*].')
@@ -59,7 +70,7 @@ def text_of(pdf: bytes) -> str:
 def approve_all(application: Application) -> Application:
     for name in application.draft.claim_ids:
         application = application.approve(name)
-    return application
+    return application.approve_opening()
 
 
 def test_nothing_is_exported_without_approval(application: Application) -> None:
@@ -68,6 +79,16 @@ def test_nothing_is_exported_without_approval(application: Application) -> None:
         export(application)
     with pytest.raises(NotApprovedError, match="C2"):
         export(application.approve("C1"))
+    claims_only = application.approve("C1").approve("C2")
+    with pytest.raises(NotApprovedError, match="start of the email"):
+        export(claims_only)
+    assert (
+        claims_only.waiting_opening in export(claims_only.approve_opening())["email.txt"].decode()
+    )
+    assert (
+        claims_only.waiting_opening
+        not in export(claims_only.without_opening())["email.txt"].decode()
+    )
 
 
 def test_approved_application_is_exported(application: Application) -> None:
@@ -101,7 +122,7 @@ def test_email_promises_links_only_if_there_are_some(application: Application) -
 
 
 def test_rejected_claim_disappears_everywhere(application: Application) -> None:
-    files = export(application.approve("C2").reject("C1"))
+    files = export(application.approve("C2").reject("C1").approve_opening())
     assert LIMIT not in text_of(files["cv.pdf"]) + text_of(files["evidence.pdf"])
     texts = files["email.txt"].decode() + files["linkedin.txt"].decode()
     assert LIMIT.lower() not in texts.lower()
@@ -167,6 +188,32 @@ def test_claims_that_did_not_pass_cannot_be_approved(make_project, profile) -> N
         application.approve("C1")
 
 
+def test_another_version_uses_no_claim_that_was_turned_down(application: Application) -> None:
+    before = application.approve("C1").reject("C2").approve_opening()
+    opening = "I am interested in how Acme Labs serves its users."
+    model = Script(another(opening, "C2", "C1"))
+    after = rewrite(before, "Shorter, please", model)
+    assert after.draft.claim_ids == ("C1",)
+    assert after.undecided == ()  # Approved before, and nothing about it has changed.
+    assert after.waiting_opening == opening
+    with pytest.raises(NotApprovedError, match="start of the email"):
+        export(after)
+    (message,) = model.messages
+    assert "too many requests" not in message
+    assert "what the applicant wants: Shorter, please" in message
+    assert f"Opening that was used already: {before.draft.opening}" in message
+
+
+def test_the_same_opening_is_not_offered_again(application: Application) -> None:
+    same = application.draft.opening.upper()
+    refused = rewrite(application.without_opening(), "", Script(another(same), {"opening": same}))
+    assert refused.draft.opening == ""
+    # Without a new one, a sentence that the student approved is better than none.
+    kept = rewrite(application.approve_opening(), "", Script(another(same), {"opening": same}))
+    assert kept.draft.opening == application.draft.opening
+    assert kept.waiting_opening == ""
+
+
 def test_projects_without_your_commits_are_left_out(make_project, profile) -> None:
     mine, other = make_project(), make_project("bilal/other", email="bilal@example.com")
     application = prepare(POST, profile, [other, mine], script(LIMIT), judge)
@@ -224,7 +271,7 @@ def test_review_and_export_from_the_command_line(
     assert cli.main(["export", str(tmp_path)]) == 2
     assert "Approve or reject" in capsys.readouterr().err
 
-    answers = iter(["y", ""])
+    answers = iter(["y", "", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     assert cli.main(["review", str(tmp_path)]) == 0
     assert "MAX_REQUESTS = 10" in capsys.readouterr().out

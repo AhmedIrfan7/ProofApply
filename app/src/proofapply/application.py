@@ -41,6 +41,11 @@ class Application(BaseModel):
     """Projects without a commit by the student."""
     approvals: Mapping[str, str] = {}
     """For each approved claim, a fingerprint of exactly what was approved."""
+    rejected: tuple[str, ...] = ()
+    """Claims that the student does not want in any version."""
+    approved_opening: str | None = None
+    """The opening as it was approved. None only in applications that were saved before we asked."""
+    old_openings: tuple[str, ...] = ()
 
     def claim(self, name: str) -> Claim:
         return next(claim for claim in self.claims if claim.id == name)
@@ -50,6 +55,19 @@ class Application(BaseModel):
         """Claims in the draft that still need a yes or a no."""
         return tuple(
             claim for claim in map(self.claim, self.draft.claim_ids) if not self._is_approved(claim)
+        )
+
+    @property
+    def waiting_opening(self) -> str:
+        """The sentence that an AI model wrote freely, if the student has not accepted it yet."""
+        opening = self.draft.opening
+        return "" if self.approved_opening in (None, opening) else opening
+
+    @property
+    def usable(self) -> tuple[Claim, ...]:
+        """Claims that passed the check and that the student has not turned down."""
+        return tuple(
+            claim for claim in self.claims if claim.passed and claim.id not in self.rejected
         )
 
     @property
@@ -69,15 +87,36 @@ class Application(BaseModel):
         claim = self.claim(name)
         if not claim.passed:
             raise NotApprovedError(f"{name} did not pass the check, so it cannot be used")
-        return self._with(approvals={**self.approvals, name: fingerprint(claim)})
+        return self._with(
+            approvals={**self.approvals, name: fingerprint(claim)},
+            rejected=tuple(item for item in self.rejected if item != name),
+        )
 
     def reject(self, name: str) -> Application:
         kept = {key: value for key, value in self.approvals.items() if key != name}
-        return self._with(approvals=kept, draft=self.draft.without([name]))
+        return self._with(
+            approvals=kept,
+            rejected=tuple(dict.fromkeys([*self.rejected, name])),
+            draft=self.draft.without([name]),
+        )
+
+    def approve_opening(self) -> Application:
+        return self._with(approved_opening=self.draft.opening)
 
     def without_opening(self) -> Application:
         """The student does not want the sentence that the AI model wrote."""
-        return self._with(draft=self.draft.model_copy(update={"opening": ""}))
+        return self._with(
+            draft=self.draft.model_copy(update={"opening": ""}),
+            old_openings=(*self.old_openings, self.draft.opening),
+        )
+
+    def rewritten(self, draft: Draft) -> Application:
+        """Another version. What was approved before stays approved, and the rest has to wait."""
+        return self._with(
+            draft=draft,
+            old_openings=(*self.old_openings, self.draft.opening),
+            approved_opening=self.approved_opening or "",
+        )
 
     def check_ready(self) -> None:
         """The last gate. Only this code decides, never an AI model."""
@@ -87,6 +126,8 @@ class Application(BaseModel):
         if waiting := self.undecided:
             names = ", ".join(claim.id for claim in waiting)
             raise NotApprovedError(f"Approve or reject these claims first: {names}")
+        if self.waiting_opening:
+            raise NotApprovedError("Approve or reject the start of the email first")
         known = {skill.technology for skill in self.skills}
         if unknown := set(self.draft.skills) - known:
             raise NotApprovedError(f"Skills without evidence: {', '.join(sorted(unknown))}")

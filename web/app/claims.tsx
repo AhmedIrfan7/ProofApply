@@ -8,18 +8,24 @@ export function Claims({ application, act }: { application: Application; act: Ac
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [keepOpening, setKeepOpening] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const opening = application.draft?.opening ?? "";
+  const opening = application.waiting_opening;
   const done =
     waiting.every((claim) => claim.id in choices) && (!opening || keepOpening !== null);
 
   return (
     <section>
-      <h1>Can you defend each of these?</h1>
-      <p>
-        An AI model and fixed rules think that your code supports these claims.{" "}
-        <strong>They can be wrong.</strong> Say yes only if the claim is true and you could explain
-        it in an interview.
-      </p>
+      {waiting.length > 0 ? (
+        <>
+          <h1>Can you defend each of these?</h1>
+          <p>
+            An AI model and fixed rules think that your code supports these claims.{" "}
+            <strong>They can be wrong.</strong> Say yes only if the claim is true and you could
+            explain it in an interview.
+          </p>
+        </>
+      ) : (
+        <h1>One sentence to check</h1>
+      )}
       <ul className="cards">
         {waiting.map((claim) => (
           <li key={claim.id}>
@@ -52,7 +58,7 @@ export function Claims({ application, act }: { application: Application; act: Ac
         disabled={busy || !done}
         onClick={async () => {
           setBusy(true);
-          await act(() => decide(application.id, choices, keepOpening ?? true));
+          await act(() => decide(application.id, choices, keepOpening));
           setBusy(false);
         }}
       >

@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS applications (
     counted boolean NOT NULL DEFAULT false,  -- One free application is deducted for it.
     reserved bigint NOT NULL DEFAULT 0
 );
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS
+    rewrites integer NOT NULL DEFAULT 0 CHECK (rewrites BETWEEN 0 AND 2);
 CREATE INDEX IF NOT EXISTS applications_student ON applications (student, created);
 
 -- Results of web searches about companies. They say nothing about who asked.
