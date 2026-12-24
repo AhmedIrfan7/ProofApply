@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .files import C_LIKE, JAVASCRIPT, PYTHON, suffix
+from .manifests import package_lines
 from .shown import (
     Place,
     in_json,
@@ -63,7 +64,8 @@ class Stripped:
     lines: tuple[str, ...]
     """The same lines without comments, and without words that are only shown to people."""
     text_lines: frozenset[int]
-    """Lines that do nothing: only text, such as ``NOTE = "We use Kafka"``, or only types."""
+    """Lines that do nothing: only text, such as ``NOTE = "We use Kafka"``, only types, or
+    only a list of packages."""
     bare: tuple[str, ...] = ()
     """The code without its texts either. Only for languages that we split by braces."""
 
@@ -91,7 +93,7 @@ def strip_comments(path: str, text: str) -> Stripped:
         comments, texts = f"{_HASH}|{_SLASHES}|{_STARS}", _QUOTES
     elif ending == ".json":
         lines = _tidy(_blank_places(text, in_json(text)))
-        return Stripped(lines, json_label_lines(lines))
+        return Stripped(lines, json_label_lines(lines) | package_lines(path, lines))
     else:
         comments, texts = _HASH, _QUOTES
     if ending in _PAGES and texts:
@@ -106,7 +108,8 @@ def strip_comments(path: str, text: str) -> Stripped:
     whole = pattern.sub(drop_comment, text)
     if not code_language:
         shown = in_page(whole, is_html=True) if ending == ".html" else in_settings(whole)
-        return Stripped(_tidy(_blank_places(whole, shown)), frozenset())
+        lines = _tidy(_blank_places(whole, shown))
+        return Stripped(lines, package_lines(path, lines))
     bare = pattern.sub(lambda match: _blank(match[0]), text)
     if ending in _PAGES:
         words = [*in_page(bare, is_html=ending in _HTML_PAGES)]

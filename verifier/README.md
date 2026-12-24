@@ -62,6 +62,8 @@ The rules: at least one quoted line must exist, not all of them may be only word
 
 Words are what a project says about itself, not what it does. So these never count as working code: comments, the text of web pages, descriptions, labels, sticky notes, printed messages and TypeScript types. The model does not even see most of them.
 
+Lists of packages, as in `package.json` or `requirements.txt`, do not count either. They say what was installed, not that anything uses it.
+
 Known limits:
 
 - **A person who writes code to fool the check can succeed.** The rules catch simple tricks. They cannot tell whether a function is ever called.
