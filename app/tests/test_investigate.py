@@ -62,7 +62,7 @@ def test_agent_cannot_repeat_itself_or_use_unknown_projects(make_project) -> Non
 
 def test_the_same_thing_in_other_words_is_checked_once(make_project) -> None:
     again = "Limits every user to 10 requests."
-    other = "Raises an error for users with too many requests."
+    other = "Builds a web app with FastAPI."
     model = Script(
         turn(search="limit"),
         turn(idea(LIMIT, "sara/demo", "N1")),
@@ -217,9 +217,22 @@ def test_agent_hears_about_a_wrong_project_name(make_project) -> None:
     assert "Results in sara/demo for 'limit':" in model.messages[1]
 
 
-def test_a_repeated_claim_about_the_same_lines_is_dropped(make_project) -> None:
-    first = "Limits each user to 10 requests before an error."
-    again = "Counts requests and raises an error at 10 for the user."
+@pytest.mark.parametrize(
+    ("first", "again"),
+    [
+        (
+            "Limits each user to 10 requests before an error.",
+            "Counts requests and raises an error at 10 for the user.",
+        ),
+        (
+            "Limits each user to 10 requests with a clear message.",
+            "Protects the service from floods with a maximum of 10 requests.",
+        ),
+    ],
+)
+def test_a_repeated_claim_about_the_same_lines_is_dropped(
+    make_project, first: str, again: str
+) -> None:
     model = Script(turn(idea(first)), turn(idea(again)), turn(idea(again)), turn())
     claims = investigate(JOB, [make_project()], PERSON, model, judge)
     assert [claim.text for claim in claims] == [first]

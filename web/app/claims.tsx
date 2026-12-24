@@ -33,7 +33,7 @@ export function Claims({ application, act }: { application: Application; act: Ac
             <Answers
               about={claim.text}
               value={choices[claim.id] ?? null}
-              onAnswer={(yes) => setChoices({ ...choices, [claim.id]: yes })}
+              onAnswer={(yes) => setChoices((before) => ({ ...before, [claim.id]: yes }))}
             />
           </li>
         ))}
@@ -102,7 +102,7 @@ function ClaimText({ claim }: { claim: Claim }) {
       <p className="claim">{claim.text}</p>
       <p className="quiet">
         {claim.project}
-        {claim.role && `. Your part: ${claim.role}`}
+        {claim.part && `. You ${claim.part}.`}
       </p>
       <ul className="code">
         {claim.passages.map((passage) => (
@@ -112,6 +112,11 @@ function ClaimText({ claim }: { claim: Claim }) {
           </li>
         ))}
       </ul>
+      {claim.questions.length > 0 && (
+        <p>
+          An interviewer could ask: <em>{claim.questions.join(" ")}</em>
+        </p>
+      )}
     </>
   );
 }

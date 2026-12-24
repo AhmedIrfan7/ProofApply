@@ -15,8 +15,11 @@ export type Claim = {
   project: string;
   text: string;
   reason: string;
-  role: string | null;
+  /** What the student did, to follow "You". Can be empty. */
+  part: string;
   passages: Passage[];
+  /** What an interviewer may ask about it. */
+  questions: string[];
 };
 
 export type Skill = { technology: string; project: string; path: string; link: string | null };

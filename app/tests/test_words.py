@@ -1,6 +1,6 @@
 import pytest
 
-from proofapply.words import alike, project_title
+from proofapply.words import alike, project_title, same_start
 
 
 @pytest.mark.parametrize(
@@ -35,3 +35,10 @@ def test_same_thing_in_other_words(one: str, other: str, same: bool) -> None:
 )
 def test_project_names_read_well(project: str, title: str) -> None:
     assert project_title(project) == title
+
+
+def test_sentences_that_start_alike() -> None:
+    one = "Scores candidates against a job description and extracts data."
+    assert same_start(one, "Scores a candidate against the job, with weights.")
+    assert not same_start(one, "Scores candidates with a weighted rubric.")
+    assert not same_start("Stores data.", "Stores data.")

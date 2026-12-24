@@ -79,6 +79,7 @@ def test_application_waits_for_the_student_twice(server: Server) -> None:
     view = server.wait(name)
     assert view["status"] == "review claims"
     assert view["undecided"] == ["C1", "C2"]
+    assert view["claims"][0]["questions"][0].startswith("Why 10,")
     assert view["draft"]["email"] == ""
     assert server.client.get(f"/api/applications/{name}/files/cv.pdf").status_code == 409
 

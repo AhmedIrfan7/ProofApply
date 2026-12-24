@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Application, fileUrl, rewrite } from "./api";
+import { type Application, type Claim, fileUrl, rewrite } from "./api";
 import { NotUsed, SafeLink } from "./claims";
 import { Company } from "./company";
 import type { Act } from "./page";
@@ -25,6 +25,7 @@ export function Ready({ application, act }: { application: Application; act: Act
       </p>
       <CopyText title="Email" text={draft.email} />
       <CopyText title="LinkedIn message" text={draft.linkedin} />
+      <Questions claims={application.claims} />
       <Rewrite application={application} act={act} />
       {draft.skills.length > 0 && (
         <>
@@ -64,6 +65,28 @@ export function Ready({ application, act }: { application: Application; act: Act
         <a href="#">Start another application</a>
       </p>
     </section>
+  );
+}
+
+function Questions({ claims }: { claims: Claim[] }) {
+  if (claims.length === 0) return null;
+  return (
+    <>
+      <h2>Prepare for the interview</h2>
+      <p>
+        Open the code of each claim and explain it out loud. An interviewer could then ask
+        questions like these. Only you see them.
+      </p>
+      <ul className="facts">
+        {claims.map((claim) => (
+          <li key={claim.id}>
+            <SafeLink href={claim.passages[0]?.link ?? null}>{claim.text}</SafeLink>
+            <br />
+            {claim.questions.join(" ")}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

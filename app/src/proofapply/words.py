@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from itertools import islice
 
 from proofapply_verifier.index import split_words
 
@@ -35,6 +36,15 @@ def project_title(project: str) -> str:
             part = part[0].upper() + part[1:]
         title.append(part)
     return " ".join(title) or project
+
+
+def same_start(one: str, other: str) -> bool:
+    """Whether two sentences start with the same three words that carry meaning."""
+    first, second = (
+        list(islice(filter(None, (set(split_words(word)) for word in words(text))), 3))
+        for text in (one, other)
+    )
+    return len(first) == 3 and first == second
 
 
 def alike(one: str, other: str, share: float | None = None) -> bool:

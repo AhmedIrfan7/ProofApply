@@ -22,7 +22,7 @@ from .ask import AskModel, Reply
 from .job import Job
 from .ledger import Claim, Project, Skill, full_name
 from .wording import problem, without_reasons
-from .words import alike, words
+from .words import alike, same_start, words
 
 _MAX_FILES = 120
 _HITS = 4
@@ -30,9 +30,10 @@ _MAX_IDLE = 2
 _ENOUGH = 6
 """With this many claims, the agent may stop when it has no more ideas."""
 _MAX_ABOUT = 3_600
-_SAME_WORDS = 0.42
-_SAME_LINES = 0.25
-"""Two claims that share this much of both say the same thing. Chosen from 46 real claims."""
+_SAME = ((0.6, 0.3), (0.25, 0.42))
+"""Two claims that share this much of their lines, and then of their words, say the same thing.
+Chosen from real claims.
+"""
 _NOT_PROSE = re.compile(r"```.*?(```|\Z)|<!--.*?-->|<[^>]*>|!\[[^\]]*\](\([^)]*\))?", re.DOTALL)
 
 _INSTRUCTIONS = """\
@@ -300,7 +301,10 @@ def _repeats(claim: Claim, claims: Iterable[Claim]) -> bool:
     for other in claims:
         if other.passed and other.project == claim.project:
             shared = len(lines & _lines(other)) / max(min(len(lines), len(_lines(other))), 1)
-            if alike(claim.text, other.text, _SAME_WORDS if shared >= _SAME_LINES else None):
+            limit = next(
+                (same_words for same_lines, same_words in _SAME if shared >= same_lines), None
+            )
+            if alike(claim.text, other.text, limit):
                 return True
     return False
 
@@ -310,7 +314,9 @@ def _lines(claim: Claim) -> set[tuple[str, int | None, int]]:
 
 
 def _already_said(text: str, project: str, claims: Iterable[Claim]) -> bool:
-    """Whether an accepted claim about this project uses mostly the same words."""
+    """Whether an accepted claim about this project uses mostly the same words, or starts alike."""
     return any(
-        alike(text, claim.text) for claim in claims if claim.passed and claim.project == project
+        alike(text, claim.text) or same_start(text, claim.text)
+        for claim in claims
+        if claim.passed and claim.project == project
     )

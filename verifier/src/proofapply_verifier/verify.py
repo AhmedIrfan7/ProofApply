@@ -12,6 +12,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import pairwise
 from typing import Any
 
 from .authorship import Authorship, Candidate, Role, Spot, check_authorship
@@ -234,7 +235,7 @@ def verify_claim(
     lines = _find_quotes(answer.quotes, shown)
     if not lines:
         return result(Verdict.UNCHECKED, ClaimReason.BAD_QUOTE, explanation=said)
-    proof = [_proof(repo, line) for line in _with_names(claim, lines, shown)]
+    proof = [_proof(repo, line) for line in _for_reader(claim, lines, shown)]
     if candidate:
         authorship = _who_wrote(repo, lines, candidate)
         if problem := _AUTHOR_PROBLEMS.get(authorship.role):
@@ -596,8 +597,10 @@ def _imports(packages: Iterable[str], uses: Iterable[str]) -> bool:
     )
 
 
-def _with_names(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> list[_Line]:
-    """The quoted lines, and the lines next to them that hold a name from the claim.
+def _for_reader(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> list[_Line]:
+    """The quoted lines, and the lines next to them that explain them.
+
+    These hold a name from the claim, or the function that a quoted "@tool" belongs to.
 
     Only for the reader. The rules look at what the model really quoted.
     """
@@ -608,11 +611,16 @@ def _with_names(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> l
         holding = [line for line in nearby if name in _letters(line.text)]
         if holding and not any(id(line) in chosen for line in holding):
             chosen.add(id(holding[0]))
+    for line, following in pairwise(nearby):
+        is_decorator = suffix(line.piece.path) == ".py" and line.text.strip().startswith("@")
+        if is_decorator and id(line) in chosen and line.piece is following.piece:
+            chosen.add(id(following))
     return [line for line in shown if id(line) in chosen]
 
 
 def _names(claim: str) -> Iterator[tuple[str, str]]:
     """Every name in the claim, as written and in plain letters."""
+    claim = claim.replace("I/O", "i/o")
     for match in _WORD.finditer(claim):
         word = match[0].removesuffix("'s").rstrip(".'")
         starts_sentence = match.start() == 0 or claim[: match.start()].rstrip().endswith(".")
