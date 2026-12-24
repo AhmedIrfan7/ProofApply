@@ -41,6 +41,11 @@ class NewApplication(_Body):
     repositories: list[Address]
 
 
+class Details(BaseModel):
+    profile: Profile
+    repositories: list[str]
+
+
 class Needs(_Body):
     keep: list[str]
 
@@ -132,6 +137,11 @@ def create_app(database: Path, tools: Callable[[Tell], Tools], site: Path | None
     @app.post("/api/applications", status_code=201)
     def start(new: NewApplication) -> dict[str, str]:
         return {"id": desk.start(new.post, new.profile, new.repositories)}
+
+    @app.get("/api/details")
+    def last_details() -> Details | None:
+        last = desk.last_details()
+        return Details(profile=last[0], repositories=last[1]) if last else None
 
     @app.get("/api/applications")
     def show_all() -> list[Summary]:

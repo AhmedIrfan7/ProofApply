@@ -75,13 +75,19 @@ export type Summary = {
   company: string;
 };
 
+export type Details = { profile: Profile; repositories: string[] };
+
 const BASE = "/api/applications";
 
 async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
+  return send(BASE + path, body, method);
+}
+
+async function send<T>(address: string, body?: unknown, method = "POST"): Promise<T> {
   let response: Response;
   try {
     response = await fetch(
-      BASE + path,
+      address,
       body === undefined
         ? undefined
         : {
@@ -114,6 +120,7 @@ function explain(detail: unknown): string {
   return "Something went wrong";
 }
 
+export const lastDetails = () => send<Details | null>("/api/details");
 export const list = () => call<Summary[]>("");
 export const move = (id: string, stage: Stage) => call<null>(`/${id}/stage`, { stage });
 export const remove = (id: string) => call<null>(`/${id}`, {}, "DELETE");
