@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from proofapply_verifier.index import split_words
+from proofapply_verifier.technologies import LANGUAGES
 from pydantic import BaseModel, ConfigDict
 
 from .job import Job, Need, known_names
@@ -20,6 +21,9 @@ _BACHELOR = re.compile(r"(?i:\b(bachelor|undergraduate))|\bB\.?Sc?\b")
 _HIGHER = re.compile(r"(?i:\b(master'?s|ph\.?d|doctorate)\b)|\bM\.?Sc\b|\bMS (?=in\b|degree\b)")
 _DEGREE = re.compile(r"\bdegree\b", re.IGNORECASE)
 _DEGREE_WORDS = set(split_words("bachelor bachelors master masters degree bs bsc ms msc in of"))
+
+
+_MAX_LANGUAGE_WORDS = 6
 
 
 class NotApprovedError(RuntimeError):
@@ -102,7 +106,7 @@ class Application(BaseModel):
                 skills=tuple(
                     name
                     for name in map(cv_name, known_names(list(need.technologies)))
-                    if name in skills
+                    if name in skills and (name not in LANGUAGES or _is_short(need))
                 ),
                 stated=_is_stated(need, self.profile),
             )
@@ -175,6 +179,11 @@ class Application(BaseModel):
     @classmethod
     def load(cls, path: Path) -> Application:
         return cls.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def _is_short(need: Need) -> bool:
+    """Using Python shows "Good knowledge of Python", but not "Train models with Python"."""
+    return len(set(split_words(need.summary))) <= _MAX_LANGUAGE_WORDS
 
 
 def _is_stated(need: Need, profile: Profile) -> bool:

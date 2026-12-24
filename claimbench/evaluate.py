@@ -66,7 +66,8 @@ class SavedAnswers:
             self.answers = json.loads(self.path.read_text(encoding="utf-8"))
 
     def __call__(self, instructions: str, message: str) -> str:
-        question = json.dumps([self.chat.model, self.chat.url, instructions, message])
+        asked = [self.chat.model, self.chat.url, instructions, message]
+        question = json.dumps([*asked, self.chat.effort] if self.chat.effort else asked)
         name = hashlib.sha256(question.encode()).hexdigest()
         if name not in self.answers:
             self.answers[name] = self.chat(instructions, message)
@@ -213,6 +214,7 @@ def main() -> int:
     parser.add_argument("--show-missed", action="store_true")
     parser.add_argument("--model", help="also run the full verifier, for example gemma4:e4b")
     parser.add_argument("--url", default=LOCAL, help="where the model runs")
+    parser.add_argument("--effort", help="how long the model may think, such as none or low")
     parser.add_argument(
         "--compare", action="store_true", help="also ask the model without our search and rules"
     )
@@ -225,7 +227,8 @@ def main() -> int:
     ask = None
     if options.model:
         name = re.sub(r"[^\w.-]", "-", options.model)
-        chat = Chat(options.model, ANSWER_SCHEMA, options.url, os.environ.get("PROOFAPPLY_API_KEY"))
+        key = os.environ.get("PROOFAPPLY_API_KEY")
+        chat = Chat(options.model, ANSWER_SCHEMA, options.url, key, effort=options.effort)
         ask = SavedAnswers(HERE / ".answers" / f"{name}.json", chat)
 
     def run(project: Project) -> list[Row]:

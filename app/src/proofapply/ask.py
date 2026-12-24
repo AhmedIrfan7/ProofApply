@@ -20,8 +20,16 @@ class Reply(BaseModel):
 
 class AskModel(Protocol):
     def __call__[T: Reply](
-        self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
-    ) -> T: ...
+        self,
+        instructions: str,
+        message: str,
+        shape: type[T],
+        pictures: Sequence[str] = (),
+        *,
+        think: bool = True,
+    ) -> T:
+        """Without thinking, a model on your own computer answers several times faster."""
+        ...
 
 
 @dataclass
@@ -34,7 +42,13 @@ class ChatModel:
     tokens_out: int = field(default=0, init=False)
 
     def __call__[T: Reply](
-        self, instructions: str, message: str, shape: type[T], pictures: Sequence[str] = ()
+        self,
+        instructions: str,
+        message: str,
+        shape: type[T],
+        pictures: Sequence[str] = (),
+        *,
+        think: bool = True,
     ) -> T:
         chat = Chat(
             self.model,
@@ -43,6 +57,8 @@ class ChatModel:
             self.key,
             most_tokens=self.most_tokens,
         )
+        if not think and chat.is_local:  # Paid services may not know this setting.
+            chat.effort = "none"
         try:
             for _ in range(_TRIES):
                 try:

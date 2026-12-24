@@ -19,13 +19,15 @@ from .write import wrote_all
 LINKEDIN_LIMIT = 300
 """The most characters LinkedIn allows in the note of an invitation."""
 _MAX_TECHNOLOGIES = 7
+_LETTER_SIZES = (10.5, 10, 9.5)
+"""In points. Smaller ones are hard to read on paper."""
 
 
 def export(application: Application) -> dict[str, bytes]:
     """Every file by name. Fails if one claim is not approved."""
     application.check_ready()
     return {
-        "cv.pdf": _pdf("cv.typ", _cv(application)),
+        "cv.pdf": _one_page("cv.typ", _cv(application)),
         "evidence.pdf": _pdf("evidence.typ", _evidence(application)),
         "email.txt": email(application).encode(),
         "linkedin.txt": linkedin(application).encode(),
@@ -34,8 +36,21 @@ def export(application: Application) -> dict[str, bytes]:
 
 def _pdf(template: str, data: dict[str, Any]) -> bytes:
     """The data goes in as plain values, so text in it can never act as layout code."""
-    source = resources.files("proofapply").joinpath("templates", template).read_bytes()
-    return typst.compile(source, format="pdf", sys_inputs={"data": json.dumps(data)})
+    return typst.compile(_source(template), format="pdf", sys_inputs={"data": json.dumps(data)})
+
+
+def _one_page(template: str, data: dict[str, Any]) -> bytes:
+    """With smaller letters if that is enough. Otherwise two pages in the usual size."""
+    for size in _LETTER_SIZES:
+        inputs = {"data": json.dumps(data | {"size": size})}
+        pages = typst.query(_source(template), "<pages>", field="value", sys_inputs=inputs)
+        if json.loads(pages) == [1]:
+            return _pdf(template, data | {"size": size})
+    return _pdf(template, data | {"size": _LETTER_SIZES[0]})
+
+
+def _source(template: str) -> bytes:
+    return resources.files("proofapply").joinpath("templates", template).read_bytes()
 
 
 def _cv(application: Application) -> dict[str, Any]:

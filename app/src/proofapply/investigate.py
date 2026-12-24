@@ -129,7 +129,8 @@ def investigate(
         left = budget.turns - turn
         passed = sum(claim.passed for claim in checked.values())
         tell(f"Searching the code, round {turn + 1} of at most {budget.turns}. Claims: {passed}")
-        reply = ask(_INSTRUCTIONS, _message(job, about, checked, past, news, left), _Turn)
+        message = _message(job, about, checked, past, news, left)
+        reply = ask(_INSTRUCTIONS, message, _Turn, think=False)
 
         returned: list[str] = []
         for idea in reply.claims[:3]:
