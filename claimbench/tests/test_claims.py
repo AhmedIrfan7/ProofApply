@@ -51,6 +51,23 @@ def test_the_development_claims_follow_the_rules() -> None:
     assert set(Counter(claim.project.id for claim in claims.claims).values()) == {10, 15}
 
 
+def test_the_held_out_claims_share_nothing_with_the_development_claims() -> None:
+    development, held_out = load(DATA / "development.json"), load(DATA / "held-out.json")
+    assert held_out.split == "held-out"
+    assert len(held_out.claims) == 300
+    assert set(Counter(claim.project.id for claim in held_out.claims).values()) == {15}
+    assert not {c.id for c in development.claims} & {c.id for c in held_out.claims}
+    for name in ("numbers.json", "written.json"):
+        text = (DATA / name).read_text(encoding="utf-8")
+        assert not [p.repository for p in held_out.projects if p.repository in text]
+    used = {project.repository for project in development.projects}
+    assert not used & {project.repository for project in held_out.projects}
+
+
+def test_nobody_has_shared_an_ai_answer_for_the_held_out_claims() -> None:
+    assert not list((DATA.parent / "labels").glob("held-out.ai*.json"))
+
+
 def test_links_are_fixed_to_the_commit(tmp_path: Path) -> None:
     code, role = load(write(tmp_path, GOOD)).claims
     commit = "a" * 40

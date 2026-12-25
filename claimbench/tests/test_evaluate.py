@@ -12,6 +12,7 @@ from evaluate import (
     Row,
     SavedAnswers,
     measure,
+    read_labels,
     report,
     report_comparison,
     report_verifier,
@@ -161,3 +162,17 @@ def test_each_question_is_asked_once(tmp_path: Path) -> None:
     ]
     assert SavedAnswers(path, chat)("b", "x") == "answer 2"
     assert chat.asked == 2
+
+
+def test_the_labels_say_which_claims_they_are_about(tmp_path: Path) -> None:
+    labels = {
+        "CB-201": {"label": "supported", "note": ""},
+        "CB-202": {"label": "not_supported", "note": ""},
+        "CB-203": {"label": "docs_only", "note": ""},
+        "CB-204": {"label": "unsure", "note": ""},
+    }
+    path = tmp_path / "held-out.first.json"
+    path.write_text(json.dumps({"split": "held-out", "labels": labels}), encoding="utf-8")
+    split, answers = read_labels(path)
+    assert split == "held-out"
+    assert answers == {"CB-201": True, "CB-202": False, "CB-203": False}

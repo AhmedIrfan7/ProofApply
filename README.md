@@ -89,7 +89,7 @@ What you add yourself, such as education or work experience, is marked as self-r
 | [app](app/README.md) | The agents, the writer, the files and the server |
 | [web](web/README.md) | The website |
 | [mcp-server](mcp-server/README.md) | Lets the AI tools you already use check claims about your code |
-| [claimbench](claimbench/README.md) | 200 true and false claims about real projects, to measure the verifier |
+| [claimbench](claimbench/README.md) | 500 true and false claims about real projects, to measure the verifier |
 | [infra](docs/hosting.md) | Sets up the hosted version |
 
 ## Roadmap
