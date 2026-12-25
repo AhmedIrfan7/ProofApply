@@ -1,0 +1,42 @@
+name: The check was wrong
+description: It accepted a false claim, or turned down a true one. These reports help the most.
+labels: ["wrong check"]
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Only use public repositories, and leave out names and email addresses."
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options:
+        - A false claim passed
+        - A true claim was turned down
+    validations:
+      required: true
+  - type: input
+    id: claim
+    attributes:
+      label: The claim, word for word
+      placeholder: Retries failed requests three times.
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: Link to the repository, at a fixed commit if you can
+      placeholder: https://github.com/OWNER/REPO/tree/COMMIT
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is the result wrong?
+      description: Which lines show it, or what does the code really do?
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: AI model, and the reason that was shown
+      placeholder: "gemma4:e4b, a number in the claim is not in the quoted code"
