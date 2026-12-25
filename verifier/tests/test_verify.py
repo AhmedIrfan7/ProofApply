@@ -386,6 +386,22 @@ def test_language_model_needs_a_sign_of_one(make_repo, name: str, line: str, pas
     assert (result.reason is ClaimReason.NAME) is not passes
 
 
+@pytest.mark.parametrize(
+    ("claim", "passes"),
+    [
+        ("Retries requests without calling a language model", False),
+        ("Retries requests without any settings", False),
+        ("Never retries requests", False),
+        ("Retries requests after a time without data", True),
+    ],
+)
+def test_lines_cannot_show_what_is_not_there(make_repo, claim: str, passes: bool) -> None:
+    result = verify(make_repo, claim, Model("supported", LOOP))
+    assert result.passed is passes
+    assert (result.reason is ClaimReason.ABSENCE) is not passes
+    assert result.evidence  # A person can still judge.
+
+
 def test_kind_of_thing_is_not_a_name(make_repo) -> None:
     code = "@app.get('/users')\ndef users():\n    return load_users()\n"
     model = Model("supported", "return load_users()")

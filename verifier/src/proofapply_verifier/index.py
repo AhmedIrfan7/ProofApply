@@ -41,6 +41,11 @@ _SETTINGS_NAMES = MANIFESTS | {"dockerfile", "makefile", "procfile"}
 
 _MAX_TEXT_BYTES = 200_000
 _MAX_PIECE_LINES = 40
+_MAX_LENGTH = 2
+"""Long code scores lower, but from twice the average on not more so. We show only the part of
+a long function that fits a claim best, so the rest of it does no harm."""
+_DATA_SHARE = 5
+"""One of this many results may be JSON, as long as there is other code to show."""
 _HEADING = re.compile(r"#{1,6}\s")
 
 
@@ -107,7 +112,7 @@ class Index:
             found = self._found.get(word, [])
             rarity = math.log(1 + (len(self.pieces) - len(found) + 0.5) / (len(found) + 0.5))
             for number, weight in found:
-                length = 0.25 + 0.75 * self._lengths[number] / self._average
+                length = 0.25 + 0.75 * min(self._lengths[number] / self._average, _MAX_LENGTH)
                 scores[number] += rarity * weight * 2.2 / (weight + 1.2 * length)
         hits = [
             Hit(piece, score * (0.5 if piece.in_tests else 1.0))
@@ -115,7 +120,18 @@ class Index:
             if include_docs or piece.kind is not PieceKind.DOCS
         ]
         hits.sort(key=lambda hit: (-hit.score, hit.piece.path, hit.piece.cell or 0, hit.piece.line))
-        return hits[:limit]
+        return _data_last(hits, max(1, limit // _DATA_SHARE))[:limit]
+
+
+def _data_last(hits: Sequence[Hit], places: int) -> list[Hit]:
+    """Move most JSON behind the code. A file full of texts matches every claim about texts."""
+    first: list[Hit] = []
+    later: list[Hit] = []
+    for hit in hits:
+        is_data = suffix(hit.piece.path) == ".json"
+        places -= is_data
+        (later if is_data and places < 0 else first).append(hit)
+    return first + later
 
 
 def build_index(repo: Repo) -> Index:
@@ -382,6 +398,7 @@ def _text_pieces(repo: Repo, path: str, content: bytes) -> Iterator[Piece]:
 
 _RUN = re.compile(r"[^\W\d_]+|\d+(?:\.\d+)?")
 CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+_SHORT_PLURAL = re.compile(r"(?<![A-Za-z])([A-Z]{2,})s(?![A-Za-z])")
 _DIGIT_GROUP = re.compile(r"(?<=\d)[,_](?=\d{3}(?!\d))")
 _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve"
 NUMBER_WORDS = {word: str(value) for value, word in enumerate(_NUMBERS.split())}
@@ -395,7 +412,8 @@ _COMMON = set(_COMMON_TEXT.split())
 
 def split_words(text: str) -> Iterator[str]:
     """Words in a comparable form: ``hashPasswords`` gives hashpassword, hash, password."""
-    for run in _RUN.findall(_DIGIT_GROUP.sub("", text)):
+    text = _SHORT_PLURAL.sub(r"\1", _DIGIT_GROUP.sub("", text))  # "CVs" is "cv" in code.
+    for run in _RUN.findall(text):
         parts = CAMEL.findall(run) if run.isascii() else []
         for part in {run, *parts}:
             word = part.lower()
@@ -423,7 +441,7 @@ def _weighted_words(piece: Piece) -> dict[str, float]:
         (piece.text, 1),
         (piece.path, 1),
         (" ".join(piece.uses), 1),
-        (piece.name or "", 2),
+        (piece.name or "", 4),
     ):
         for word in split_words(text):
             words[word] += weight

@@ -47,13 +47,13 @@ Results on the development set, with the AI's labels:
 | Code search, 71 true claims | Linked code found |
 |---|---|
 | In the first result | 35 |
-| In the first 3 | 55 |
-| In the first 5 | 63 |
+| In the first 3 | 53 |
+| In the first 5 | 61 |
 | In the first 10 | 67 |
 
 | Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
 |---|---|
-| False claims let through | 1 of 69 |
+| False claims let through | 0 of 69 |
 | True claims passed | 64 of 71 |
 | True claims left for a person to check, or not checked | 4 of 71 |
 | True claims wrongly called unsupported | 3 of 71 |
@@ -65,18 +65,19 @@ We asked the same model about the same claims in three ways:
 | Way | False claims let through | True claims passed |
 |---|---|---|
 | One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
-| With our code search, believing the model | 1 of 69 | 68 of 71 |
-| With our code search and fixed rules (the full verifier) | 1 of 69 | 64 of 71 |
+| With our code search, believing the model | 1 of 69 | 67 of 71 |
+| With our code search and fixed rules (the full verifier) | 0 of 69 | 64 of 71 |
 
 - **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
-- **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 4 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
+- **The fixed rules help little on this set.** They stopped the one false claim that the model had missed, and sent 3 true ones to a person. We wrote the rule that stopped it after we had seen that claim. The final test set decides whether the rules stay.
 - The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
-- The one that our verifier let through is "Uses a supervisor agent that decides which agent works next". In that code, the agents hand work to each other. The model saw the right lines and overlooked the word "supervisor". An earlier version stopped this claim. Small changes in what the model sees can change its answer, so a difference of one claim says little.
+- The one that the model let through with our search is "Writes community reports from fixed templates, without calling a language model". Lines of code can never show what a program does not do, so such claims now always need a person.
+- Small changes in what the model sees can change its answer. An earlier version let through another false claim instead, so a difference of one claim says little.
 - A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
 
 The full verifier uses about 4,400 tokens in and 900 out for each claim, or roughly $0.001 at $0.10 and $0.50 per million. Other models count tokens differently.
 
-**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 1 of 69 would still allow a true rate of almost 7%.
+**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 69 would still allow a true rate of about 4%.
 
 - "Passed" means that the model agreed and every rule was met. The tool still says "check this yourself", because no model has been tested enough.
 - The technology checker compares a claim with 33 technologies and only tests whether they are used, not the rest of the sentence.
@@ -106,7 +107,7 @@ uv run python counted.py --model gemma4:e4b
 | `gemma4:e4b` | Result |
 |---|---|
 | False claims let through | 0 of 21 |
-| True claims passed | 12 of 14 |
+| True claims passed | 13 of 14 |
 
 **The real number is worse.** We developed these checks with 38 other false claims about three projects. Without them, 8 got through. With them, 2 still do, such as "50 MB for each user" when the code allows 50 MB for each file. We also changed the second question once after a first run on the 35 claims above, so they are no longer unseen.
 
