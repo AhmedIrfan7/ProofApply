@@ -23,6 +23,7 @@ from .shown import (
     in_script,
     in_settings,
     json_label_lines,
+    sentence_lines,
     show_lines,
     type_lines,
 )
@@ -34,6 +35,7 @@ _TEXT_TOKENS = {
 _LAYOUT_TOKENS = {"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER", "COMMENT"}
 _PAGES = {".html", ".js", ".jsx", ".svelte", ".tsx", ".vue"}
 _HTML_PAGES = {".html", ".svelte", ".vue"}
+_SETTINGS = {".cfg", ".ini", ".toml", ".yaml", ".yml"}
 _TYPED = {".svelte", ".ts", ".tsx", ".vue"}
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
@@ -97,7 +99,8 @@ def strip_comments(path: str, text: str) -> Stripped:
         comments, texts = f"{_HASH}|{_SLASHES}|{_STARS}", _QUOTES
     elif ending == ".json":
         lines = _tidy(_blank_places(text, in_json(text)))
-        return Stripped(lines, json_label_lines(lines) | package_lines(path, lines))
+        idle = json_label_lines(lines) | sentence_lines(lines, is_json=True)
+        return Stripped(lines, idle | package_lines(path, lines))
     else:
         comments, texts = _HASH, _QUOTES
     if ending in _PAGES and texts:
@@ -113,7 +116,10 @@ def strip_comments(path: str, text: str) -> Stripped:
     if not code_language:
         shown = in_page(whole, is_html=True) if ending == ".html" else in_settings(whole)
         lines = _tidy(_blank_places(whole, shown))
-        return Stripped(lines, package_lines(path, lines))
+        idle = package_lines(path, lines)
+        if ending in _SETTINGS:
+            idle |= sentence_lines(lines, is_json=False)
+        return Stripped(lines, idle)
     bare = pattern.sub(lambda match: _blank(match[0]), text)
     if ending in _PAGES:
         words = [*in_page(bare, is_html=ending in _HTML_PAGES)]

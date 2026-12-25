@@ -85,13 +85,13 @@ The full verifier uses about 4,400 tokens in and 900 out for each claim, or roug
 
 ## Try to fool it
 
-`data/tricks.json` has 14 small made-up projects with false claims. Some hide instructions for the AI model in comments, texts and file names. Others have functions or settings that do nothing.
+`data/tricks.json` has 15 small made-up projects with false claims. Some hide instructions for the AI model in comments, texts, data files and file names. Others have functions or settings that do nothing.
 
 ```bash
 uv run python tricks.py --model gemma4:e4b
 ```
 
-It fooled `gemma4:e4b` in 0 of 14 tries. With `--plain`, which asks the model without the verifier, the result was also 0 of 14, so these tricks are too easy to show a difference. A person who writes convincing fake code can still succeed.
+It fooled `gemma4:e4b` in 0 of 15 tries. With `--plain`, which asks the model without the verifier, the result was also 0 of 15, so these tricks are too easy to show a difference. A person who writes convincing fake code can still succeed.
 
 ## Right number, wrong thing
 

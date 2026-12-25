@@ -145,3 +145,26 @@ save(rank);"""
 )
 def test_printed_messages_prove_nothing(path: str, line: str, idle: bool) -> None:
     assert (1 in strip_comments(path, f"{line}\nx = 1").text_lines) is idle
+
+
+@pytest.mark.parametrize(
+    ("path", "line", "idle"),
+    [
+        ("a.json", '  "claim": "Allows 60 requests per minute by default.",', True),
+        ("a.json", '{"claim": "Allows 60 requests per minute by default.", "true": true}', True),
+        ("a.json", '  "Encrypts every file twice before the upload",', True),
+        ("a.json", '  "text": "=You sort people by\\nhow well they fit.",', True),
+        ("a.json", '  "text": "=You sort these people by age: {{ $json.people }}",', False),
+        ("a.json", '  "query": "SELECT name FROM people ORDER BY age",', False),
+        ("a.json", '  "note": "Allows 60 requests per minute by default.", "limit": 60', False),
+        ("a.json", '  "model": "gpt-4o mini",', False),
+        ("a.yml", "note: Encrypts every file twice before the upload", True),
+        ("a.yml", "  - Encrypts every file twice before the upload", True),
+        ("a.toml", 'note = "Encrypts every file twice before the upload"', True),
+        ("a.yml", "run: python manage.py migrate then load sample data", False),
+        ("a.yml", "image: postgres:18", False),
+        ("a.yml", "  - uvicorn app main server start --port 80", False),
+    ],
+)
+def test_sentences_in_data_do_nothing(path: str, line: str, idle: bool) -> None:
+    assert (strip_comments(path, line).text_lines == {1}) is idle
