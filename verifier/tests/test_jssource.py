@@ -72,3 +72,9 @@ def test_a_name_passed_on_counts_only_without_types() -> None:
     code = 'import express from "express";\nstart(express);'
     assert look(code, "a.js") == "express reference"
     assert look(code, "a.ts") == "unclear"
+
+
+def test_package_that_is_loaded_only_when_it_is_needed() -> None:
+    code = 'const L = (await import("leaflet")).default;\nconst map = L.map(node);\n'
+    [use] = analyse_script("Map.jsx", code, ["leaflet"]).uses
+    assert (use.line, use.symbol) == (2, "leaflet")

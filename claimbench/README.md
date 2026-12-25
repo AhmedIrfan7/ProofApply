@@ -2,7 +2,7 @@
 
 Claims about real projects, each with a label that says whether the code supports it. We use them to measure how often ProofApply gets a claim wrong.
 
-> **Status:** an AI model has labelled the first 150 claims. **No person has checked those labels yet**, so there is no error rate to publish.
+> **Status:** an AI model has labelled the first 200 claims. **No person has checked those labels yet**, so there is no error rate to publish.
 
 **About half of these claims are false on purpose.** Do not quote them as facts about the projects.
 
@@ -12,8 +12,8 @@ Claims about real projects, each with a label that says whether the code support
 
 | Label | Claims |
 |---|---|
-| `supported` | 75 |
-| `not_supported` | 74 |
+| `supported` | 100 |
+| `not_supported` | 99 |
 | `docs_only` | 1 |
 
 The same AI model helped to write the claims, so its labels are not an independent check. We use them to find mistakes in the checker while we build it. Before we publish an error rate, a person must label the held-out set, and two people must label a shared part of it.
@@ -25,7 +25,7 @@ cd claimbench
 uv run python evaluate.py
 ```
 
-The first run downloads the ten projects into `claimbench/.copies/`. Add `--show-missed` to list the claims whose code was not found in the first five results.
+The first run downloads the 15 projects into `claimbench/.copies/`. Add `--show-missed` to list the claims whose code was not found in the first five results.
 
 To measure the full verifier too, name a model. This one runs on your own computer with [Ollama](../verifier/README.md#check-any-claim) and takes about 20 minutes on a laptop graphics card:
 
@@ -39,24 +39,26 @@ Answers are saved in `claimbench/.answers/`, so a second run asks only new quest
 
 Results on the development set, with the AI's labels:
 
-| Technology checker, 23 of 150 claims | Result |
+| Technology checker, 26 of 200 claims | Result |
 |---|---|
-| False claims let through | 0 of 9 |
-| True claims not verified | 0 of 14 |
+| False claims let through | 0 of 10 |
+| True claims not verified | 0 of 16 |
 
-| Code search, 71 true claims | Linked code found |
+| Code search, 96 true claims | Linked code found |
 |---|---|
-| In the first result | 35 |
-| In the first 3 | 53 |
-| In the first 5 | 61 |
-| In the first 10 | 67 |
+| In the first result | 49 |
+| In the first 3 | 73 |
+| In the first 5 | 83 |
+| In the first 10 | 90 |
 
-| Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
+| Full verifier with `gemma4:e4b`, 190 of 200 claims | Result |
 |---|---|
-| False claims let through | 0 of 69 |
-| True claims passed | 63 of 71 |
-| True claims left for a person to check, or not checked | 5 of 71 |
-| True claims wrongly called unsupported | 3 of 71 |
+| False claims let through | 0 of 94 |
+| True claims passed | 87 of 96 |
+| True claims left for a person to check, or not checked | 5 of 96 |
+| True claims wrongly called unsupported | 4 of 96 |
+
+**New projects are harder.** The last 50 claims are about five projects that the verifier had never seen. In the first run on them, it let through 2 of 25 false claims. Both were about one project, which has 49 files that nothing loads, left over from a template. We then taught the verifier to find such files, and the table shows the result after that. So expect worse numbers than these on projects that we have not seen.
 
 ### Is our search and checking worth it?
 
@@ -64,20 +66,21 @@ We asked the same model about the same claims in three ways:
 
 | Way | False claims let through | True claims passed |
 |---|---|---|
-| One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
-| With our code search, believing the model | 1 of 69 | 66 of 71 |
-| With our code search and fixed rules (the full verifier) | 0 of 69 | 63 of 71 |
+| One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 94 | 52 of 96 |
+| With our code search, believing the model | 2 of 94 | 90 of 96 |
+| With our code search and fixed rules (the full verifier) | 0 of 94 | 87 of 96 |
 
 - **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
-- **The fixed rules help little on this set.** They stopped the one false claim that the model had missed, and sent 3 true ones to a person. We wrote the rule that stopped it after we had seen that claim. The final test set decides whether the rules stay.
+- **The fixed rules help less.** They stopped the two false claims that the model had missed, and sent 3 true ones to a person. We wrote the rules that stopped them after we had seen these claims. The final test set decides whether the rules stay.
 - The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
-- The one that the model let through with our search is "Writes community reports from fixed templates, without calling a language model". Lines of code can never show what a program does not do, so such claims now always need a person.
+- With our search, the model let through "Writes community reports from fixed templates, without calling a language model". Lines of code can never show what a program does not do, so such claims now always need a person.
+- It also believed code in a file that nothing loads. Such code now proves nothing.
 - Small changes in what the model sees can change its answer. An earlier version let through another false claim instead, so a difference of one claim says little.
 - A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
 
 The full verifier uses about 4,400 tokens in and 900 out for each claim, or roughly $0.001 at $0.10 and $0.50 per million. Other models count tokens differently.
 
-**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 69 would still allow a true rate of about 4%.
+**These are not error rates.** We used these claims to fix the checker, and no person has checked the labels. The same AI model helped to write the claims and the verifier, which may make them easy to judge. Even with fair claims, 0 of 94 would still allow a true rate of about 3%.
 
 - "Passed" means that the model agreed and every rule was met. The tool still says "check this yourself", because no model has been tested enough.
 - The technology checker compares a claim with 33 technologies and only tests whether they are used, not the rest of the sentence.
@@ -183,7 +186,7 @@ Use a neutral name like `second`, because label files are public.
 
 ## What is in the first set
 
-`data/development.json` has 15 claims about each of 10 projects, all fixed to one commit.
+`data/development.json` has 15 claims about each of the first 10 projects and 10 about each of the last 5, all fixed to one commit.
 
 | Project | Licence |
 |---|---|
@@ -197,12 +200,17 @@ Use a neutral name like `second`, because label files are public.
 | [ragbase](https://github.com/curiousily/ragbase) | MIT |
 | [lm-proxy](https://github.com/Nayjest/lm-proxy) | MIT |
 | [whisper-website](https://github.com/Kabanosk/whisper-website) | MIT |
+| [QuickMeet](https://github.com/arkaghosh2005/QuickMeet) | MIT |
+| [chessu](https://github.com/dotnize/chessu) | MIT |
+| [mern-ecommerce](https://github.com/RishiBakshii/mern-ecommerce) | MIT |
+| [Keyist-Ecommerce](https://github.com/antkaynak/Keyist-Ecommerce) | MIT |
+| [ollama_pdf_rag](https://github.com/tonykipkemboi/ollama_pdf_rag) | MIT |
 
 | Type | Claims |
 |---|---|
-| Feature | 64 |
-| Technology | 49 |
-| Number | 27 |
+| Feature | 90 |
+| Technology | 61 |
+| Number | 39 |
 | Role | 10 |
 
 We link to these projects and do not copy their code. They have not reviewed or approved the claims.
@@ -211,7 +219,7 @@ We link to these projects and do not copy their code. They have not reviewed or 
 
 - An AI model helped to write the claims, and the false ones are changed on purpose. They may be easier or harder to judge than claims from real CVs.
 - Every role claim is about the maintainer. The true ones are about the maintainer's own projects, so this type is easy for now.
-- All 10 projects use Python.
+- The first 10 projects all use Python. The last five add JavaScript, TypeScript and Java. Other languages are missing.
 - Only a few claims are backed by the docs alone.
 
 ## Rules for the data

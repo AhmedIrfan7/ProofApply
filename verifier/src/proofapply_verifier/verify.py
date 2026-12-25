@@ -17,11 +17,11 @@ from math import prod
 from typing import Any
 
 from .authorship import Authorship, Candidate, Role, Spot, check_authorship
-from .check import Evidence, Verdict, check_technology
+from .check import Evidence, Reason, Verdict, check_technology
 from .counts import counts
 from .files import CODE, JAVASCRIPT, NOTEBOOK, PYTHON, suffix
 from .gitrepo import Repo
-from .index import CAMEL, NUMBER_WORDS, Hit, Index, Piece, PieceKind, split_words
+from .index import CAMEL, NUMBER_WORDS, Hit, Index, Piece, PieceKind, is_about_tests, split_words
 from .redact import redact
 from .technologies import UnknownTechnologyError, find_technology
 from .units import counts_something_else
@@ -137,6 +137,7 @@ class ClaimReason(StrEnum):
     ABSENCE = "quoted code cannot show what a program does not do"
     TEXT_ONLY = "the quoted lines are only words, types or lists of packages, not working code"
     ONLY_TESTS = "the quoted code is only in tests"
+    LEFTOVER = "the quoted code is in a file that nothing in the project loads"
     OTHER_AUTHOR = "the history shows that someone else wrote this code"
     NOT_IN_HISTORY = "none of the commits match this person's addresses"
     HISTORY_MISSING = "the history needed to check the author could not be read"
@@ -158,6 +159,7 @@ class Proof:
     text: str
     link: str | None
     in_tests: bool
+    unused: bool = False
 
 
 @dataclass(frozen=True)
@@ -231,6 +233,8 @@ def verify_claim(
         tool = check_technology(repo, name)
         if tool.verdict is Verdict.UNSUPPORTED:
             return result(tool.verdict, ClaimReason.TOOL_NOT_USED, name)
+        if tool.reason is Reason.LEFTOVER:
+            return result(tool.verdict, ClaimReason.LEFTOVER, name)
         if tool.verdict is not Verdict.VERIFIED:
             tool_not_checked = name
         uses.append(tool.evidence)
@@ -280,11 +284,11 @@ def verify_claim(
 
     if tool_not_checked:
         return review(ClaimReason.TOOL_NOT_CHECKED, tool_not_checked)
-    if absent := _ABSENT.search(claim):
-        return review(ClaimReason.ABSENCE, absent[0])
+    if absent := _absent(claim, lines):
+        return review(ClaimReason.ABSENCE, absent)
     if missing := _not_shown(claim, lines, shown, index):
         return review(*missing)
-    if _counts_something_else(claim, _working(lines)):
+    if _counts_something_else(claim, _working(claim, lines)):
         return review(ClaimReason.OTHER_NUMBER)
     if any(_claimed_numbers(claim)):
         # The right number on the wrong thing is easy to overlook, so it gets its own question.
@@ -387,6 +391,8 @@ def _ask_for_more(
         " packages. They do not show what the program does.",
         ClaimReason.ONLY_TESTS: "The lines that you quoted are only tests. They do not show what"
         " the program does.",
+        ClaimReason.LEFTOVER: "The lines that you quoted are in files that nothing in the project"
+        " loads. They never run.",
     }.get(reason, f'The claim says "{detail}", but no line that you quoted shows it.')
     return (
         f"{_message(claim, shown)}\n{problem} If other code above shows it, quote those lines"
@@ -510,7 +516,10 @@ def _squeeze(text: str) -> str:
 def _proof(repo: Repo, line: _Line) -> Proof:
     piece = line.piece
     link = piece.link if piece.cell is not None else repo.link(piece.path, line.number, line.number)
-    return Proof(piece.path, piece.cell, line.number, line.text.rstrip(), link, piece.in_tests)
+    text = line.text.rstrip()
+    return Proof(
+        piece.path, piece.cell, line.number, text, link, piece.in_tests, unused=piece.unused
+    )
 
 
 # Rules that do not trust the model
@@ -576,6 +585,7 @@ _SPELLINGS = [
             (),
         ),
         (r"\b(CORS|cross-origin)\b", r"(?<![a-z])cors", ()),
+        (r"\bTTL\b", r"(?<![a-z])ttl|expir|setex", ()),
         (r"\bdocker compose\b", r"docker[-_ ]?compose|(?<![a-z])compose\.ya?ml", ()),
         (
             r"\bhugging ?face\b",
@@ -592,6 +602,12 @@ _SPELLINGS = [
 _SMALL_NAMES = set(_SMALL_NAMES_TEXT.split())
 # "Without calling a model", but not "after 30 minutes without use".
 _ABSENT = re.compile(r"\bnever\b|\bwithout\s+(?:\w+ing|an?|any)\b", re.IGNORECASE)
+# A guest is someone without an account, so code for guests does show this.
+_NO_ACCOUNT = re.compile(
+    r"\bwithout\s+(?:signing|logging|registering|creating an account|an? (?:account|login))\b",
+    re.IGNORECASE,
+)
+_GUEST = re.compile(r"guest|anonymous", re.IGNORECASE)
 # A job that asks for language models tempts an AI model to see one in every program. Speech
 # recognition with Whisper is none, so the code has to show at least one sign of it.
 _LANGUAGE_MODEL = re.compile(r"\b(?:language models?|LLMs?)\b", re.IGNORECASE)
@@ -619,7 +635,9 @@ _UNIT = re.compile(
 )
 
 
-_NUMBER_IN_NAME = re.compile(r"\b[A-Za-z]+-\d[\w.]*|\b[Tt]wo-(?=factor|step|way)")
+_NUMBER_IN_NAME = re.compile(
+    r"\b[A-Za-z]+-\d[\w.]*|\b[Tt]wo-(?=factor|step|way)|(?<=\bOAuth )2(?:\.0)?\b"
+)
 
 
 def _numbers(text: str) -> Iterator[tuple[str, float]]:
@@ -648,8 +666,18 @@ def _claimed_numbers(claim: str) -> Iterator[tuple[str, float]]:
             yield word, float(NUMBER_WORDS[word])
 
 
-def _working(lines: Sequence[_Line]) -> list[_Line]:
-    return [line for line in lines if not line.piece.in_tests]
+def _absent(claim: str, lines: Sequence[_Line]) -> str | None:
+    """The part of a claim that says what the program does not do."""
+    if any(_GUEST.search(line.text) for line in _working(claim, lines)):
+        claim = _NO_ACCOUNT.sub(" ", claim)
+    found = _ABSENT.search(claim)
+    return found[0] if found else None
+
+
+def _working(claim: str, lines: Sequence[_Line]) -> list[_Line]:
+    """Without tests and leftovers, because they say nothing about the program."""
+    about_tests = is_about_tests(claim)
+    return [line for line in lines if line.piece.works or (about_tests and line.piece.in_tests)]
 
 
 def _not_shown(
@@ -658,10 +686,10 @@ def _not_shown(
     """What the quoted lines do not show yet, by the fixed rules."""
     if all(line.number in line.piece.text_lines for line in lines):
         return ClaimReason.TEXT_ONLY, None
-    # A number or name that only a test mentions says nothing about the program.
-    working = _working(lines)
+    working = _working(claim, lines)
     if not working:
-        return ClaimReason.ONLY_TESTS, None
+        only_tests = all(line.piece.in_tests for line in lines)
+        return ClaimReason.ONLY_TESTS if only_tests else ClaimReason.LEFTOVER, None
     if number := _missing_number(claim, working):
         return ClaimReason.NUMBER, number
     if name := _missing_name(claim, working, shown, index):
@@ -757,7 +785,7 @@ def _missing_name(
             word
             for word, name in _names(claim)
             if not (name in known if len(name) > 3 else _is_short_name_in(word, name, seen))
-            and not _is_used(word, uses)
+            and not _is_used(word, uses, cited.values())
         ),
         None,
     )
@@ -772,13 +800,18 @@ def _is_short_name_in(word: str, name: str, text: str) -> bool:
     return any(part.lower().startswith(name) or part.lower().endswith(name) for part in parts)
 
 
-def _is_used(name: str, uses: Iterable[str]) -> bool:
-    """Whether the code imports a technology under another name, as in ``import torch``."""
+def _is_used(name: str, uses: Iterable[str], pieces: Iterable[Piece]) -> bool:
+    """Whether the code shows a technology in another way, as in ``import torch``."""
     try:
         technology = find_technology(name)
     except UnknownTechnologyError:
         return False
-    return _imports((*technology.imports, *technology.npm), uses)
+    return _imports((*technology.imports, *technology.npm), uses) or any(
+        sign.path.search(piece.path.lower())
+        and sum(sign.line.search(row) is not None for row in piece.code.split("\n")) >= sign.least
+        for piece in pieces
+        for sign in technology.signs
+    )
 
 
 def _imports(packages: Iterable[str], uses: Iterable[str]) -> bool:
@@ -816,7 +849,7 @@ def _for_reader(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> l
     evidence = [line for line in shown if id(line) in chosen]
     works = {id(line.piece) for line in evidence if line.number not in line.piece.text_lines}
     # Many readers open only the first link, so it should be working code of the program.
-    return sorted(evidence, key=lambda line: (line.piece.in_tests, id(line.piece) not in works))
+    return sorted(evidence, key=lambda line: (not line.piece.works, id(line.piece) not in works))
 
 
 def _names(claim: str) -> Iterator[tuple[str, str]]:

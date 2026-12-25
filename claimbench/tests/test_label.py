@@ -87,7 +87,7 @@ def test_an_answer_can_be_changed(server: Server, path: Path) -> None:
 
 def test_the_page_never_mentions_an_answer(server: Server) -> None:
     data = json.loads(request(server, "GET", "/data")[2])
-    assert len(data["claims"]) == 150
+    assert len(data["claims"]) == 200
     shown = {"id", "type", "text", "project", "projectUrl", "commit"}
     shown |= {"links", "search", "searchUrl"}
     assert all(set(claim) == shown for claim in data["claims"])

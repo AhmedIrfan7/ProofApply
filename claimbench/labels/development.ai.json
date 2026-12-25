@@ -600,6 +600,206 @@
     "CB-150": {
       "label": "not_supported",
       "note": "Agents hand over to each other directly. There is no supervisor."
+    },
+    "CB-151": {
+      "label": "supported",
+      "note": "socketManager.js:295-346 lets the host admit or reject people, and 185-195 stops people who were not admitted."
+    },
+    "CB-152": {
+      "label": "not_supported",
+      "note": "socketManager.js:29 ends a meeting after 6 hours."
+    },
+    "CB-153": {
+      "label": "supported",
+      "note": "VideoCallPage.jsx:827 makes the peer connections, and socketManager.js:229-231 passes the signals on."
+    },
+    "CB-154": {
+      "label": "not_supported",
+      "note": "ScheduleMeetingPage.jsx:120 only says \"Coming soon!\"."
+    },
+    "CB-155": {
+      "label": "not_supported",
+      "note": "socketManager.js:19 keeps messages in a plain object in memory. MongoDB only has users and meetings."
+    },
+    "CB-156": {
+      "label": "supported",
+      "note": "socketManager.js:140 sets 20 tokens and a refill of 5 per second."
+    },
+    "CB-157": {
+      "label": "supported",
+      "note": "socketManager.js:349-362 hashes the room password with bcrypt before keeping it."
+    },
+    "CB-158": {
+      "label": "not_supported",
+      "note": "The job in ci.yml is named \"Lint, Test & Build\", but no step runs a linter."
+    },
+    "CB-159": {
+      "label": "supported",
+      "note": "meetingModel.js sets an index that expires after 2592000 seconds, which is 30 days."
+    },
+    "CB-160": {
+      "label": "not_supported",
+      "note": "No code records a call."
+    },
+    "CB-161": {
+      "label": "supported",
+      "note": "session.ts:26 uses a PostgreSQL session store."
+    },
+    "CB-162": {
+      "label": "not_supported",
+      "note": "auth.controller.ts:2 and 101 hash passwords with Argon2."
+    },
+    "CB-163": {
+      "label": "supported",
+      "note": "game.socket.ts:181 lets chess.js check the move, and 185 sends it on only if it is legal."
+    },
+    "CB-164": {
+      "label": "not_supported",
+      "note": "Players join by a game's code or from a list. There is no rating."
+    },
+    "CB-165": {
+      "label": "supported",
+      "note": "auth.controller.ts:23-79 makes a session for a guest with only a name."
+    },
+    "CB-166": {
+      "label": "not_supported",
+      "note": "game.socket.ts:86-89 waits 20 minutes if the game has started, and 1 minute only if it has not."
+    },
+    "CB-167": {
+      "label": "not_supported",
+      "note": "game.model.ts:4 keeps running games in an array in memory. Only finished games are saved."
+    },
+    "CB-168": {
+      "label": "supported",
+      "note": "game.socket.ts:102-155 does this once the opponent has been away for 50 seconds."
+    },
+    "CB-169": {
+      "label": "supported",
+      "note": "session.ts:33 sets the session cookie to 30 days."
+    },
+    "CB-170": {
+      "label": "not_supported",
+      "note": "Only two people can play. chess.js checks the rules but does not choose moves."
+    },
+    "CB-171": {
+      "label": "supported",
+      "note": "Auth.js:122-146 emails the code, and 81-120 checks it and refuses it once it has expired."
+    },
+    "CB-172": {
+      "label": "not_supported",
+      "note": "Only /auth/check-auth uses verifyToken. Orders, products and users are open to anyone."
+    },
+    "CB-173": {
+      "label": "supported",
+      "note": "Product.js:93-102 only marks a product as deleted, and 82-91 brings it back."
+    },
+    "CB-174": {
+      "label": "not_supported",
+      "note": "The order only stores which way to pay was chosen. No payment service is called."
+    },
+    "CB-175": {
+      "label": "supported",
+      "note": "store.js:13 makes the store with Redux Toolkit."
+    },
+    "CB-176": {
+      "label": "not_supported",
+      "note": "GenerateOtp.js:2 makes a number from 1000 to 9999, so it has four digits."
+    },
+    "CB-177": {
+      "label": "supported",
+      "note": "Product.js:22-48 does all of this in the database query."
+    },
+    "CB-178": {
+      "label": "not_supported",
+      "note": "Review.js:3-13 saves any review without looking at orders."
+    },
+    "CB-179": {
+      "label": "supported",
+      "note": "constants/index.js:3 sets 10, and ProductList.jsx:103 uses it."
+    },
+    "CB-180": {
+      "label": "not_supported",
+      "note": "Checkout.jsx:58 works out the total in the browser, and Order.js:5 saves what it is sent."
+    },
+    "CB-181": {
+      "label": "supported",
+      "note": "AuthServerOAuth2Config.java:22 is its own application, which the shop asks to check tokens."
+    },
+    "CB-182": {
+      "label": "not_supported",
+      "note": "CachingConfiguration.java:25-43 uses Caffeine, a cache in the memory of the server."
+    },
+    "CB-183": {
+      "label": "supported",
+      "note": "CachingConfiguration.java:25-28 sets these times."
+    },
+    "CB-184": {
+      "label": "not_supported",
+      "note": "OrderServiceImpl.java:87 raises only the number sold. Nothing lowers the stock."
+    },
+    "CB-185": {
+      "label": "supported",
+      "note": "OrderServiceImpl.java:65-67 stops the order."
+    },
+    "CB-186": {
+      "label": "not_supported",
+      "note": "TokenServiceImpl.java:27 and 133 set 60 * 24 minutes, which is one day."
+    },
+    "CB-187": {
+      "label": "supported",
+      "note": "PasswordForgotListener.java:27-37 sends the link."
+    },
+    "CB-188": {
+      "label": "not_supported",
+      "note": "It uses Spring Data JPA, but application.yml:13 and docker-compose.yml:4 use MySQL."
+    },
+    "CB-189": {
+      "label": "not_supported",
+      "note": "Tokens are kept in the database (AuthServerOAuth2Config.java:41), and the shop asks the login server about each one (SecurityConfiguration.java:48)."
+    },
+    "CB-190": {
+      "label": "supported",
+      "note": "The folder resource_server/src/test has tests for both."
+    },
+    "CB-191": {
+      "label": "supported",
+      "note": "rag_service.py:80-103 searches every chosen PDF, and 199-206 returns the sources."
+    },
+    "CB-192": {
+      "label": "not_supported",
+      "note": "entitlements.ts:12 names this limit, but no code uses it."
+    },
+    "CB-193": {
+      "label": "supported",
+      "note": "rag_service.py:87-91 uses it with a prompt for two versions."
+    },
+    "CB-194": {
+      "label": "not_supported",
+      "note": "The whole answer is ready first (route.ts:168). Then route.ts:259-270 shows it word by word with short waits."
+    },
+    "CB-195": {
+      "label": "supported",
+      "note": "embeddings.py:13-32 does this."
+    },
+    "CB-196": {
+      "label": "not_supported",
+      "note": "pdfs.py:20 refuses every file that is not a PDF."
+    },
+    "CB-197": {
+      "label": "supported",
+      "note": "document.py:13 and pdf_service.py:20 set these numbers."
+    },
+    "CB-198": {
+      "label": "not_supported",
+      "note": "It uses Drizzle ORM, but with SQLite (drizzle.config.ts and queries.ts)."
+    },
+    "CB-199": {
+      "label": "not_supported",
+      "note": "route.ts:129-130 and provider.ts:36-38 send only the newest question."
+    },
+    "CB-200": {
+      "label": "supported",
+      "note": "tests.yml:15 lists Python 3.10, 3.11 and 3.12."
     }
   }
 }

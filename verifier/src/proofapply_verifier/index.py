@@ -12,7 +12,7 @@ import re
 import warnings
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import PurePosixPath
 from typing import TypedDict
@@ -35,6 +35,7 @@ from .gitrepo import File, Repo
 from .jssource import imported_packages
 from .notebook import CodeLine, UnreadableNotebookError, read_notebook
 from .pysource import LONE_CARRIAGE_RETURN, imported_names
+from .unused import leftovers
 
 _SETTINGS = {".cfg", ".html", ".ini", ".json", ".sh", ".sql", ".tf", ".toml", ".yaml", ".yml"}
 _SETTINGS_NAMES = MANIFESTS | {"dockerfile", "makefile", "procfile"}
@@ -75,6 +76,13 @@ class Piece:
     never evidence."""
     text_lines: frozenset[int] = frozenset()
     """Lines of ``code`` that do nothing, because they hold only text or types."""
+    unused: bool = False
+    """Whether the file is a leftover that nothing loads."""
+
+    @property
+    def works(self) -> bool:
+        """Whether this is a part of the program, and not of its tests or a leftover."""
+        return not self.in_tests and not self.unused
 
 
 @dataclass(frozen=True)
@@ -114,8 +122,9 @@ class Index:
             for number, weight in found:
                 length = 0.25 + 0.75 * min(self._lengths[number] / self._average, _MAX_LENGTH)
                 scores[number] += rarity * weight * 2.2 / (weight + 1.2 * length)
+        about_tests = is_about_tests(text)
         hits = [
-            Hit(piece, score * (0.5 if piece.in_tests else 1.0))
+            Hit(piece, score * (1.0 if piece.works or (about_tests and piece.in_tests) else 0.5))
             for piece, score in ((self.pieces[number], score) for number, score in scores.items())
             if include_docs or piece.kind is not PieceKind.DOCS
         ]
@@ -158,6 +167,8 @@ def build_index(repo: Repo) -> Index:
                 pieces += list(_text_pieces(repo, file.path, content))
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             unread.append(file.path)
+    unused = leftovers(repo)
+    pieces = [replace(piece, unused=piece.path in unused) for piece in pieces]
     return Index(repo.commit, pieces, unread)
 
 
@@ -408,6 +419,19 @@ that the their them then they this to up use used uses using was when which whil
 self def return none true false str int
 """
 _COMMON = set(_COMMON_TEXT.split())
+
+
+_ABOUT_TESTS = re.compile(
+    r"^(?:unit[- ])?tests\b|\btest (?:cases?|coverage|suites?)\b|\btested with\b"
+    r"|\b(?:api|automated|component|end-to-end|e2e|integration|property-based|regression|ui|unit)"
+    r"[- ]test(?:s|ed|ing)?\b",
+    re.IGNORECASE,
+)
+
+
+def is_about_tests(claim: str) -> bool:
+    """Whether a claim is about the tests of a program, so that tests can prove it."""
+    return _ABOUT_TESTS.search(claim) is not None
 
 
 def split_words(text: str) -> Iterator[str]:
