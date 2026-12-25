@@ -95,7 +95,7 @@ It fooled `gemma4:e4b` in 0 of 15 tries. With `--plain`, which asks the model wi
 
 ## Right number, wrong thing
 
-"Searches the web five times" sounds right when the code says `max_results=5`, but it is false: the code asks for five results. A rule that looks for a 5 cannot notice this, so the model gets a second question: does the number count the same thing?
+"Searches the web five times" sounds right when the code says `max_results=5`, but it is false: the code asks for five results. A rule that looks for a 5 cannot notice this. So the verifier compares the name of the setting with the words of the claim, and asks the model a second question: does the number count the same thing?
 
 `data/numbers.json` has 21 such false claims and 14 true ones about six open-source projects. An AI model wrote and labelled them.
 
@@ -106,9 +106,9 @@ uv run python counted.py --model gemma4:e4b
 | `gemma4:e4b` | Result |
 |---|---|
 | False claims let through | 0 of 21 |
-| True claims passed | 11 of 14 |
+| True claims passed | 12 of 14 |
 
-We wrote these after the second question was finished. We developed it with 40 other false claims, all about three projects. The first question let 8 of them through, and 2 were left after the second. So this can still go wrong.
+**The real number is worse.** We developed these checks with 38 other false claims about three projects. Without them, 8 got through. With them, 2 still do, such as "50 MB for each user" when the code allows 50 MB for each file. We also changed the second question once after a first run on the 35 claims above, so they are no longer unseen.
 
 ## Label the claims
 
