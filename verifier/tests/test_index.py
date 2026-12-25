@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from conftest import needs_odd_names
 
 from proofapply_verifier import Limits, PieceKind, Repo, build_index
 from proofapply_verifier.cli import find
@@ -237,6 +238,7 @@ def test_common_endings_are_ignored(group: tuple[str, ...]) -> None:
     assert len({tuple(split_words(word)) for word in group}) == 1
 
 
+@needs_odd_names
 def test_find_command(make_repo, capsys: pytest.CaptureFixture[str]) -> None:
     builder = make_repo({"app.py": APP, "a\x1b[2J.py": "def hash_password(): pass\n"})
     assert find([str(builder.folder), "Hashes passwords"]) == 0

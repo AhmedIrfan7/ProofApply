@@ -4,30 +4,26 @@ Turns a job post and your public GitHub projects into a CV, an email, a LinkedIn
 
 ## Before you start
 
-You need [uv](https://docs.astral.sh/uv/), Git and [Ollama](https://ollama.com) with a model such as `gemma4:e4b`. Start Ollama with enough room for the code:
+You need [uv](https://docs.astral.sh/uv/), Git and [Ollama](https://ollama.com) with a model:
 
 ```bash
-OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+ollama pull gemma4:e4b
 ```
+
+By default, Ollama gives a model too little room for our questions about code. So the app saves the model a second time as `proofapply-gemma4:e4b`, with room for 16,384 tokens. Both share one file, so this takes no extra space. `ollama rm proofapply-gemma4:e4b` removes it.
 
 One application takes about 3 to 5 minutes with `gemma4:e4b` on a laptop graphics card.
 
 ## As a website
 
-You also need Node.js 24 or newer. Build the pages once:
-
-```bash
-cd web
-npm ci
-npm run build
-```
-
-Then start the app and open the address it prints:
+You also need Node.js 24 or newer. Start the app and open the address it prints:
 
 ```bash
 cd app
-uv run proofapply serve --model gemma4:e4b
+uv run proofapply serve
 ```
+
+The first start builds the pages. Later starts only do that if the code of the pages has changed. For another model, add for example `--model qwen3.5:9b`.
 
 Your work is saved in `proofapply.db`, so you can close the page and come back. The start page lists your applications. There you can note which ones you sent and what came of them, or delete one. Deleting removes its text from the file too.
 
@@ -44,7 +40,7 @@ This needs a model that can read pictures, such as `gemma4:e4b`.
 With a free key from [Tavily](https://tavily.com), the app also reads about the company on the web. Copy `.env.example` to `.env` in the main folder, add the key, and start the app like this:
 
 ```bash
-uv run --env-file ../.env proofapply serve --model gemma4:e4b
+uv run --env-file ../.env proofapply serve
 ```
 
 One application uses at most 4 of the 1,000 free searches a month. Without a key, the app only uses what the job post says about the company.
@@ -80,7 +76,7 @@ Then run three steps:
 
 ```bash
 cd app
-uv run proofapply draft --job job.txt --profile me.toml --repo https://github.com/OWNER/REPO --model gemma4:e4b --out my-application
+uv run proofapply draft --job job.txt --profile me.toml --repo https://github.com/OWNER/REPO --out my-application
 ```
 
 ```bash

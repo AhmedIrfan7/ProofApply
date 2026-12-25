@@ -32,18 +32,20 @@ ollama pull gemma4:e4b
 ```
 
 ```bash
-OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+git clone https://github.com/AhmedIrfan7/ProofApply
 ```
 
 ```bash
-git clone https://github.com/AhmedIrfan7/ProofApply && cd ProofApply/web && npm ci && npm run build
+cd ProofApply/app
 ```
 
 ```bash
-cd ../app && uv run proofapply serve --model gemma4:e4b
+uv run proofapply serve
 ```
 
-If Ollama already runs, quit it first, so that it starts with the longer context. The [app guide](app/README.md) explains company research, other models and the command line.
+Then open the address it prints. The first start takes a few minutes, because it builds the website. The commands are the same on Linux, macOS and Windows.
+
+The [app guide](app/README.md) explains company research, other models and the command line.
 
 ## How it works
 

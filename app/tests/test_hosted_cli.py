@@ -9,6 +9,7 @@ from proofapply import cli
 from proofapply.cli import _models, _parser
 from proofapply.hosted.cli import settings
 
+AI = "https://ai.test/v1"
 ENVIRONMENT = {
     "PROOFAPPLY_ORIGIN": "https://proofapply.test",
     "PROOFAPPLY_SECRET": "a secret for tests that is long enough",
@@ -20,8 +21,8 @@ ENVIRONMENT = {
 
 @pytest.fixture
 def options() -> argparse.Namespace:
-    words = "host --model a --price 0.1 0.5 --judge-model b --judge-price 1 6 --memory-mb 900"
-    return _parser().parse_args(words.split())
+    words = "--model a --price 0.1 0.5 --judge-model b --judge-price 1 6 --memory-mb 900"
+    return _parser().parse_args(["host", "--url", AI, *words.split()])
 
 
 def make(options: argparse.Namespace, environment: dict[str, str]):
@@ -56,5 +57,6 @@ def test_missing_settings_are_said_without_a_long_error(
     for name in ENVIRONMENT:
         monkeypatch.delenv(name, raising=False)
     (tmp_path / "index.html").write_text("x")
-    assert cli.main(["host", "--model", "a", "--price", "1", "2", "--site", str(tmp_path)]) == 2
+    words = ["host", "--url", AI, "--model", "a", "--price", "1", "2", "--site", str(tmp_path)]
+    assert cli.main(words) == 2
     assert capsys.readouterr().err.startswith("Error: Set PROOFAPPLY_")
