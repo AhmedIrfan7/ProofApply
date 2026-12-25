@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import threading
+import sys
 import time
 import uuid
 from collections.abc import Iterator
@@ -173,6 +174,7 @@ def test_work_survives_a_restart_and_holds_no_key(make_project, tmp_path: Path) 
     assert json.dumps(NEW["profile"]["name"]).strip('"').encode() in saved
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows protects the folder of each user")
 def test_saved_work_is_private(make_project, tmp_path: Path) -> None:
     database = tmp_path / "work.db"
     with Server(database, make_project(), Script()).client:
