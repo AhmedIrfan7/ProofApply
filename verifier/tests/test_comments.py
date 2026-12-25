@@ -72,7 +72,7 @@ def test_line_inside_a_call_that_only_sets_a_text() -> None:
     ("path", "text", "expected"),
     [
         ("a.js", 'x("//no") // yes\n/* a\nb */ y()', 'x("//no")\n\n     y()'),
-        ("a.ts", "const a = `//no\n/*no*/`; // yes", "const a = `//no\n/*no*/`;"),
+        ("a.ts", "const a = `//no\nno`; // yes", "const a = `//no\nno`;"),
         ("a.tsx", "<p>Don't</p>\n// yes", "<p>     </p>\n"),
         ("a.vue", "<!-- yes -->\n<b/> // yes", "\n<b/>"),
         ("a.html", '<a href="http://x"><!-- yes\nyes -->', '<a href="http://x">\n'),
@@ -85,6 +85,46 @@ def test_line_inside_a_call_that_only_sets_a_text() -> None:
 )
 def test_comments_in_other_files(path: str, text: str, expected: str) -> None:
     assert "\n".join(strip_comments(path, text).lines) == expected
+
+
+SCRIPT = 'const a = 1; // It hashes\n  // It hashes\nget("http://x/y"); /* It\nhashes */ go(a // 2)'
+SCRIPT_LEFT = 'const a = 1;\n\nget("http://x/y");\n          go(a'
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "expected"),
+    [
+        ("a.py", f"run(r'''\n{SCRIPT}\n''')", f"run(r'''\n{SCRIPT_LEFT}\n''')"),
+        (
+            "a.py",
+            'run(f"""\n-- It hashes\nSELECT {x} -- y\n""")',
+            'run(f"""\n\nSELECT {x}\n""")',
+        ),
+        ("a.py", 'run("""\n  # It hashes\n  #top { a: b }""")', 'run("""\n\n  #top { a: b }""")'),
+        ("a.py", 'run("a // b")', 'run("a // b")'),
+        ("a.js", "run(`\n// It hashes\nx = 1; // y\n`)", "run(`\n\nx = 1;\n`)"),
+    ],
+)
+def test_comments_in_code_that_is_kept_as_a_text(path: str, text: str, expected: str) -> None:
+    assert "\n".join(strip_comments(path, text).lines) == expected
+
+
+def test_comments_in_scripts_inside_json() -> None:
+    script = (
+        r"// It \"hashes\"\n\t// It hashes\nx = 1; // It hashes\nurl = 'http://x'; /* It hashes */"
+    )
+    left = strip_comments("a.json", f'{{"jsCode": "{script}", "b": "// x"}}').lines[0]
+    assert "hashes" not in left
+    assert left.split() == [
+        *('{"jsCode":', '"', r"\n", r"\nx", "=", "1;", r"\nurl", "=", "'http://x';", '",'),
+        *('"b":', '"//', 'x"}'),
+    ]
+
+
+def test_note_with_a_heading_is_hidden_whole() -> None:
+    note = r"## Setup\n\nIt hashes every password"
+    text = f'{{"type": "n8n-nodes-base.stickyNote", "parameters": {{"content": "{note}"}}}}'
+    assert "hashes" not in strip_comments("a.json", text).lines[0]
 
 
 def test_javascript_text_lines() -> None:
@@ -169,7 +209,7 @@ def test_ordinary_code_stays_readable(text: str) -> None:
         ),
         ("a.rs", "fn a<'a>(b: &'a str) {} // c", "fn a<'a>(b: &'a str) {}"),
         ("a.c", "char a = '\"'; // b\nint c;", "char a = '\"';\nint c;"),
-        ("a.go", "a := `// no\n// no` // yes", "a := `// no\n// no`"),
+        ("a.go", "a := `// no\nno` // yes", "a := `// no\nno`"),
         ("a.php", "#[Route]\n$a = 1; # b\n// c", "#[Route]\n$a = 1;\n"),
         ("a.asm", "mov eax, 1 ; one\n; two", "mov eax, 1\n"),
         ("a.kt", 'val a = "b" /* c\n d */ + 1', 'val a = "b"\n      + 1'),

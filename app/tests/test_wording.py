@@ -23,6 +23,18 @@ from proofapply.wording import problem, without_praise, without_reasons
             "Grounds answers of the model in documents.",
         ),
         (
+            "Checks every price against the price list, preventing LLM hallucination.",
+            "Checks every price against the price list.",
+        ),
+        (
+            "Keeps answers of the model in a cache to reduce costs.",
+            "Keeps answers of the model in a cache.",
+        ),
+        (
+            "Locks a row in the database to prevent double bookings.",
+            "Locks a row in the database to prevent double bookings.",
+        ),
+        (
             "Saves every workflow event as JSON for detailed observability.",
             "Saves every workflow event as JSON.",
         ),

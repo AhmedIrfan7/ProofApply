@@ -61,7 +61,7 @@ How it works:
 
 The rules: at least one quoted line must exist, not all of them may be only words or only in tests, every number in the claim must be in a quoted line of working code or be the size of a quoted list, and names such as GitHub or bcrypt must be in the quoted code. A number or name that only a test mentions does not count. A claim about a language model needs a sign of one, such as a prompt or the package of a provider: speech recognition with Whisper is no language model. A claim about what the program does not do, such as "without calling a language model", always needs a person, because lines of code cannot show it.
 
-Words are what a project says about itself, not what it does. So these never count as working code: comments, the text of web pages, descriptions, labels, sticky notes, printed messages, sentences in data and settings files, and TypeScript types. The model does not even see most of them.
+Words are what a project says about itself, not what it does. So these never count as working code: comments (also in a script that another program or an n8n workflow keeps as text), the text of web pages, descriptions, labels, sticky notes, printed messages, sentences in data and settings files, and TypeScript types. The model does not even see most of them.
 
 Lists of packages, as in `package.json` or `requirements.txt`, do not count either. They say what was installed, not that anything uses it.
 

@@ -46,6 +46,21 @@ _JSON_LABEL = re.compile(
 )
 _JSON_NAMING = re.compile(r'"(?:description|name|node|notes|title)"\s*:')
 
+# Comments of a program that stands inside a text of another program.
+_INNER_COMMENT = re.compile(
+    r"^[ \t]*//[^\n]*|(?<=[\s;,(){}])//[ \t][^\n]*|^[ \t]*(?:#+|--)[ \t][^\n]*"
+    r"|(?<!\w)/\*.*?\*/|<!--.*?-->",
+    re.DOTALL | re.MULTILINE,
+)
+_JSON_STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
+# The same in JSON, where a line ends with the two characters "\\n".
+_JSON_REST = r'(?:\\[^n\n]|[^"\\\n])*'
+_JSON_COMMENT = re.compile(
+    rf'(?:(?<=")|(?<=\\n))(?:[ ]|\\[rt])*(?://|\#+|--)[ ]{_JSON_REST}'
+    rf"|(?<=[ ;,(){{}}])//[ ]{_JSON_REST}"
+    r'|(?<!\w)/\*(?:\\.|[^"\\\n])*?\*/'
+)
+
 _PYTHON_QUOTES = re.compile(r"""[A-Za-z]*(\"{3}|'{3}|"|')""")
 _PYTHON_SHOWS = {"add_heading", "add_paragraph", "caption", "markdown", "subheader"}
 _PYTHON_SHOWS_ALONE = {"Paragraph"}
@@ -94,8 +109,19 @@ def in_settings(code: str) -> Iterator[Place]:
         yield from _long_text(match, 1)
 
 
+def inner_comments(text: str) -> Iterator[Place]:
+    """Comments in code that is kept as a text, such as JavaScript in a Python program."""
+    if "\n" in text:
+        yield from (match.span() for match in _INNER_COMMENT.finditer(text))
+
+
 def in_json(text: str) -> Iterator[Place]:
-    """Descriptions, and the notes that people stick next to an n8n workflow."""
+    """Descriptions, comments in scripts, and the notes that people stick next to an n8n
+    workflow."""
+    for found in _JSON_STRING.finditer(text):
+        if "\\n" in found[0]:
+            for match in _JSON_COMMENT.finditer(found[0]):
+                yield found.start() + match.start(), found.start() + match.end()
     for match in _JSON_DESCRIPTION.finditer(text):
         yield from _long_text(match, 1)
     notes = set(_notes(text))

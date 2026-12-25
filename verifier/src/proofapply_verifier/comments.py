@@ -10,7 +10,7 @@ from __future__ import annotations
 import io
 import re
 import tokenize
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from .files import C_LIKE, JAVASCRIPT, PYTHON, suffix
@@ -22,6 +22,7 @@ from .shown import (
     in_python,
     in_script,
     in_settings,
+    inner_comments,
     json_label_lines,
     sentence_lines,
     show_lines,
@@ -110,7 +111,9 @@ def strip_comments(path: str, text: str) -> Stripped:
     )
 
     def drop_comment(match: re.Match[str]) -> str:
-        return _blank(match[0]) if match["comment"] is not None else match[0]
+        if match["comment"] is not None:
+            return _blank(match[0])
+        return _blank_places(match[0], inner_comments(match[0]))
 
     whole = pattern.sub(drop_comment, text)
     if not code_language:
@@ -160,9 +163,21 @@ def _strip_python(text: str) -> Stripped:
     except (tokenize.TokenError, SyntaxError) as error:
         raise ValueError("The code cannot be split into tokens") from error
     lines = text.split("\n")
-    code = _tidy(_without(lines, [*comments, *shown]))
+    inner = [part for token in texts for part in _inner_comments(token)]
+    code = _tidy(_without(lines, [*comments, *shown, *inner]))
     bare = _without(lines, [*comments, *texts])
     return Stripped(code, _text_only(code, bare) | show_lines(bare))
+
+
+def _inner_comments(token: tokenize.TokenInfo) -> Iterator[tokenize.TokenInfo]:
+    (first, column), text = token.start, token.string
+    for start, end in inner_comments(text):
+        places = []
+        for place in (start, end):
+            row = text.count("\n", 0, place)
+            left = place - (text.rfind("\n", 0, place) + 1)
+            places.append((first + row, left if row else column + left))
+        yield token._replace(start=places[0], end=places[1])
 
 
 def _without(lines: list[str], tokens: list[tokenize.TokenInfo]) -> str:
@@ -184,7 +199,8 @@ def _blank(text: str) -> str:
 def _blank_places(text: str, places: Iterable[Place]) -> str:
     parts, last = [], 0
     for start, end in sorted(places):
-        if start >= last:
+        if end > last:
+            start = max(start, last)
             parts += [text[last:start], _blank(text[start:end])]
             last = end
     return "".join([*parts, text[last:]])
