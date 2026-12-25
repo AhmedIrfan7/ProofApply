@@ -108,7 +108,7 @@ def test_approved_application_is_exported(application: Application) -> None:
     assert "We did not check them" in report
     email = files["email.txt"].decode()
     assert email.startswith("Subject: Application for Junior AI Engineer: Sara Khan\n")
-    assert f"- Demo: {LIMIT}\n  https://github.com/sara/demo/blob/" in email
+    assert f"- Demo: {LIMIT}\nhttps://github.com/sara/demo/blob/" in email
     assert "My project Demo limits each user to 10 requests." in files["linkedin.txt"].decode()
     assert len(files["linkedin.txt"].decode()) <= LINKEDIN_LIMIT
 

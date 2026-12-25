@@ -42,7 +42,7 @@ export function Needs({ application, act }: { application: Application; act: Act
               />
               <span>
                 <strong>{need.summary}</strong>
-                {!need.required && <span className="tag">a plus</span>}
+                {!need.required && <> <span className="tag">a plus</span></>}
                 <q>{need.quote}</q>
               </span>
             </label>
