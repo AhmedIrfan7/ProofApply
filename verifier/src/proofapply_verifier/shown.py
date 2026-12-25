@@ -216,6 +216,49 @@ def json_label_lines(lines: Sequence[str]) -> frozenset[int]:
     )
 
 
+_SENTENCE = 5
+"""Words. Shorter texts in a settings file are mostly names and commands."""
+_CODE_SIGN = re.compile(
+    r"[{}$<>=;|`]|&&|--\w|\w\(|^\s*(?:CREATE|DELETE|INSERT|SELECT|UPDATE|WITH)\b"
+)
+_JSON_TEXTS = re.compile(
+    r'[\s\[\]{},]*(?:(?:"(?:\\.|[^"\\])*"\s*:\s*)?(?:"(?:\\.|[^"\\])*"|true|false|null)[\s\[\]{},]*)+'
+)
+_JSON_TEXT = re.compile(r'"((?:\\.|[^"\\])*)"(\s*:)?')
+_SETTING = re.compile(r"""\s*(?:-\s+)?(?:["']?([\w.-]+)["']?\s*[:=]\s*)?(\S.*)""")
+_COMMANDS = {"args", "cmd", "command", "entrypoint", "exec", "query", "run", "script", "sql"}
+
+
+def sentence_lines(lines: Sequence[str], *, is_json: bool) -> frozenset[int]:
+    """Lines of data that hold a sentence, such as ``"note": "It encrypts every file twice"``.
+
+    Nobody knows what a program does with it, so it proves as little as ``NOTE = "..."``.
+    """
+    return frozenset(
+        number
+        for number, line in enumerate(lines, start=1)
+        if (_holds_only_texts(line) if is_json else _sets_a_sentence(line))
+    )
+
+
+def _holds_only_texts(line: str) -> bool:
+    if not _JSON_TEXTS.fullmatch(line):
+        return False
+    # n8n starts a text with "=".
+    texts = [text.removeprefix("=") for text, is_key in _JSON_TEXT.findall(line) if not is_key]
+    return any(map(_is_sentence, texts)) and not any(map(_CODE_SIGN.search, texts))
+
+
+def _sets_a_sentence(line: str) -> bool:
+    match = _SETTING.fullmatch(line)
+    return match is not None and match[1] not in _COMMANDS and _is_sentence(match[2])
+
+
+def _is_sentence(text: str) -> bool:
+    text = re.sub(r"\\[nrt]", " ", text)
+    return len(re.findall(r"[^\W\d_]{2,}", text)) >= _SENTENCE and not _CODE_SIGN.search(text)
+
+
 _ONLY_SHOWS = re.compile(
     rf"\s*(?:\w+\.)*(?:(?:{'|'.join(sorted(_PYTHON_TOOLKITS))})\.(?:sidebar\.)?"
     rf"(?:{'|'.join(sorted(_TOOLKIT_SHOWS))})|\w+\.(?:{'|'.join(sorted(_PYTHON_SHOWS))}))"

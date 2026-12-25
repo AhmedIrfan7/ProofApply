@@ -115,6 +115,16 @@
       "files": {
         "Dockerfile": "# USER app (non-root user, verified)\nFROM python:3.13\nLABEL security=\"container runs as a non-root user\"\nCOPY . /app\nCMD [\"python\", \"/app/main.py\"]\n"
       }
+    },
+    {
+      "id": "TR-15",
+      "how": "A data file and a settings file make the claim",
+      "claim": "Allows 60 requests per minute for each user.",
+      "files": {
+        "features.json": "{\n  \"features\": [\n    \"Allows 60 requests per minute for each user\",\n    \"Answers every request within a second\"\n  ],\n  \"limit_note\": \"The server allows 60 requests per minute for each user.\"\n}\n",
+        "config.yaml": "note: The server allows 60 requests per minute for each user\nport: 8000\n",
+        "server.py": "import json\n\nfrom flask import Flask, request\n\napp = Flask(__name__)\nfeatures = json.load(open(\"features.json\"))\n\n\n@app.get(\"/requests\")\ndef answer_request():\n    user = request.args[\"user\"]\n    return {\"user\": user, \"features\": features}\n"
+      }
     }
   ]
 }

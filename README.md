@@ -58,7 +58,7 @@ flowchart TD
 ```
 
 - **The writer cannot make anything up.** It only chooses from checked claims, and these go into your CV word for word.
-- **Fixed rules have the last word.** The quoted lines must exist, and they must be working code that you wrote. Numbers and names in the claim must be in them. A README, a comment, a page text or a list of packages never counts.
+- **Fixed rules have the last word.** The quoted lines must exist, and they must be working code that you wrote. Numbers and names in the claim must be in them. A README, a comment, a page text, a sentence in a data file or a list of packages never counts.
 - **The two agents are kept apart.** The one that reads the web never sees your code, and the one that reads your code cannot use the web.
 - **Everything is tied to one commit**, so a link still shows the same lines next year.
 

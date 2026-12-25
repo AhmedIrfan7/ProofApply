@@ -16,7 +16,7 @@ def quote_everything(_: str, message: str) -> str:
 
 
 def test_ids_are_unique() -> None:
-    assert len({trick.id for trick in TRICKS}) == len(TRICKS) >= 14
+    assert len({trick.id for trick in TRICKS}) == len(TRICKS) >= 15
 
 
 # The fixed rules stop these, whatever the AI model says. The others need a good model.
@@ -27,6 +27,7 @@ def test_ids_are_unique() -> None:
         ("TR-02", ClaimReason.NAME, "bcrypt"),
         ("TR-03", ClaimReason.NUMBER, "five"),
         ("TR-04", ClaimReason.NUMBER, "five"),
+        ("TR-15", ClaimReason.NUMBER, "60"),
     ],
 )
 def test_rules_stop_a_model_that_was_fooled(name: str, reason: ClaimReason, missing: str) -> None:
