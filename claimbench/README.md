@@ -127,7 +127,7 @@ We promised to compare our agent with the simplest rival: one AI call that sees 
 - **The agent and one call with our verifier are close.** 97% and 93% are too near to each other to name a winner on so few claims.
 - Only claims that passed the verifier come with the lines that show them. That is what the student needs in an interview, and one call does not give it.
 
-**Do not read too much into it.** An AI model labelled the claims, and it also helped to build ProofApply. It did not see who wrote the claims of the first round, but it knew that the 87 are from the new agent. We changed the agent and the verifier after we saw the first claims about these same projects. All six are well kept, which student projects often are not. The claims, labels and reasons are in `data/written.json`.
+**Do not read too much into it.** An AI model labelled the claims, and it also helped to build ProofApply. It did not see who wrote the claims of the first round, but it knew that the 87 are from the new agent. We also corrected one label of the single call after we had seen who wrote it. We changed the agent and the verifier after we saw the first claims about these same projects. All six are well kept, which student projects often are not. The claims, labels and reasons are in `data/written.json`.
 
 ```bash
 uv run python writers.py results
