@@ -19,12 +19,15 @@ _VIRTUES = (
     "accuracy|control|efficiency|flexibility|maintainability|observability|performance|quality|"
     "reasoning|reliability|resilience|robustness|safety|scalability|stability|transparency|usability"
 )
+_WORRIES = r"bias|costs?|errors?|failures?|hallucinations?|latency|mistakes?|overhead"
 # Code shows what happens, never how well it works. So this part of a sentence cannot be true
 # or false: "... to ensure reliability", ", improving accuracy", "for detailed observability".
 _WHY = re.compile(
     rf",?\s+(?:(?:in order )?to|and|thereby|thus)\s+(?:{_PRAISE})\w*\s.*"
     rf"|,\s*(?:thereby |thus )?(?:{_PRAISE}|enabl)\w*\s.*"
-    rf"|,?\s+(?:for|to\s+maintain)\s+(?:[\w-]+\s+){{0,3}}(?:{_VIRTUES})",
+    rf"|,?\s+(?:for|to\s+maintain)\s+(?:[\w-]+\s+){{0,3}}(?:{_VIRTUES})"
+    rf"|(?:,\s*(?:thereby |thus )?|,?\s+(?:in order )?to\s+)(?:avoid|eliminat|prevent|reduc)\w*\s+"
+    rf"(?:[\w-]+\s+){{0,3}}(?:{_WORRIES})",
     re.IGNORECASE,
 )
 _PRAISING = (
