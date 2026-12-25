@@ -31,7 +31,8 @@ _MAX_FILES = 120
 _HITS = 4
 _MAX_IDLE = 2
 _ENOUGH = 6
-"""With this many claims, the agent may stop when it has no more ideas."""
+"""With this many claims, the agent may stop when it has no more ideas, or no good ones."""
+_MAX_WITHOUT_GAIN = 2
 _MAX_ABOUT = 3_600
 _MAX_README = 6_000
 _HEADLINES = 8
@@ -212,9 +213,14 @@ def investigate(
     news = _with_returned(returned, "\n\n".join(first))
     past: list[str] = []
     idle = 0
+    last_good, without_gain = -1, 0
     for turn in range(budget.turns):
         good = sum(claim.passed for claim in checked.values())
+        without_gain = 0 if good > last_good else without_gain + 1
+        last_good = good
         if good >= budget.claims_wanted or is_spent():
+            break
+        if good >= _ENOUGH and without_gain >= _MAX_WITHOUT_GAIN:
             break
         tell(f"Searching the code, round {turn + 1} of at most {budget.turns}. Claims: {good}")
         message = _message(job, about, checked, past, news, budget.turns - turn)

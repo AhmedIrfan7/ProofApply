@@ -114,6 +114,27 @@ def test_tests_come_after_the_code_they_test(make_repo) -> None:
     ]
 
 
+def test_a_long_function_is_found_by_its_name(make_repo) -> None:
+    body = "".join(f"    step_{n}(value{n}, other{n})\n" for n in range(120))
+    small = {f"part{n}.py": f"def part_{n}(claim):\n    return claim\n" for n in range(30)}
+    files = {"main.py": f"def verify_claim(claim):\n{body}", **small}
+    hits = build_index(make_repo(files).open()).search("Verifies claims", limit=5)
+    assert hits[0].piece.name == "verify_claim"
+
+
+def test_data_does_not_hide_the_code(make_repo) -> None:
+    rows = ",\n".join('  "Send emails and write emails about emails"' for _ in range(400))
+    code = {f"mail{n}.py": f"def send_email_{n}(text):\n    post(text)\n" for n in range(6)}
+    index = build_index(make_repo({"claims.json": f"[\n{rows}\n]\n", **code}).open())
+    paths = [hit.piece.path for hit in index.search("Sends emails", limit=10)]
+    assert paths.index("claims.json") == 0
+    assert paths.count("claims.json") == 4  # Two of ten places, and two that no code needs.
+    assert {*paths[2:8]} == {*code}
+
+    only_data = build_index(make_repo({"claims.json": f"[\n{rows}\n]\n"}).open())
+    assert len(only_data.search("Sends emails", limit=10)) == 10
+
+
 def test_other_files_are_split_by_lines_and_headings(make_repo) -> None:
     builder = make_repo(
         {
@@ -195,6 +216,8 @@ def test_empty_repository_and_empty_question(make_repo) -> None:
         ("ten retries", {"10", "retri"}),
         ("temperature=0.2", {"temperatur", "0.2"}),
         ("the of it", set()),
+        ("CVs, IDs and VMs", {"cv", "id", "vm"}),
+        ("Runs less", {"run", "les"}),
         ("café", {"café"}),
     ],
 )

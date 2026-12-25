@@ -134,6 +134,7 @@ class ClaimReason(StrEnum):
     NUMBER = "a number in the claim is not in the quoted code"
     OTHER_NUMBER = "a number in the claim seems to count something else in the code"
     NAME = "a name in the claim is not in the quoted code"
+    ABSENCE = "quoted code cannot show what a program does not do"
     TEXT_ONLY = "the quoted lines are only words, types or lists of packages, not working code"
     ONLY_TESTS = "the quoted code is only in tests"
     OTHER_AUTHOR = "the history shows that someone else wrote this code"
@@ -277,6 +278,8 @@ def verify_claim(
 
     if tool_not_checked:
         return review(ClaimReason.TOOL_NOT_CHECKED, tool_not_checked)
+    if absent := _ABSENT.search(claim):
+        return review(ClaimReason.ABSENCE, absent[0])
     if missing := _not_shown(claim, lines, shown, index):
         return review(*missing)
     if _counts_something_else(claim, _working(lines)):
@@ -565,6 +568,8 @@ _SPELLINGS = [
     )
 ]
 _SMALL_NAMES = set(_SMALL_NAMES_TEXT.split())
+# "Without calling a model", but not "after 30 minutes without use".
+_ABSENT = re.compile(r"\bnever\b|\bwithout\s+(?:\w+ing|an?|any)\b", re.IGNORECASE)
 # A job that asks for language models tempts an AI model to see one in every program. Speech
 # recognition with Whisper is none, so the code has to show at least one sign of it.
 _LANGUAGE_MODEL = re.compile(r"\b(?:language models?|LLMs?)\b", re.IGNORECASE)

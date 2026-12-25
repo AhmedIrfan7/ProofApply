@@ -141,6 +141,16 @@ def test_agent_may_stop_when_it_has_enough(make_project) -> None:
     assert not model.answers
 
 
+def test_agent_stops_when_searching_brings_nothing_new(make_project) -> None:
+    code = "\n\n".join(f"def add_{n}(x):\n    return x + {n}" for n in range(20, 60))
+    ideas = [idea(f"Adds {n} to a number.") for n in range(20, 26)]
+    wrong = [turn(idea(f"Adds {n} to a number."), search=f"a{n}") for n in range(70, 79)]
+    model = Script(turn(*ideas[:3]), turn(*ideas[3:]), *wrong)
+    claims = investigate(JOB, [make_project(app__py=code)], PERSON, model, judge)
+    assert sum(claim.passed for claim in claims) == 6
+    assert len(claims) == 8  # Two more rounds without a good claim were enough.
+
+
 def test_agent_gets_a_second_chance_to_search(make_project) -> None:
     model = Script(turn(finished=True), turn(search="limit"), turn(idea(LIMIT)), turn())
     (claim,) = investigate(JOB, [make_project()], PERSON, model, judge)
