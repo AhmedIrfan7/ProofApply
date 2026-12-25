@@ -181,7 +181,7 @@ def test_running_and_saving_again_does_not_take_over_the_code(make_repo) -> None
     builder.commit({"work.ipynb": rerun}, email=SARA)
     builder.commit({"work.ipynb": notebook(cell(IMPORT, USE), indent=None)}, email=SARA)
     result = authorship(builder)
-    assert result.authorship.role is Role.CONTRIBUTED
+    assert result.authorship.role is Role.NOT_AUTHOR
     assert (result.authorship.lines, result.authorship.total_lines) == (0, 1)
     assert (result.authorship.commits, result.authorship.total_commits) == (2, 3)
 
@@ -255,4 +255,4 @@ def test_copying_a_teammates_notebook_does_not_earn_the_code(make_repo, keep_ori
     builder.commit({"mine.ipynb": content}, email=SARA)
     result = authorship(builder)
     assert result.authorship.lines == 0
-    assert result.authorship.role is Role.CONTRIBUTED
+    assert result.authorship.role is Role.NOT_AUTHOR

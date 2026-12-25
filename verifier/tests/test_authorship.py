@@ -73,7 +73,7 @@ def test_reformatting_does_not_take_over_the_lines(make_repo) -> None:
     builder.commit({"main.py": SETUP + body.format("  ")}, email=BILAL)
     builder.commit({"main.py": SETUP + body.format("    ")}, email=SARA)
     result = check(builder)
-    assert result.authorship.role is Role.CONTRIBUTED
+    assert result.authorship.role is Role.NOT_AUTHOR
     assert result.authorship.lines == 0
 
 
@@ -83,9 +83,11 @@ def test_moving_a_file_does_not_hide_its_author(make_repo) -> None:
     builder.run("mv", "old.py", "new.py")
     builder.run("commit", "-q", "-m", "move", email=SARA)
     result = check(builder)
-    assert result.authorship.role is Role.CONTRIBUTED
+    assert result.authorship.role is Role.NOT_AUTHOR
     assert result.authorship.lines == 0
     assert (result.authorship.commits, result.authorship.total_commits) == (1, 2)
+    # Only a person can tell why she changed the file, so this is no final "no".
+    assert (result.verdict, result.reason) == (Verdict.REVIEW, Reason.OTHER_AUTHOR)
 
 
 FUNCTION = """
@@ -106,7 +108,7 @@ def test_copying_a_teammates_file_does_not_earn_the_code(make_repo, keep_origina
     builder.commit({"mine.py": SETUP + FUNCTION}, email=SARA)
     result = check(builder)
     assert result.authorship.lines == 0
-    assert result.authorship.role is Role.CONTRIBUTED
+    assert result.authorship.role is Role.NOT_AUTHOR
 
 
 def test_pasting_a_teammates_function_does_not_earn_the_code(make_repo) -> None:

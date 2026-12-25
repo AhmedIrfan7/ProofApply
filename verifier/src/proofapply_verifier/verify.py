@@ -210,7 +210,8 @@ def verify_claim(
     """Check one claim.
 
     ``technologies`` are the tools that the claim says are used. With a ``candidate``, the
-    quoted code must also be their own work, at least in part.
+    quoted code must also be their own work, at least in part, and they must have used these
+    tools themselves.
     """
     claim = " ".join(claim.split())
     if not claim or len(claim) > _MAX_CLAIM:
@@ -231,7 +232,9 @@ def verify_claim(
     tool_not_checked = None
     uses: list[Sequence[Evidence]] = []
     for name in technologies:
-        tool = check_technology(repo, name)
+        tool = check_technology(repo, name, candidate)
+        if tool.reason is Reason.OTHER_AUTHOR:
+            return result(tool.verdict, ClaimReason.OTHER_AUTHOR, name)
         if tool.verdict is Verdict.UNSUPPORTED:
             return result(tool.verdict, ClaimReason.TOOL_NOT_USED, name)
         if tool.reason is Reason.LEFTOVER:
@@ -278,7 +281,10 @@ def verify_claim(
     if candidate:
         authorship = _who_wrote(repo, lines, candidate)
         if problem := _AUTHOR_PROBLEMS.get(authorship.role):
-            return result(*problem, None, proof, said)
+            verdict, reason = problem
+            if authorship.role is Role.NOT_AUTHOR and authorship.commits:
+                verdict = Verdict.REVIEW
+            return result(verdict, reason, None, proof, said)
 
     def review(reason: ClaimReason, detail: str | None = None) -> ClaimResult:
         return result(Verdict.REVIEW, reason, detail, proof, said)
@@ -468,7 +474,8 @@ def _find_quotes(quotes: Sequence[tuple[int, str]], shown: Sequence[_Line]) -> l
             order = sorted(range(len(rows)), key=lambda place: abs(place - likely))
             places = next((range(n, n + 1) for n in order if _is_quoted(wanted, rows[n])), None)
             found.update(places or _find_joined(wanted, rows, shown, order))
-    return [shown[place] for place in sorted(found)]
+    # A lone bracket shows nothing, and nobody owns it.
+    return [shown[place] for place in sorted(found) if _count_alnum(rows[place])]
 
 
 def _find_joined(
@@ -534,7 +541,9 @@ _AUTHOR_PROBLEMS = {
 
 def _who_wrote(repo: Repo, lines: Sequence[_Line], candidate: Candidate) -> Authorship:
     places: dict[str, dict[Spot, str]] = {}
-    for line in lines:
+    # Typing "else:" or "return x" in a teammate's function does not make it yours.
+    telling = [line for line in lines if _count_alnum(line.text) >= _MIN_QUOTE]
+    for line in telling or lines:
         # The history holds the original line, with its comments and secrets.
         original = line.piece.text.split("\n")[line.number - line.piece.line]
         places.setdefault(line.piece.path, {})[line.piece.cell, line.number] = original.strip()

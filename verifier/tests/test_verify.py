@@ -280,7 +280,7 @@ def test_statement_quoted_as_one_line_is_found(make_repo) -> None:
     )
     quote = "return send(x, limit=3, wait=5)"
     result = verify(make_repo, "Retries with limit 3", Model("supported", quote), {"a.py": code})
-    assert [proof.line for proof in result.evidence] == [3, 4, 5, 6]
+    assert [proof.line for proof in result.evidence] == [3, 4, 5]  # Not the bracket.
     assert result.passed
     for wrong in ("return send(x, limit=4, wait=5)", "y = 1 return send(x) wait=5"):
         result = verify(make_repo, "Retries", Model("supported", wrong), {"a.py": code})
@@ -688,9 +688,48 @@ def test_someone_elses_code_does_not_prove_your_claim(make_repo) -> None:
     both = check_author(make_repo, sara, quote.format("sara"), quote.format("bilal"))
     assert both.authorship and (both.authorship.lines, both.authorship.total_lines) == (1, 2)
 
-    # Sara has other commits in this file, so she helped with it but did not build it.
+    # Sara has other commits in this file, but not one of the quoted lines is hers.
     other = check_author(make_repo, sara, quote.format("bilal"))
-    assert other.authorship and other.authorship.role is Role.CONTRIBUTED
+    assert other.authorship and other.authorship.role is Role.NOT_AUTHOR
+    assert (other.verdict, other.reason) == (Verdict.REVIEW, ClaimReason.OTHER_AUTHOR)
+    assert not other.passed
+
+
+def test_a_bracket_or_a_short_line_does_not_make_code_yours(make_repo) -> None:
+    builder = make_repo()
+    code = "function retry(job) {{\n  send(job, {{ limit: 3 }}, again{}\n  );\n  return {};\n}}\n"
+    builder.commit({"a.js": code.format("", "1")}, email=BILAL)
+    builder.commit({"a.js": code.format("", "x")}, email=SARA)
+    repo = builder.open()
+    quotes = ("send(job, { limit: 3 }, again );", "return x;")
+    sara = Candidate(frozenset({SARA}))
+    result = verify_claim(
+        repo, build_index(repo), "Retries", Model("supported", *quotes), candidate=sara
+    )
+    assert result.reason is ClaimReason.OTHER_AUTHOR
+    assert ");" not in [proof.text.strip() for proof in result.evidence]
+
+
+def test_a_tool_that_only_a_teammate_used_is_not_yours(make_repo) -> None:
+    builder = make_repo()
+    builder.commit({"push.py": "import redis\n\nqueue = redis.Redis()\n"}, email=BILAL)
+    builder.commit(
+        {"a.py": "from push import queue\n\nqueue.publish('alerts', text)\n"}, email=SARA
+    )
+    repo = builder.open()
+    for email, reason, detail in (
+        (SARA, ClaimReason.OTHER_AUTHOR, "Redis"),
+        (BILAL, ClaimReason.UNTESTED_MODEL, None),
+    ):
+        result = verify_claim(
+            repo,
+            build_index(repo),
+            "Publishes alerts with Redis",
+            Model("supported", "queue.publish('alerts', text)", "queue = redis.Redis()"),
+            technologies=["Redis"],
+            candidate=Candidate(frozenset({email})),
+        )
+        assert (result.reason, result.detail) == (reason, detail)
 
 
 def test_code_in_a_file_you_never_changed_is_not_yours(make_repo) -> None:
