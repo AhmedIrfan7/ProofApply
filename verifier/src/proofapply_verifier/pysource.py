@@ -104,6 +104,16 @@ def _is_never_true(test: ast.expr) -> bool:
     return isinstance(test, ast.Constant) and not test.value
 
 
+def _switches_off(call: ast.Call) -> bool:
+    """Whether this is a call such as ``tracing.configure(enabled=False)``."""
+    return any(
+        keyword.arg == "enabled"
+        and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is False
+        for keyword in call.keywords
+    )
+
+
 class _Bindings(ast.NodeVisitor):
     """Collects the names bound directly in one scope, without entering inner scopes."""
 
@@ -270,7 +280,8 @@ class _UseFinder(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call) -> None:
         in_annotation = self.kind is UseKind.ANNOTATION
         inherited = self.kind in (UseKind.ANNOTATION, UseKind.DECORATOR)
-        self._visit_as(node.func, self.kind if inherited else UseKind.CALL)
+        if not _switches_off(node):
+            self._visit_as(node.func, self.kind if inherited else UseKind.CALL)
         inner = UseKind.ANNOTATION if in_annotation else UseKind.REFERENCE
         for child in (*node.args, *(keyword.value for keyword in node.keywords)):
             self._visit_as(child, inner)

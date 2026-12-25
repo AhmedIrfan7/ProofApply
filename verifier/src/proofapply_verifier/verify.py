@@ -791,7 +791,10 @@ def _for_reader(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> l
         is_decorator = suffix(line.piece.path) == ".py" and line.text.strip().startswith("@")
         if is_decorator and id(line) in chosen and line.piece is following.piece:
             chosen.add(id(following))
-    return [line for line in shown if id(line) in chosen]
+    evidence = [line for line in shown if id(line) in chosen]
+    works = {id(line.piece) for line in evidence if line.number not in line.piece.text_lines}
+    # Many readers open only the first link, so it should be working code of the program.
+    return sorted(evidence, key=lambda line: (line.piece.in_tests, id(line.piece) not in works))
 
 
 def _names(claim: str) -> Iterator[tuple[str, str]]:

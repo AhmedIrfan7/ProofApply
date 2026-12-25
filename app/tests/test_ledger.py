@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from conftest import SARA
+from conftest import APP, SARA
 from proofapply_verifier import Candidate, Repo
 
 from proofapply.job import known_names
@@ -32,6 +32,15 @@ def test_git_is_a_skill_after_enough_commits(
     if found:
         assert skills["Git"].path == "5 commits"
         assert skills["Git"].link == "https://github.com/sara/demo/commits?author=sara"
+
+
+def test_only_test_tools_count_when_just_the_tests_use_them(make_project) -> None:
+    tests = "import pytest\nimport redis\n\nstore = redis.Redis()\npytest.skip('x')\n"
+    project = make_project(app__py=APP, test_app__py=tests)
+    names = {skill.technology for skill in find_skills([project], Candidate(frozenset({SARA})))}
+    assert "pytest" in names
+    assert "FastAPI" in names
+    assert "Redis" not in names
 
 
 def test_git_and_github_mean_the_same_need() -> None:

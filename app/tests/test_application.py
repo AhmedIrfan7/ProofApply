@@ -14,6 +14,7 @@ from proofapply.flow import NoCommitsError, open_projects, prepare, rewrite
 from proofapply.job import Need
 from proofapply.ledger import Place, passages
 from proofapply.profile import load_profile
+from proofapply.write import DraftProject
 
 
 def script(*claims: str) -> Script:
@@ -307,6 +308,56 @@ def test_review_and_export_from_the_command_line(
     assert cli.main(["export", str(tmp_path)]) == 0
     names = {path.name for path in tmp_path.iterdir() if path.is_file()}
     assert names >= {"cv.pdf", "email.txt", "evidence.pdf", "linkedin.txt"}
+
+
+def test_student_can_add_a_checked_claim_that_was_left_out(application: Application) -> None:
+    assert application.spare == ()
+    short = application.model_copy(update={"draft": application.draft.without(["C2"])})
+    assert [claim.id for claim in short.spare] == ["C2"]
+    assert "C2" not in short.answers[0].claims
+
+    added = short.add("C2")
+    assert added.spare == ()
+    assert [claim.id for claim in added.undecided] == ["C1"]  # Adding a claim approves it.
+    assert added.draft.claim_ids == ("C1", "C2")
+    assert added.draft.email_claims == ("C1", "C2")
+    assert "too many requests" in text_of(export(approve_all(added))["cv.pdf"])
+
+    # What the student has turned down does not come back.
+    assert application.reject("C2").spare == ()
+    # A project comes back with its claim, and the email has something to say.
+    empty = application.model_copy(update={"draft": application.draft.without(["C1", "C2"])})
+    again = empty.add("C2").draft
+    assert again.projects == (DraftProject(project="sara/demo", claims=("C2",)),)
+    assert again.email_claims == ("C2",)
+
+
+def test_a_claim_that_failed_the_check_cannot_be_added(application: Application) -> None:
+    failed = application.claim("C2").model_copy(update={"passed": False})
+    claims = (application.claim("C1"), failed)
+    changed = application.model_copy(
+        update={"claims": claims, "draft": application.draft.without(["C2"])}
+    )
+    assert changed.spare == ()
+    with pytest.raises(NotApprovedError):
+        changed.add("C2")
+
+
+def test_email_uses_other_claims_if_its_own_are_turned_down(application: Application) -> None:
+    assert application.draft.email_claims == ("C1",)
+    assert application.reject("C1").draft.email_claims == ("C2",)
+
+
+def test_left_out_claims_can_be_added_from_the_command_line(
+    application: Application, tmp_path: Path, monkeypatch, capsys
+) -> None:
+    draft = application.draft.without(["C2"])
+    application.model_copy(update={"draft": draft}).save(tmp_path / "application.json")
+    answers = iter(["y", "y", "y", "y"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert cli.main(["review", str(tmp_path)]) == 0
+    assert "too many requests" in capsys.readouterr().out
+    assert Application.load(tmp_path / "application.json").draft.claim_ids == ("C1", "C2")
 
 
 def test_lines_that_follow_each_other_become_one_passage() -> None:

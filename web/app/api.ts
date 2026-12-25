@@ -50,6 +50,8 @@ export type Application = {
   job: { title: string; company: string; needs: Need[] } | null;
   claims: Claim[];
   undecided: string[];
+  /** Claims that passed the check, but are not in the draft. */
+  spare: Claim[];
   /** The sentence that an AI model wrote freely, until the student has answered. */
   waiting_opening: string;
   can_rewrite: boolean;

@@ -416,6 +416,32 @@ def test_another_version_after_the_first_is_ready(make_project, tmp_path: Path) 
         assert "too many" not in view["draft"]["email"]
 
 
+def test_student_adds_a_claim_that_the_draft_leaves_out(make_project, tmp_path: Path) -> None:
+    opening = "I like how Acme Labs builds agents that people can trust."
+    model = script(LIMIT, "Raises an error for too many requests.")
+    server = Server(tmp_path / "work.db", make_project(), model)
+    with server.client:
+        name = server.post("", NEW).json()["id"]
+        server.wait(name)
+        server.post(f"/{name}/needs", {"keep": ["N1"]})
+        assert server.wait(name)["spare"] == []
+        model.answers.append(another(opening, "C1"))
+        server.post(f"/{name}/rewrite", {"wish": ""})
+        view = server.wait(name)
+        assert [claim["id"] for claim in view["claims"]] == ["C1"]
+        (spare,) = view["spare"]
+        assert spare["id"] == "C2"
+        assert spare["passages"] and spare["questions"]
+
+        assert server.post(f"/{name}/claims", {"claims": {"C9": True}}).status_code == 422
+        decisions = {"claims": {"C1": True, "C2": True}, "keep_opening": True}
+        assert server.post(f"/{name}/claims", decisions).status_code == 202
+        view = server.wait(name)
+        assert (view["status"], view["spare"]) == ("ready", [])
+        cv = server.client.get(f"/api/applications/{name}/files/cv.pdf")
+        assert "too many requests" in text_of(cv.content)
+
+
 def test_a_failed_rewrite_keeps_the_last_version(make_project, tmp_path: Path) -> None:
     model = script(LIMIT)
     server = Server(tmp_path / "work.db", make_project(), model)

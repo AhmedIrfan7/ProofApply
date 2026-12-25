@@ -161,7 +161,7 @@ def collect(
             "We found no commits by you in these projects. Start again and add the email"
             " addresses you commit with. The command 'git config user.email' shows yours."
         )
-    tell(f"Looking for technologies in {len(own)} projects")
+    tell("Looking for the technologies that your projects use")
     skills = find_skills(own, profile.candidate)
     tell(f"Found {len(skills)} uses of known technologies. Looking for claims")
     claims = investigate(job, own, profile.candidate, ask, judge, budget, tell, skills)

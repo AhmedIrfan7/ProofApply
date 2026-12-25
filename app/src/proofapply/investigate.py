@@ -166,7 +166,12 @@ def investigate(
     def is_spent() -> bool:
         return len(checked) + len(repeats) >= budget.claims_checked
 
-    def check(ideas: Iterable[_Idea]) -> list[str]:
+    def report(step: str) -> None:
+        good = sum(claim.passed for claim in checked.values())
+        done = len(checked) + len(repeats)
+        tell(f"{step}. Claims checked: {done}, passed: {good}" if done else step)
+
+    def check(ideas: Iterable[_Idea], step: str) -> list[str]:
         """Check these claims. The answer says which ones were not worth a check, and why."""
         returned: list[str] = []
         for idea in ideas:
@@ -183,6 +188,7 @@ def investigate(
             if wrong := problem(text, project):
                 returned.append(f"- {project.name}: {text} -> {wrong}")
                 continue
+            report(step)
             result = verify_claim(
                 project.repo,
                 project.index,
@@ -200,12 +206,13 @@ def investigate(
                 checked[key] = claim
         return returned
 
-    tell("Reading what the projects are for")
     share = max(2, -(-_HEADLINES // max(len(projects), 1)))
     returned: list[str] = []
     for own in projects:
         if not is_spent():
-            returned += check(_headlines(job, own, share, ask))
+            step = f"Reading what {own.name.split('/')[-1]} is for"
+            report(step)
+            returned += check(_headlines(job, own, share, ask), step)
 
     about = _about(projects, skills)
     leads = {project.name: _Leads(project, job) for project in projects}
@@ -222,10 +229,11 @@ def investigate(
             break
         if good >= _ENOUGH and without_gain >= _MAX_WITHOUT_GAIN:
             break
-        tell(f"Searching the code, round {turn + 1} of at most {budget.turns}. Claims: {good}")
+        step = f"Searching the code, round {turn + 1} of at most {budget.turns}"
+        report(step)
         message = _message(job, about, checked, past, news, budget.turns - turn)
         reply = ask(_INSTRUCTIONS, message, _Turn, think=False)
-        returned = check(reply.claims[:3])
+        returned = check(reply.claims[:3], step)
 
         results = []
         for search in reply.searches[:3]:
