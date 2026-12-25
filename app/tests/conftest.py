@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,9 @@ from proofapply_verifier import Repo
 from proofapply.ask import Reply
 from proofapply.ledger import Project
 from proofapply.profile import Entry, Profile
+
+if find_spec("psycopg") is None:  # One computer does not need the hosted version.
+    collect_ignore = ["test_hosted.py", "test_hosted_cli.py"]
 
 SARA = "sara@example.com"
 POST = """Junior AI Engineer at Acme Labs

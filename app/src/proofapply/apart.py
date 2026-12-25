@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 import logging
 import multiprocessing
+import os
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -92,8 +94,9 @@ def _run(work: Work, parent: Connection, folder: str, bounds: Bounds) -> None:
 
 
 def _limit(bounds: Bounds) -> None:
-    """Windows has no such limits, and macOS ignores the one for memory."""
+    """macOS ignores the limit for memory. Windows has none, so there we only count the time."""
     if sys.platform == "win32":
+        threading.Thread(target=_watch_time, args=(bounds.cpu_seconds,), daemon=True).start()
         return
     import resource
 
@@ -109,3 +112,9 @@ def _limit(bounds: Bounds) -> None:
             resource.setrlimit(kind, (most, most))
         except (OSError, ValueError):
             _log.warning("Could not set a limit for this process")
+
+
+def _watch_time(cpu_seconds: float) -> None:
+    while time.process_time() < cpu_seconds:
+        time.sleep(0.5)
+    os._exit(1)

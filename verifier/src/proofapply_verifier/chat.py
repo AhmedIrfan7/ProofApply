@@ -96,9 +96,12 @@ class Chat:
                 raw = response.read(_MAX_REPLY_BYTES + 1)
         except urllib.error.HTTPError as error:
             with error:
+                if self.is_local and error.code == 404:  # What Ollama says about a missing model.
+                    raise ChatError(f"This computer does not have the model {self.model}") from None
                 raise ChatError(f"The model's server answered with error {error.code}") from None
         except (OSError, http.client.HTTPException) as error:
-            raise ChatError(f"Could not reach the model: {type(error).__name__}") from None
+            hint = ". Is Ollama running?" if self.is_local else ""
+            raise ChatError(f"Could not reach the model: {type(error).__name__}{hint}") from None
         if len(raw) > _MAX_REPLY_BYTES:
             raise ChatError("The reply is too long")
         return self._read(raw, len(instructions) + len(message))

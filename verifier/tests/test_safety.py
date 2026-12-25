@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import needs_odd_names
 
 import proofapply_verifier
 from proofapply_verifier import GitError, Repo, check_technology
@@ -86,6 +87,7 @@ def test_command_line(make_repo, capsys: pytest.CaptureFixture[str]) -> None:
     assert "cannot check" in capsys.readouterr().err
 
 
+@needs_odd_names
 def test_file_names_cannot_control_the_terminal(
     make_repo, capsys: pytest.CaptureFixture[str]
 ) -> None:

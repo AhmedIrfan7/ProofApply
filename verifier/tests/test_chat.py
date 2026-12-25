@@ -108,6 +108,14 @@ def test_failures_are_clear_and_never_show_the_key(
     assert KEY not in str(caught.value)
 
 
+def test_a_missing_model_or_server_is_said(server: Server) -> None:
+    server.status = 404
+    with pytest.raises(ChatError, match="does not have the model small"):
+        Chat("small", {}, address(server))("Rules", "Question")
+    with pytest.raises(ChatError, match="Is Ollama running"):
+        Chat("small", {}, "http://127.0.0.1:9/v1")("Rules", "Question")
+
+
 def test_longest_answer_is_sent_only_if_set(server: Server) -> None:
     for most in (None, 500):
         server.body = reply("hello")

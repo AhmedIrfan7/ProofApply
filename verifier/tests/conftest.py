@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -11,6 +12,11 @@ from proofapply_verifier import Repo
 
 SARA = "sara@example.com"
 BILAL = "bilal@example.com"
+
+
+needs_odd_names = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows cannot have files with such names"
+)
 
 
 class RepoBuilder:

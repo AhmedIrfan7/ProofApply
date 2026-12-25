@@ -13,17 +13,21 @@ from proofapply_verifier import GitError
 from proofapply_verifier.chat import LOCAL, Chat, ChatError
 from proofapply_verifier.verify import ANSWER_SCHEMA
 
+from .apart import Tell
 from .application import Application, NotApprovedError
 from .ask import ChatModel
 from .export import export
 from .flow import open_projects, prepare
 from .ledger import Claim, passages
+from .local import NotReadyError, ready_model, ready_site
 from .profile import load_profile
 from .questions import ask_about
 from .search import Search, Tavily
 
 _STATE = "application.json"
-_SITE = Path(__file__).resolve().parents[3] / "web" / "out"
+_WEB = Path(__file__).resolve().parents[3] / "web"
+_SITE = _WEB / "out"
+_MODEL = "gemma4:e4b"
 _KEYS = (
     "For a paid service, put its key in PROOFAPPLY_API_KEY, and the judge's key in"
     " PROOFAPPLY_JUDGE_API_KEY. Parts of your code are then sent to that service."
@@ -78,7 +82,7 @@ def _add_hosted(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -
 
 
 def _add_models(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--model", required=True, help='for example "gemma4:e4b"')
+    parser.add_argument("--model", help=f"default: {_MODEL} in Ollama on this computer")
     parser.add_argument("--url", default=LOCAL, help="default: Ollama on this computer")
     parser.add_argument("--judge-model", help="another model that checks the claims")
     parser.add_argument("--judge-url", help="where the judge runs")
@@ -103,7 +107,7 @@ def _run(options: argparse.Namespace) -> None:
 
     if options.command == "host":
         _check_site(options.site)
-        hosted.host(options, lambda: _models(options), _search())
+        hosted.host(options, lambda: _models(options, must_be_ready=False), _search())
     else:
         {"database": hosted.database, "invites": hosted.invites}[options.command](options)
 
@@ -136,16 +140,29 @@ def _draft(options: argparse.Namespace) -> None:
     )
 
 
-def _models(options: argparse.Namespace) -> tuple[ChatModel, Chat]:
+def _models(options: argparse.Namespace, *, must_be_ready: bool = True) -> tuple[ChatModel, Chat]:
     key = os.environ.get("PROOFAPPLY_API_KEY")
-    judge_url = options.judge_url or options.url
+    model, judge_url = options.model, options.judge_url or options.url
+    if model is None:
+        if options.url != LOCAL:
+            raise ValueError("Say which model of this service to use, with --model")
+        model = _MODEL
     # Never send one service's key to another service.
     judge_key = os.environ.get("PROOFAPPLY_JUDGE_API_KEY") or (
         key if judge_url == options.url else None
     )
+
+    def ready(name: str, url: str) -> str:
+        try:
+            return ready_model(name, url)
+        except NotReadyError:
+            if must_be_ready:
+                raise
+            return name  # Some steps need no model. The others will say what is wrong.
+
     return (
-        ChatModel(options.model, options.url, key),
-        Chat(options.judge_model or options.model, ANSWER_SCHEMA, judge_url, judge_key),
+        ChatModel(ready(model, options.url), options.url, key),
+        Chat(ready(options.judge_model or model, judge_url), ANSWER_SCHEMA, judge_url, judge_key),
     )
 
 
@@ -161,12 +178,19 @@ def _serve(options: argparse.Namespace) -> None:
     from .graph import Tools
     from .web import create_app
 
+    if options.site == _SITE:
+        ready_site(_WEB, lambda text: print(text, flush=True))
     _check_site(options.site)
-    _models(options)  # Fail now if an address is wrong.
-    app = create_app(
-        options.data, lambda tell: Tools(*_models(options), tell, search=_search()), options.site
-    )
-    print(f"Open http://127.0.0.1:{options.port}")
+    try:
+        _models(options)  # Fail now if an address is wrong.
+    except NotReadyError as error:  # Older applications can be read without a model.
+        print(f"Before you start an application: {_printable(str(error))}")
+
+    def tools(tell: Tell) -> Tools:
+        return Tools(*_models(options, must_be_ready=False), tell, search=_search())
+
+    app = create_app(options.data, tools, options.site)
+    print(f"Open http://127.0.0.1:{options.port}", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning")
 
 
