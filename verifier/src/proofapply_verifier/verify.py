@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
+from math import prod
 from typing import Any
 
 from .authorship import Authorship, Candidate, Role, Spot, check_authorship
@@ -259,6 +260,12 @@ def verify_claim(
     lines = _find_quotes(answer.quotes, shown)
     if not lines:
         return result(Verdict.UNCHECKED, ClaimReason.BAD_QUOTE, explanation=said)
+    if missing := _not_shown(claim, lines, shown, index):
+        # Models often see the right line and forget to quote it, so they get a second chance.
+        more = _read_answer(ask(INSTRUCTIONS, _ask_for_more(missing, claim, shown)))
+        if more and more.answer == "supported":
+            quoted = {id(line) for line in lines + _find_quotes(more.quotes, shown)}
+            lines = [line for line in shown if id(line) in quoted]
     proof = [_proof(repo, line) for line in _for_reader(claim, lines, shown)]
     if candidate:
         authorship = _who_wrote(repo, lines, candidate)
@@ -270,17 +277,9 @@ def verify_claim(
 
     if tool_not_checked:
         return review(ClaimReason.TOOL_NOT_CHECKED, tool_not_checked)
-    if all(line.number in line.piece.text_lines for line in lines):
-        return review(ClaimReason.TEXT_ONLY)
-    if all(line.piece.in_tests for line in lines):
-        return review(ClaimReason.ONLY_TESTS)
-    # A number or name that only a test mentions says nothing about the program.
-    working = [line for line in lines if not line.piece.in_tests]
-    if missing := _missing_number(claim, working):
-        return review(ClaimReason.NUMBER, missing)
-    if missing := _missing_name(claim, working, shown, index):
-        return review(ClaimReason.NAME, missing)
-    if _counts_something_else(claim, working):
+    if missing := _not_shown(claim, lines, shown, index):
+        return review(*missing)
+    if _counts_something_else(claim, _working(lines)):
         return review(ClaimReason.OTHER_NUMBER)
     if any(_claimed_numbers(claim)):
         # The right number on the wrong thing is easy to overlook, so it gets its own question.
@@ -357,6 +356,22 @@ def show_code(hits: Sequence[Hit], about: str) -> str:
 def _message(claim: str, shown: Sequence[_Line]) -> str:
     code = _numbered(shown)
     return "\n".join([f"Claim: {claim}", "", "Code:", *code, "", f"Claim to check: {claim}"])
+
+
+def _ask_for_more(
+    missing: tuple[ClaimReason, str | None], claim: str, shown: Sequence[_Line]
+) -> str:
+    reason, detail = missing
+    problem = {
+        ClaimReason.TEXT_ONLY: "The lines that you quoted are only words, types or lists of"
+        " packages. They do not show what the program does.",
+        ClaimReason.ONLY_TESTS: "The lines that you quoted are only tests. They do not show what"
+        " the program does.",
+    }.get(reason, f'The claim says "{detail}", but no line that you quoted shows it.')
+    return (
+        f"{_message(claim, shown)}\n{problem} If other code above shows it, quote those lines"
+        ' too. If none does, answer "not_supported".'
+    )
 
 
 def _again(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> str:
@@ -497,6 +512,7 @@ def _who_wrote(repo: Repo, lines: Sequence[_Line], candidate: Candidate) -> Auth
 
 
 _DIGITS = re.compile(r"(?<![\w.])\d+(?:_\d+|,\d{3}(?!\d))*(?:\.\d+)?")
+_PRODUCT = re.compile(rf"{_DIGITS.pattern}(?:\s*\*\s*{_DIGITS.pattern})+(?![\w.])")
 _SIZE = re.compile(r"(?<![\w.])(\d+)[- ]?(?:bit|[BbMmKk])\b")
 _SIZE_IN_CODE = re.compile(r"(?<![0-9.])\d+[-_ ]?(?:bit|[bmk])(?![a-z0-9])")
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9.+#']*")
@@ -574,6 +590,14 @@ def _numbers(text: str) -> Iterator[tuple[str, float]]:
         yield match[0], _value(match[0])
 
 
+def _shown_numbers(code: str) -> Iterator[tuple[int, float]]:
+    """Where a line of code has a number, and its value. "5 * 60" is also 300."""
+    for match in _DIGITS.finditer(code):
+        yield match.start(), _value(match[0])
+    for match in _PRODUCT.finditer(code):
+        yield match.start(), prod(_value(factor) for factor in match[0].split("*"))
+
+
 def _value(digits: str) -> float:
     return float(re.sub(r"[,_]", "", digits))
 
@@ -587,11 +611,32 @@ def _claimed_numbers(claim: str) -> Iterator[tuple[str, float]]:
             yield word, float(NUMBER_WORDS[word])
 
 
+def _working(lines: Sequence[_Line]) -> list[_Line]:
+    return [line for line in lines if not line.piece.in_tests]
+
+
+def _not_shown(
+    claim: str, lines: Sequence[_Line], shown: Sequence[_Line], index: Index
+) -> tuple[ClaimReason, str | None] | None:
+    """What the quoted lines do not show yet, by the fixed rules."""
+    if all(line.number in line.piece.text_lines for line in lines):
+        return ClaimReason.TEXT_ONLY, None
+    # A number or name that only a test mentions says nothing about the program.
+    working = _working(lines)
+    if not working:
+        return ClaimReason.ONLY_TESTS, None
+    if number := _missing_number(claim, working):
+        return ClaimReason.NUMBER, number
+    if name := _missing_name(claim, working, shown, index):
+        return ClaimReason.NAME, name
+    return None
+
+
 def _missing_number(claim: str, lines: Sequence[_Line]) -> str | None:
     """The first number in the claim that no quoted line of working code contains."""
     # A sentence in the code that names the number does not make it true.
     working = [line for line in lines if line.number not in line.piece.text_lines]
-    present = {value for line in working for _, value in _numbers(line.text)}
+    present = {value for line in working for _, value in _shown_numbers(line.text)}
     present |= {float(size) for size in _counted(lines)}
     # "4-bit" is load_in_4bit in code, and "7B" is part of a name such as "mistral-7b".
     named = {
@@ -620,10 +665,10 @@ def _counts_something_else(claim: str, lines: Sequence[_Line]) -> bool:
         counts_something_else(
             claim,
             [
-                line.text[: match.start()]
+                line.text[:start]
                 for line in lines
-                for match in _DIGITS.finditer(line.text)
-                if _value(match[0]) in {value * factor for factor in (1, *units.get(text, ()))}
+                for start, shown in _shown_numbers(line.text)
+                if shown in {value * factor for factor in (1, *units.get(text, ()))}
             ],
         )
         for text, value in _claimed_numbers(claim)

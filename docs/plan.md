@@ -13,6 +13,7 @@ The rest of this page is the plan as we agreed on it. Where the app differs toda
 | "Be ready to explain this" questions in v1.1 | Built: up to two questions for each claim |
 | Local mode with Ollama in v1.1 | Built. It is how you use the app today |
 | Claims are extracted again from the finished text | Not needed. Checked claims go into the CV word for word, and the few sentences that the AI writes itself may not state anything about you |
+| If a single AI call does as well as our agent, we simplify | [Measured](../claimbench/README.md#one-ai-call-or-our-agent) on a small set: one call with our verifier did as well as the agent. We decide after a test with paid models and student projects |
 | Tracing with Langfuse | Not built. The server only logs errors |
 
 ## 1. The idea

@@ -139,7 +139,7 @@ def make_server(projects: Projects, person: Candidate | None = None) -> MCPServe
         """Check one claim. Call it without answers first, and you get a question about code.
 
         Read the code, and call the tool again with the same claim and all your answers. After
-        one to three questions, fixed rules decide whether the claim passes.
+        one to four questions, fixed rules decide whether the claim passes.
         """
         repo, index = projects.open(project)
         waiting = iter(answers)
