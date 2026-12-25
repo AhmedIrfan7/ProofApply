@@ -38,6 +38,34 @@ export function Claims({ application, act }: { application: Application; act: Ac
           </li>
         ))}
       </ul>
+      {application.spare.length > 0 && (
+        <details>
+          <summary>
+            {application.spare.length === 1
+              ? "1 more claim passed the check"
+              : `${application.spare.length} more claims passed the check`}
+          </summary>
+          <p>We did not choose these for this job. You know your projects better, so add any that matter.</p>
+          <ul className="cards">
+            {application.spare.map((claim) => (
+              <li key={claim.id}>
+                <ClaimText claim={claim} />
+                <div className="answers">
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-pressed={choices[claim.id] === true}
+                    aria-label={`Add: ${claim.text}`}
+                    onClick={() => setChoices((before) => toggled(before, claim.id))}
+                  >
+                    {choices[claim.id] ? "Added" : "It is true, add it"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {opening && (
         <>
           <h2>The start of your email</h2>
@@ -68,6 +96,11 @@ export function Claims({ application, act }: { application: Application; act: Ac
       <NotUsed application={application} />
     </section>
   );
+}
+
+function toggled(choices: Record<string, boolean>, id: string): Record<string, boolean> {
+  const { [id]: before, ...others } = choices;
+  return before ? others : { ...others, [id]: true };
 }
 
 function Answers({

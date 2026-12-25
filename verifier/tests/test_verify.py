@@ -420,6 +420,19 @@ def test_comment_cannot_be_quoted(make_repo) -> None:
     assert result.reason is ClaimReason.BAD_QUOTE
 
 
+def test_evidence_starts_with_working_code(make_repo) -> None:
+    files = {
+        "tests/test_retry.py": "def test_retry_requests():\n    retry_requests(retries=1)\n",
+        "retry_requests.py": 'NOTE = "Retries all requests"\n',
+        "z.py": "def send():\n    return again(request)\n",
+    }
+    quotes = ("retry_requests(retries=1)", 'NOTE = "Retries all requests"', "return again(request)")
+    result = verify(make_repo, "Retries requests", Model("supported", *quotes), files)
+    assert [proof.path for proof in result.evidence] == [
+        *("z.py", "retry_requests.py", "tests/test_retry.py")
+    ]
+
+
 def test_code_found_only_in_tests_needs_a_person(make_repo) -> None:
     files = {"tests/test_a.py": "def retry_request():\n    return send_again()\n"}
     model = Model("supported", "return send_again()")

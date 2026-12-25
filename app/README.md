@@ -122,6 +122,7 @@ Give `--repo` up to 8 times.
 - **Facts about the company keep their source.** Each one comes with a link and the exact words it is based on. Fixed rules check that these words are on the page and that the fact adds no name or number to them. Companies can share a name, so open the links.
 - **The CV fits on one page if it can.** A long one gets slightly smaller letters. If that is not enough, it has two pages.
 - **The check takes its time.** A model on your own computer may think before it judges a claim, because it then makes fewer mistakes. It answers at once when it searches your code, which saves a third of the time.
+- **You have the last say about what goes in.** The writer often leaves out claims that passed. You see them too, and can add any that matter to you.
 - **You can prepare for the interview.** Under each claim you see questions that an interviewer could ask. Fixed rules choose them.
 - **You see the gaps.** The app lists what the job asks for that your application does not show, and what shows the rest.
 - **Nothing is sent.** You copy the texts yourself.

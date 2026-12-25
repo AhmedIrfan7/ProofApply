@@ -71,7 +71,11 @@ def test_a_readme_gives_ideas_but_proves_nothing(make_project) -> None:
     assert claims[0].needs == ("N1",)
     assert "Suggest 4 claims." in model.messages[0]
     assert f"{LIMIT} -> accepted" in model.messages[2]
-    assert said[0] == "Reading what the projects are for"
+    assert said[:3] == [
+        *("Reading what demo is for", "Reading what demo is for"),
+        "Reading what demo is for. Claims checked: 1, passed: 1",
+    ]
+    assert "Reading what shop is for. Claims checked: 4, passed: 3" in said
 
 
 def test_agent_hears_what_was_wrong_at_the_start(make_project) -> None:
@@ -115,7 +119,7 @@ def test_the_same_thing_in_other_words_is_checked_once(make_project) -> None:
     said: list[str] = []
     claims = investigate(JOB, [make_project()], PERSON, model, judge, tell=said.append)
     assert [claim.text for claim in claims] == [LIMIT, other]
-    assert said[3] == "Searching the code, round 3 of at most 8. Claims: 1"
+    assert "Searching the code, round 3 of at most 8. Claims checked: 1, passed: 1" in said
     assert "Needs without an accepted claim: none" in model.messages[2]
 
 

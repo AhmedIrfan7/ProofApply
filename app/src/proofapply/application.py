@@ -97,6 +97,12 @@ class Application(BaseModel):
         )
 
     @property
+    def spare(self) -> tuple[Claim, ...]:
+        """Usable claims that the draft leaves out. The student may still want them."""
+        used = self.draft.claim_ids
+        return tuple(claim for claim in self.usable if claim.id not in used)
+
+    @property
     def answers(self) -> tuple[Answer, ...]:
         """What shows each need of the job. Only for the student."""
         claims = [self.claim(name) for name in self.draft.claim_ids]
@@ -143,6 +149,12 @@ class Application(BaseModel):
             rejected=tuple(dict.fromkeys([*self.rejected, name])),
             draft=self.draft.without([name]),
         )
+
+    def add(self, name: str) -> Application:
+        """Approve a claim that the draft leaves out, and use it."""
+        application = self.approve(name)
+        draft = application.draft.plus(self.claim(name).project, name)
+        return application._with(draft=draft)
 
     def approve_opening(self) -> Application:
         return self._with(approved_opening=self.draft.opening)

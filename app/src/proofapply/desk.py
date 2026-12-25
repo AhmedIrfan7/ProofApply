@@ -122,10 +122,15 @@ class Desk:
     def decide(
         self, name: str, decisions: Mapping[str, bool], *, keep_opening: bool | None = None
     ) -> None:
-        """Approve or reject claims. What is not named stays undecided."""
-        view = self._expect(name, Status.CLAIMS)
-        waiting = {claim.id for claim in view.application.undecided} if view.application else set()
-        if not set(decisions) <= waiting or (not decisions and keep_opening is None):
+        """Approve or reject claims, or add some that the draft leaves out.
+
+        What is not named stays undecided.
+        """
+        application = self._expect(name, Status.CLAIMS).application
+        open_claims = [*application.undecided, *application.spare] if application else []
+        if not set(decisions) <= {claim.id for claim in open_claims} or (
+            not decisions and keep_opening is None
+        ):
             raise ValueError("Decide about claims that are still waiting")
         answer: Decisions = {"claims": dict(decisions), "keep_opening": keep_opening}
         self._run(name, Command(resume=answer), asks_model=False)

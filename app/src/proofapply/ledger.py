@@ -207,6 +207,9 @@ class Ledger(_Record):
         return [claim for claim in self.claims if claim.passed]
 
 
+_TEST_TOOLS = {"Jest", "Playwright", "Puppeteer", "Selenium", "Vitest", "pytest"}
+
+
 def find_period(project: Project, candidate: Candidate) -> str:
     """The months of the student's first and last commit."""
     period = commit_period(project.repo, candidate)
@@ -247,4 +250,10 @@ def find_skills(projects: Sequence[Project], candidate: Candidate) -> list[Skill
 
 
 def _verified(results: Sequence[TechnologyResult]) -> dict[str, TechnologyResult]:
-    return {item.technology: item for item in results if item.verdict is Verdict.VERIFIED}
+    """What only the tests use is no skill, unless it is a tool for tests."""
+    return {
+        item.technology: item
+        for item in results
+        if item.verdict is Verdict.VERIFIED
+        if not item.only_in_tests or item.technology in _TEST_TOOLS
+    }

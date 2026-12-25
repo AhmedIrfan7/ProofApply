@@ -61,9 +61,13 @@ def test_writer_can_only_choose_checked_claims() -> None:
             )
         ),
     )
-    assert draft.claim_ids == ("C2",)
+    # Every claim stays under its own project.
+    assert {item.project: item.claims for item in draft.projects} == {
+        "sara/two": ("C2",),
+        "sara/demo": ("C1",),
+    }
     assert draft.skills == ("FastAPI",)
-    assert draft.email_claims == ("C2",)
+    assert draft.email_claims == ("C1", "C2")
     assert draft.opening
 
 
@@ -101,6 +105,30 @@ def test_checked_claims_fill_the_needs_that_the_model_forgot() -> None:
         "sara/demo": ("C1", "C4"),
         "sara/two": ("C6",),
     }
+
+
+def test_projects_that_the_student_picked_stay_while_there_is_room() -> None:
+    claims = [claim(f"C{n}", f"sara/{n % 6}") for n in range(18)]
+    choice = plan(projects=[{"project": "sara/5", "claims": ["C17"]}])
+    draft = write(JOB, claims, [], Company(), Script(choice))
+    assert [(item.project, item.claims) for item in draft.projects] == [
+        ("sara/5", ("C17",)),
+        ("sara/0", ("C0", "C6")),
+        ("sara/1", ("C1", "C7")),
+        ("sara/2", ("C2", "C8")),
+    ]
+    last = Before(draft, wish="Only my fifth project")
+    choice["opening"] = "Tools for schools matter to teachers."
+    draft = write(JOB, claims, [], Company(), Script(choice), last)
+    assert [item.project for item in draft.projects] == ["sara/5"]
+
+
+@pytest.mark.parametrize(("projects", "most"), [(1, 6), (2, 6), (3, 4)])
+def test_fewer_projects_have_room_for_more_claims(projects: int, most: int) -> None:
+    model = Script(plan())
+    claims = [claim(f"C{n}", f"sara/{n}") for n in range(projects)]
+    write(JOB, claims, [], Company(), model)
+    assert f"Choose up to {most} claims for each project." in model.messages[0]
 
 
 def test_a_wish_is_stronger_than_unanswered_needs() -> None:

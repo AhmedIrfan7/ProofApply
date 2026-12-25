@@ -148,6 +148,10 @@ def _review(state: State) -> State:
         if claim.id in decisions:
             yes = decisions[claim.id] is True
             application = (application.approve if yes else application.reject)(claim.id)
+    for claim in application.spare:
+        if claim.id in decisions:
+            yes = decisions[claim.id] is True
+            application = (application.add if yes else application.reject)(claim.id)
     return {"application": application.model_dump(mode="json")}
 
 

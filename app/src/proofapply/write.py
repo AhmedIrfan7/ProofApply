@@ -25,6 +25,8 @@ MAX_PROJECTS = 4
 MAX_BULLETS = 6
 MAX_SKILLS = 14
 _MAX_EMAIL_CLAIMS = 3
+_FIRST_CLAIMS = 2
+"""They come from what a project says about itself, so they tell best what it is for."""
 NO_COMPANY = Company()
 
 _ABOUT_OPENING = """\
@@ -44,8 +46,9 @@ Reply with JSON only:
 - "projects": at most 4 projects, the best fit for the job first. For each one:
   - "project": its name, copied from the list.
   - "claims": the ids of its best claims, most important first. The message says how many you \
-may choose. Prefer what the project does for its users to small details of the code. Leave out \
-claims that say nearly the same thing or do not help for this job.
+may choose. One of them must tell what the project is for, even if no need asks for it. Prefer \
+what the project does for its users to small details of the code. Leave out claims that say \
+nearly the same thing or do not help for this job.
 - "skills": up to 14 skill names from the list, the ones this job asks for first.
 - "email_claims": the ids of the 2 or 3 claims that fit this job best.
 - "opening": {_ABOUT_OPENING}"""
@@ -99,6 +102,25 @@ class Draft(BaseModel):
         ids = [name for project in self.projects for name in project.claims]
         return tuple(dict.fromkeys([*ids, *self.email_claims]))
 
+    def plus(self, project: str, claim: str) -> Draft:
+        """The same draft with one more claim, at the end of its project."""
+        if claim in self.claim_ids:
+            return self
+        projects = [
+            DraftProject(project=item.project, claims=(*item.claims, claim))
+            if item.project == project
+            else item
+            for item in self.projects
+        ]
+        if all(item.project != project for item in projects):
+            projects.append(DraftProject(project=project, claims=(claim,)))
+        return self.model_copy(
+            update={
+                "projects": tuple(projects),
+                "email_claims": (*self.email_claims, claim)[:_MAX_EMAIL_CLAIMS],
+            }
+        )
+
     def without(self, dropped: Iterable[str]) -> Draft:
         """The same draft without some claims, and without projects left empty."""
         gone = set(dropped)
@@ -108,10 +130,12 @@ class Draft(BaseModel):
             )
             for item in self.projects
         ]
+        email = [name for name in self.email_claims if name not in gone]
+        left = [name for item in projects for name in item.claims]
         return self.model_copy(
             update={
                 "projects": tuple(item for item in projects if item.claims),
-                "email_claims": tuple(name for name in self.email_claims if name not in gone),
+                "email_claims": tuple(email or left[:_MAX_EMAIL_CLAIMS]),
             }
         )
 
@@ -161,6 +185,7 @@ def write(
     projects = dict(list(projects.items())[:MAX_PROJECTS])
     if not (before and before.wish):  # Who asks for a shorter one should get it.
         _answer_more_needs(job, usable.values(), projects)
+        _keep_every_project(usable.values(), projects)
     in_cv = [name for names in projects.values() for name in names]
     email = [name for name in dict.fromkeys(plan.email_claims) if name in in_cv]
     # First what the post names, then what the model finds useful, then the rest.
@@ -212,6 +237,16 @@ def _answer_more_needs(job: Job, claims: Iterable[Claim], projects: dict[str, li
                 projects.setdefault(claim.project, []).append(claim.id)
                 answered.update(claim.needs)
                 break
+
+
+def _keep_every_project(claims: Iterable[Claim], projects: dict[str, list[str]]) -> None:
+    """The student picked these projects for this job, so each one stays while there is room."""
+    missing: dict[str, list[str]] = {}
+    for claim in claims:
+        if claim.project not in projects:
+            missing.setdefault(claim.project, []).append(claim.id)
+    for project, names in list(missing.items())[: MAX_PROJECTS - len(projects)]:
+        projects[project] = names[:_FIRST_CLAIMS]
 
 
 def _message(job: Job, company: Company, claims: Sequence[Claim], skills: Sequence[str]) -> str:

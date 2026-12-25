@@ -105,7 +105,7 @@ class ClaimView(BaseModel):
     """What the student did, to follow "You". Empty if nobody knows."""
     passages: list[PassageView]
     questions: list[str]
-    """What an interviewer may ask about it. Only for claims in the draft."""
+    """What an interviewer may ask about it. Only for claims that passed the check."""
 
     @classmethod
     def of(cls, claim: Claim, questions: Sequence[str] = ()) -> ClaimView:
@@ -139,6 +139,8 @@ class ApplicationView(BaseModel):
     claims: list[ClaimView]
     """Claims that are in the draft, in order."""
     undecided: list[str]
+    spare: list[ClaimView]
+    """Claims that passed the check, but are not in the draft. The student may add them."""
     waiting_opening: str
     """The free sentence of the email, until the student has accepted or refused it."""
     can_rewrite: bool
@@ -342,6 +344,7 @@ def _view(view: View, rewrites_left: int | None) -> ApplicationView:
         job=view.job,
         claims=[],
         undecided=[],
+        spare=[],
         waiting_opening="",
         can_rewrite=False,
         rewrites_left=rewrites_left,
@@ -357,11 +360,12 @@ def _view(view: View, rewrites_left: int | None) -> ApplicationView:
     skills = {skill.technology: skill for skill in application.skills}
     ready = view.status is Status.READY
     used = [application.claim(name) for name in draft.claim_ids]
-    questions = ask_about(used)
+    questions = ask_about([*used, *application.spare])
     return shown.model_copy(
         update={
             "claims": [ClaimView.of(claim, questions[claim.id]) for claim in used],
             "undecided": [claim.id for claim in application.undecided],
+            "spare": [ClaimView.of(claim, questions[claim.id]) for claim in application.spare],
             "waiting_opening": application.waiting_opening,
             "can_rewrite": bool(application.usable) and rewrites_left != 0,
             "turned_down": [

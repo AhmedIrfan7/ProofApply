@@ -76,6 +76,7 @@ def test_counts_real_use(source: str, kind: UseKind) -> None:
             "if TYPE_CHECKING:\n    import langgraph\nlanggraph.go()",
             id="type checking only",
         ),
+        pytest.param("import langgraph\nlanggraph.set(enabled=False)", id="switched off"),
     ],
 )
 def test_ignores_what_is_not_use(source: str) -> None:

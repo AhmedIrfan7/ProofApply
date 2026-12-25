@@ -17,7 +17,7 @@ from .application import Application, NotApprovedError
 from .ask import ChatModel
 from .export import export
 from .flow import open_projects, prepare
-from .ledger import passages
+from .ledger import Claim, passages
 from .profile import load_profile
 from .questions import ask_about
 from .search import Search, Tavily
@@ -178,8 +178,11 @@ def _check_site(site: Path) -> None:
 def _review(options: argparse.Namespace) -> None:
     path = options.folder / _STATE
     application = Application.load(path)
-    questions = ask_about(map(application.claim, application.draft.claim_ids))
-    for claim in application.undecided:
+    questions = ask_about(
+        [*map(application.claim, application.draft.claim_ids), *application.spare]
+    )
+
+    def show(claim: Claim) -> None:
         print(f"\n{claim.id}  {_printable(claim.project)}\n  {_printable(claim.text)}")
         print(f"  Result: {claim.verdict} ({_printable(claim.reason)})")
         if claim.part:
@@ -191,20 +194,32 @@ def _review(options: argparse.Namespace) -> None:
         print("  An interviewer could ask:")
         for question in questions[claim.id]:
             print(f"    {_printable(question)}")
-        yes = input("Is this true, and can you explain it in an interview? [y/N] ")
-        if yes.strip().lower() in ("y", "yes"):
-            application = application.approve(claim.id)
-        else:
-            application = application.reject(claim.id)
+
+    for claim in application.undecided:
+        show(claim)
+        yes = _says_yes("Is this true, and can you explain it in an interview?")
+        application = (application.approve if yes else application.reject)(claim.id)
         application.save(path)
+    if (spare := application.spare) and _says_yes(
+        f"\n{len(spare)} more claims passed the check. Do you want to see them?"
+    ):
+        for claim in spare:
+            show(claim)
+            if _says_yes("Do you want to add it?"):
+                application = application.add(claim.id)
+                application.save(path)
     if application.waiting_opening:
         print("\nAn AI model wrote this sentence for the start of your email:")
         print(f"  {_printable(application.waiting_opening)}")
-        keep = input("Do you mean it too? [y/N] ").strip().lower() in ("y", "yes")
+        keep = _says_yes("Do you mean it too?")
         application = application.approve_opening() if keep else application.without_opening()
         application.save(path)
     _print_gaps(application)
     print(f"Everything is decided. Next: proofapply export {options.folder}")
+
+
+def _says_yes(question: str) -> bool:
+    return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
 
 
 def _export(options: argparse.Namespace) -> None:

@@ -60,6 +60,7 @@ def test_reasons_at_the_end_are_cut(claim: str, expected: str | None) -> None:
     ("claim", "expected"),
     [
         ("Runs complex workflows as a graph.", "Runs workflows as a graph."),
+        ("Keeps chats with persistent state management.", "Keeps chats with state management."),
         ("Builds an advanced search over PDF files.", "Builds a search over PDF files."),
         ("Uses a sophisticated agent for research.", "Uses an agent for research."),
         ("Runs comprehensive, robust tests with pytest.", "Runs tests with pytest."),
