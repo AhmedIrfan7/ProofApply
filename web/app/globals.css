@@ -16,6 +16,8 @@
 
 body {
   margin: 0;
+  /* Long names of repositories and files must not widen the page on a phone. */
+  overflow-wrap: anywhere;
   background: var(--paper);
   color: var(--ink);
   font: 1rem/1.55 system-ui, sans-serif;
