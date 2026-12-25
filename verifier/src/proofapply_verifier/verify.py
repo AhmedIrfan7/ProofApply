@@ -17,7 +17,7 @@ from math import prod
 from typing import Any
 
 from .authorship import Authorship, Candidate, Role, Spot, check_authorship
-from .check import Verdict, check_technology
+from .check import Evidence, Verdict, check_technology
 from .counts import counts
 from .files import CODE, JAVASCRIPT, NOTEBOOK, PYTHON, suffix
 from .gitrepo import Repo
@@ -226,15 +226,17 @@ def verify_claim(
 
     authorship: Authorship | None = None
     tool_not_checked = None
+    uses: list[Sequence[Evidence]] = []
     for name in technologies:
-        verdict = check_technology(repo, name).verdict
-        if verdict is Verdict.UNSUPPORTED:
-            return result(verdict, ClaimReason.TOOL_NOT_USED, name)
-        if verdict is not Verdict.VERIFIED:
+        tool = check_technology(repo, name)
+        if tool.verdict is Verdict.UNSUPPORTED:
+            return result(tool.verdict, ClaimReason.TOOL_NOT_USED, name)
+        if tool.verdict is not Verdict.VERIFIED:
             tool_not_checked = name
+        uses.append(tool.evidence)
 
     unread = any(suffix(path) in CODE for path in index.unread)
-    looks = _looks(index, claim)
+    looks = _looks(index, claim, uses)
     if not looks:
         if unread:
             return result(Verdict.UNCHECKED, ClaimReason.UNREAD_FILES)
@@ -298,14 +300,29 @@ def verify_claim(
 # What the model sees
 
 
-def _looks(index: Index, claim: str) -> list[list[_Line]]:
-    """The best code for this claim, and then the next best code."""
-    hits = index.search(claim, limit=_MAX_PIECES * _MAX_LOOKS)
+def _looks(index: Index, claim: str, uses: Iterable[Sequence[Evidence]]) -> list[list[_Line]]:
+    """The best code for this claim, and then the next best code.
+
+    ``uses`` are the places that use each tool in the claim. The best code often calls a tool
+    through a name of the project's own, so one of these places has to be in the first look.
+    """
+    ranked = index.search(claim, limit=len(index.pieces))
+    hits = ranked[: _MAX_PIECES * _MAX_LOOKS]
+    for places in uses:
+        using = [piece for piece in index.pieces if any(_holds(piece, place) for place in places)]
+        if using and not any(hit.piece in using for hit in hits[:_MAX_PIECES]):
+            best = next((hit for hit in ranked if hit.piece in using), Hit(using[0], 0))
+            hits = [*hits[:1], best, *(hit for hit in hits[1:] if hit is not best)]
     looks = [
         _choose(hits[start : start + _MAX_PIECES], claim)
         for start in range(0, len(hits), _MAX_PIECES)
     ]
     return [shown for shown in looks if shown]
+
+
+def _holds(piece: Piece, place: Evidence) -> bool:
+    same = (piece.path, piece.cell) == (place.path, place.cell)
+    return same and piece.line <= place.line <= piece.end_line
 
 
 def _choose(hits: Sequence[Hit], claim: str) -> list[_Line]:
@@ -553,6 +570,11 @@ _SPELLINGS = [
         (r"\bweb ?sockets?\b", r"web[-_ ]?socket", ()),
         (r"\bpostgres(ql)?\b", r"postgres|psycopg|asyncpg|enable row level", ()),
         (r"\bMongo ?DB\b", r"mongo", ()),
+        (
+            r"\bSQL\b",
+            r"sql|insert into|delete from|create table|\b(?:select\b.+\bfrom|update\b.+\bset)\b",
+            (),
+        ),
         (r"\b(CORS|cross-origin)\b", r"(?<![a-z])cors", ()),
         (r"\bdocker compose\b", r"docker[-_ ]?compose|(?<![a-z])compose\.ya?ml", ()),
         (

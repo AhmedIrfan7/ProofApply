@@ -32,7 +32,8 @@ _WHY = re.compile(
 )
 _PRAISING = (
     r"(?:advanced|complex|comprehensive|cutting-edge|efficient(?:ly)?|intelligent(?:ly)?|persistent"
-    r"|powerful|robust(?:ly)?|scalable|seamless(?:ly)?|sophisticated|state-of-the-art)"
+    r"|powerful|robust(?:ly)?|scalable|seamless(?:ly)?|sophisticated|state-of-the-art"
+    r"|(?:visually )?(?:appealing|attractive|beautiful|stunning))"
 )
 # In "fast and scalable APIs", more than one word would have to go.
 _ADJECTIVES = re.compile(

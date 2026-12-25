@@ -319,6 +319,8 @@ def test_technology_with_another_name_in_code(make_repo) -> None:
         ("Streams users to MongoDB", "mongoose.save(users)", True),
         ("Streams users to MongoDB", "store.save(users)", False),
         ("Checks tokens with QLoRA", "tokens = lora(load_in_4bit=True)", True),
+        ("Deletes tokens with SQL", 'run("DELETE FROM tokens")', True),
+        ("Deletes tokens with SQL", "tokens.delete(old)", False),
         ("Checks tokens with QLoRA", "tokens = lora(rank=8)", False),
         ("Checks tokens with Hugging Face", "tokens = huggingface(token)", True),
         ("Checks tokens with Hugging Face", "tokens = ctrl(token)", False),
@@ -499,6 +501,18 @@ def test_model_is_not_asked_when_the_answer_is_already_clear(make_repo) -> None:
     assert (result.verdict, result.reason) == (Verdict.UNSUPPORTED, ClaimReason.TOOL_NOT_USED)
     assert result.detail == "Flask"
     assert model.messages == []
+
+
+def test_the_place_that_uses_a_named_tool_is_always_shown(make_repo) -> None:
+    queries = {
+        f"src/games{number}.ts": "export function storeGame(game) {\n  return db.query(game);\n}\n"
+        for number in range(25)
+    }
+    pool = 'import pg from "pg";\nexport const db = new pg.Pool();\n'
+    for tools, is_shown in ((["PostgreSQL"], True), ([], False)):
+        model = Model("supported", "return db.query(game);")
+        verify(make_repo, "Stores games", model, {**queries, "src/db.ts": pool}, technologies=tools)
+        assert ("new pg.Pool()" in model.messages[0]) == is_shown
 
 
 def test_named_technology_is_checked_in_code(make_repo) -> None:

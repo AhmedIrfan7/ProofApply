@@ -115,7 +115,7 @@ def judge(repo: Repo, index: Index, claim: Claim, ask: Ask) -> tuple[ClaimResult
         replies.append(ask(instructions, message))
         return replies[-1]
 
-    tools = technologies_in(claim.text) if claim.type == "technology" else ()
+    tools = technologies_in(claim.text)  # As the app does it.
     result = verify_claim(repo, index, claim.text, listen, technologies=tools)
     if not replies:
         # A fixed rule answered first. Ask anyway, to see what the model would have said.
