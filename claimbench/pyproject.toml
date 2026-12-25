@@ -34,4 +34,9 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.mypy]
 strict = true
-files = ["claims.py", "counted.py", "evaluate.py", "label.py", "plain.py", "tricks.py"]
+files = ["claims.py", "counted.py", "evaluate.py", "label.py", "plain.py", "tricks.py", "writers.py"]
+
+[[tool.mypy.overrides]]
+# The agent is in the folder "app" and is only needed to write new claims.
+module = "proofapply.*"
+ignore_missing_imports = true

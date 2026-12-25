@@ -23,15 +23,19 @@ _KINDS = tuple(
             r"day|delay|expir|hour|long|minute|month|ms\b|milli|pause|second|time\b|time-?out|week"
             r"|wait|year|\d+ ?(?:h|min|s)\b",
         ),
+        # Three attempts are one try and two retries.
         (
-            "attempt attempts retries retry tries",
-            r"again|attempt|fail|repeat|retr|times\b|tr(?:ied|ies|y|ying)\b|twice",
+            "attempt attempts tries",
+            r"attempt|tr(?:ied|ies|y|ying)\b"
+            r"|^(?!.*\b(?:repeat|re-?tr)).*\b(?:again|fail|times\b|twice)",
         ),
+        ("retries retry", r"again|attempt|fail|repeat|re-?tr|times\b|tr(?:ied|ies|y|ying)\b|twice"),
         ("token tokens", r"context|token|word"),
         ("char characters chars", r"character|letter|long|sign"),
     )
 )
 _SET = re.compile(r"""([A-Za-z_]\w*)["']?\s*(?::[^=<>:]*)?[:=<>]""")
+_STOP = re.compile(r"\b(stop_after_\w+)\(\s*$")
 _PART = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 
 
@@ -47,7 +51,7 @@ def counts_something_else(claim: str, before: Iterable[str]) -> bool:
 
 def _kind(before: str) -> re.Pattern[str] | None:
     # In "run(steps=4, k=2)", the steps have nothing to do with the 2.
-    names = _SET.findall(re.split(r"[,;{(]", before)[-1])
+    names = _STOP.findall(before) or _SET.findall(re.split(r"[,;{(]", before)[-1])
     if not names:
         return None
     parts = {part.lower() for part in _PART.findall(names[-1])}

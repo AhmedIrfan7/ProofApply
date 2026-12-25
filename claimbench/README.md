@@ -54,8 +54,8 @@ Results on the development set, with the AI's labels:
 | Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
 |---|---|
 | False claims let through | 1 of 69 |
-| True claims passed | 63 of 71 |
-| True claims left for a person to check, or not checked | 5 of 71 |
+| True claims passed | 64 of 71 |
+| True claims left for a person to check, or not checked | 4 of 71 |
 | True claims wrongly called unsupported | 3 of 71 |
 
 ### Is our search and checking worth it?
@@ -66,10 +66,10 @@ We asked the same model about the same claims in three ways:
 |---|---|---|
 | One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
 | With our code search, believing the model | 1 of 69 | 68 of 71 |
-| With our code search and fixed rules (the full verifier) | 1 of 69 | 63 of 71 |
+| With our code search and fixed rules (the full verifier) | 1 of 69 | 64 of 71 |
 
 - **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
-- **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 5 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
+- **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 4 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
 - The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
 - The one that our verifier let through is "Uses a supervisor agent that decides which agent works next". In that code, the agents hand work to each other. The model saw the right lines and overlooked the word "supervisor". An earlier version stopped this claim. Small changes in what the model sees can change its answer, so a difference of one claim says little.
 - A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
@@ -109,6 +109,36 @@ uv run python counted.py --model gemma4:e4b
 | True claims passed | 12 of 14 |
 
 **The real number is worse.** We developed these checks with 38 other false claims about three projects. Without them, 8 got through. With them, 2 still do, such as "50 MB for each user" when the code allows 50 MB for each file. We also changed the second question once after a first run on the 35 claims above, so they are no longer unseen.
+
+## One AI call, or our agent?
+
+We promised to compare our agent with the simplest rival: one AI call that sees the README and up to 36,000 characters of code, and writes the claims at once. Both wrote claims for two made-up jobs about the six open-source projects, with `gemma4:e4b`.
+
+| | One call | One call, then our verifier | Our agent, with the verifier |
+|---|---|---|---|
+| Claims | 72 | 61 | 76 |
+| Fully right | 60 (83%) | 57 (93%) | 65 (86%) |
+| Partly right, such as something that is switched off by default | 10 | 3 | 9 |
+| Wrong | 2 | 1 | 2 |
+| Time for one project and job | 17 seconds | 85 seconds | 83 seconds |
+
+- **The agent is not more truthful than one call.** The difference is too small to mean anything, and the agent takes five times as long. One call with our verifier does at least as well as the agent.
+- **The verifier does help.** Of the 12 claims from one call that were not fully right, it stopped 8. It also turned down 3 of the 60 right ones.
+- Only claims that passed the verifier come with the lines that show them. That is what the student needs in an interview, and one call does not give it.
+- One of the agent's wrong claims said "retries up to 3 times" where the code says `max_attempts=3`, which is 2 retries. The verifier now stops this.
+
+**Do not read too much into it.** An AI model labelled the claims. It did not see who wrote them, but it also helped to build ProofApply. When we looked at who wrote what in the first half, we found and corrected two labels, one on each side. We improved the verifier a little after we saw these claims, and the agent's column is from before that. All six projects are well kept, which student projects often are not. The claims, labels and reasons are in `data/written.json`.
+
+```bash
+uv run python writers.py results
+```
+
+To write new claims, run this in the folder `app`. It takes about 20 minutes:
+
+```bash
+uv run python ../claimbench/writers.py write --model gemma4:e4b
+uv run python ../claimbench/writers.py to-label
+```
 
 ## Label the claims
 

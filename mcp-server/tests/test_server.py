@@ -161,7 +161,8 @@ def test_claim_is_checked_in_steps(commit: Commit) -> None:
 )
 def test_rules_overrule_the_ai_tool(commit: Commit, claim: str, quote: str, reason: str) -> None:
     with Projects([str(commit({"app.py": APP}))]) as projects:
-        answers = [answer("supported", (1, quote))]
+        # Two answers, because it may add a line that it forgot to quote.
+        answers = [answer("supported", (1, quote))] * 2
         reply = call(projects, "check_claim", project="demo", claim=claim, answers=answers)
         assert reply.startswith("NOT PASSED.")
         assert reason in reply

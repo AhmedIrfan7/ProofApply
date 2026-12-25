@@ -48,7 +48,7 @@ How it works:
 1. The search picks up to 10 pieces of code. Comments, docstrings and READMEs are left out, and secrets we recognise are hidden.
 2. The model says whether the code supports the claim, and must quote the lines that show it.
 3. If the model says no or is unsure, it gets one more look, at the next 10 pieces.
-4. Fixed rules check that answer. The model can turn a claim down, but it can never approve one alone.
+4. Fixed rules check that answer. If the quoted lines miss a number or name from the claim, or are only tests or words, the model may add other lines once. The model can turn a claim down, but it can never approve one alone.
 5. If the claim has a number, two more checks follow. The name of the setting may already show that it counts something else: `max_iterations=15` does not show 15 runs. Then the model gets a second question: does the number count the same thing, and for the same thing?
 6. If you said whose claim it is, the Git history of the quoted lines must show that they wrote at least part of it.
 

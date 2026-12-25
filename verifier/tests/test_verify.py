@@ -154,9 +154,76 @@ def test_tests_do_not_show_numbers_or_names(make_repo, claim: str) -> None:
 
 
 def test_claim_without_a_number_gets_one_question(make_repo) -> None:
-    model = Model("supported", LOOP)
-    verify(make_repo, "Retries requests with GPT-4", model)
+    model = Model("supported", LOOP, 'MODEL = "gpt-4"')
+    files = {"app.py": APP.replace("RETRY_LIMIT = 3", 'RETRY_LIMIT = 3\nMODEL = "gpt-4"')}
+    result = verify(make_repo, "Retries requests with GPT-4", model, files)
+    assert result.passed
     assert len(model.messages) == 1
+
+
+class Forgetful(Model):
+    """Quotes less in its first answer than in the next ones."""
+
+    def __init__(self, first: str, *later: str, then: str = "supported") -> None:
+        super().__init__("supported", first)
+        self.later, self.then = later, then
+
+    def __call__(self, instructions: str, message: str) -> str:
+        reply = super().__call__(instructions, message)
+        self.quotes, self.answer = self.later, self.then
+        return reply
+
+
+@pytest.mark.parametrize(
+    ("claim", "first", "asked"),
+    [
+        ("Retries requests three times", LOOP, 'says "three", but no line that you quoted'),
+        ("Retries requests three times", "assert RETRY_LIMIT == 3", "are only tests"),
+        ("Retries requests three times", "print('Retries requests three times')", "only words"),
+    ],
+)
+def test_model_may_add_a_line_that_it_forgot(make_repo, claim: str, first: str, asked: str) -> None:
+    files = {
+        "app.py": f"{APP}\n\ndef about_retries():\n    print('Retries requests three times')\n",
+        "tests/test_app.py": "def test_retry_limit():\n    assert RETRY_LIMIT == 3\n",
+    }
+    model = Forgetful(first, "RETRY_LIMIT = 3")
+    result = verify(make_repo, claim, model, files)
+    assert result.passed
+    assert len(model.messages) == 3  # The third one asks what the number counts.
+    assert asked in model.messages[1]
+    # What it quoted at first is still shown.
+    assert {first, "RETRY_LIMIT = 3"} <= {proof.text.strip() for proof in result.evidence}
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        Forgetful(LOOP, LOOP),
+        Forgetful(LOOP, "RETRY_LIMIT = 3", then="not_supported"),
+        Forgetful(LOOP, "RETRY_LIMIT = 3 * 1"),
+    ],
+)
+def test_second_chance_does_not_lower_the_bar(make_repo, model: Forgetful) -> None:
+    result = verify(make_repo, "Retries requests three times", model)
+    assert (result.reason, result.detail) == (ClaimReason.NUMBER, "three")
+    assert len(model.messages) == 2
+
+
+@pytest.mark.parametrize(
+    ("claim", "code", "passes"),
+    [
+        ("Removes idle models after 300 seconds", "IDLE_TIMEOUT = 5 * 60", True),
+        ("Removes idle models after 5 minutes", "IDLE_TIMEOUT = 5 * 60", True),
+        ("Removes idle models after 24 hours", "IDLE_TIMEOUT = 24 * 60 * 60", True),
+        ("Removes idle models after 65 seconds", "IDLE_TIMEOUT = 5 * 60", False),
+        ("Removes idle models after 300 seconds", "IDLE_TIMEOUT = 5 * 60.5", False),
+        ("Removes 300 idle models", "IDLE_TIMEOUT = 5 * 60", False),
+    ],
+)
+def test_products_are_worked_out(make_repo, claim: str, code: str, passes: bool) -> None:
+    files = {"idle.py": f"{code}\n\ndef remove_idle_models():\n    drop(IDLE_TIMEOUT)\n"}
+    assert verify(make_repo, claim, Model("supported", code), files).passed is passes
 
 
 def test_made_up_quote_is_not_accepted(make_repo) -> None:
