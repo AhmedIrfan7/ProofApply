@@ -207,6 +207,37 @@ def _shows(tokens: Sequence[tokenize.TokenInfo], number: int) -> bool:
     return method in _TOOLKIT_SHOWS and tokens[number - 3].string in _PYTHON_TOOLKITS
 
 
+# For code without its texts, so that 'import a from "b"' is only 'import a from'.
+_IMPORTS = {
+    ending: re.compile(rf"^[ \t]*(?:{rule})[ \t]*;?[ \t]*$", re.MULTILINE)
+    for endings, rule in (
+        (
+            ".js .jsx .mjs .cjs .ts .tsx .vue .svelte",
+            r"import\b(?!\s*[(.])(?:[\w\s{},*$]*?\bfrom\b)?"
+            r"|export\b\s*(?:type\b\s*)?[*{][\w\s{},*$]*?\bfrom\b"
+            r"|(?:const|let|var)\s+[\w\s$:{},]+=\s*require\(\s*\)",
+        ),
+        (".java .kt .kts .scala .swift .dart", r"(?:package|import)\b[\w\s.*{},]*?"),
+        (".go", r"package\s+\w+|import\b(?:[ \t]*\w*|\s*\([\w\s.]*?\))"),
+        (".cs", r"using\s+(?:static\s+)?[\w.]+(?:\s*=\s*[\w.<>]+)?|namespace\s+[\w.]+"),
+        (".c .cc .cpp .cxx .h .hpp", r"#\s*(?:include|pragma)\b[^\n]*|using\s+namespace\s+[\w:]+"),
+        (".rs", r"(?:pub(?:\(\w+\))?\s+)?(?:use|mod|extern\s+crate)\s+[\w\s:{},*]+?;"),
+        (".php", r"(?:use|namespace)\s+[\w\s\\{},]+?;"),
+    )
+    for ending in endings.split()
+}
+
+
+def import_lines(ending: str, bare: str) -> frozenset[int]:
+    """Lines that only load something, or that name the package of a file."""
+    found: set[int] = set()
+    if rule := _IMPORTS.get(ending):
+        for match in rule.finditer(bare):
+            first = bare.count("\n", 0, match.start()) + 1
+            found.update(range(first, first + match[0].count("\n") + 1))
+    return frozenset(found)
+
+
 def type_lines(code: str, bare: str) -> frozenset[int]:
     """Lines inside ``interface A { ... }`` and ``type A = ...`` in TypeScript.
 

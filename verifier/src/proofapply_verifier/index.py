@@ -75,7 +75,7 @@ class Piece:
     """``text`` without comments and other words for people. Empty for docs, because they are
     never evidence."""
     text_lines: frozenset[int] = frozenset()
-    """Lines of ``code`` that do nothing, because they hold only text or types."""
+    """Lines of ``code`` that do nothing, because they hold only text, types or imports."""
     unused: bool = False
     """Whether the file is a leftover that nothing loads."""
 

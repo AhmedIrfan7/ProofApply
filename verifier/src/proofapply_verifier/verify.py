@@ -54,8 +54,9 @@ _LANGUAGES = {
     **dict.fromkeys((".kt", ".kts"), "kotlin"),
     ".rs": "rust",
     ".go": "go golang",
-    **dict.fromkeys((".cc", ".cpp", ".cxx", ".hpp"), "c cpp"),
-    ".cs": "c csharp",
+    ".c": "c",
+    **dict.fromkeys((".cc", ".cpp", ".cxx", ".h", ".hpp"), "c c++ cpp"),
+    ".cs": "c# csharp",
     ".swift": "swift",
     ".dart": "dart flutter",
     ".php": "php",
@@ -135,7 +136,7 @@ class ClaimReason(StrEnum):
     OTHER_NUMBER = "a number in the claim seems to count something else in the code"
     NAME = "a name in the claim is not in the quoted code"
     ABSENCE = "quoted code cannot show what a program does not do"
-    TEXT_ONLY = "the quoted lines are only words, types or lists of packages, not working code"
+    TEXT_ONLY = "the quoted lines are only words, types or imports, not working code"
     ONLY_TESTS = "the quoted code is only in tests"
     LEFTOVER = "the quoted code is in a file that nothing in the project loads"
     OTHER_AUTHOR = "the history shows that someone else wrote this code"
@@ -387,8 +388,8 @@ def _ask_for_more(
 ) -> str:
     reason, detail = missing
     problem = {
-        ClaimReason.TEXT_ONLY: "The lines that you quoted are only words, types or lists of"
-        " packages. They do not show what the program does.",
+        ClaimReason.TEXT_ONLY: "The lines that you quoted are only words, types, imports or lists"
+        " of packages. They do not show what the program does.",
         ClaimReason.ONLY_TESTS: "The lines that you quoted are only tests. They do not show what"
         " the program does.",
         ClaimReason.LEFTOVER: "The lines that you quoted are in files that nothing in the project"
@@ -600,6 +601,7 @@ _SPELLINGS = [
     )
 ]
 _SMALL_NAMES = set(_SMALL_NAMES_TEXT.split())
+_LONG_NAME = re.compile(r"\b[A-Z][a-z]+(?:[ -][A-Z][a-z]+){2,}\b")
 # "Without calling a model", but not "after 30 minutes without use".
 _ABSENT = re.compile(r"\bnever\b|\bwithout\s+(?:\w+ing|an?|any)\b", re.IGNORECASE)
 # A guest is someone without an account, so code for guests does show this.
@@ -685,7 +687,10 @@ def _not_shown(
 ) -> tuple[ClaimReason, str | None] | None:
     """What the quoted lines do not show yet, by the fixed rules."""
     if all(line.number in line.piece.text_lines for line in lines):
-        return ClaimReason.TEXT_ONLY, None
+        # A list of five names does show "five ways", as long as it is the list that was quoted.
+        numbers = {value for _, value in _claimed_numbers(claim)}
+        if not numbers or not numbers <= {float(size) for size in _counted(lines)}:
+            return ClaimReason.TEXT_ONLY, None
     working = _working(claim, lines)
     if not working:
         only_tests = all(line.piece.in_tests for line in lines)
@@ -775,6 +780,12 @@ def _missing_name(
         + sorted(uses)
     )
     known = _letters(seen)
+    for run in _LONG_NAME.findall(claim):
+        # "Data Access Objects" is DAO in code. The first word may only start the sentence.
+        for name in (run, run.partition(" ")[2]):
+            short = "".join(word[0] for word in re.split(r"[ -]", name) if word)
+            if len(short) > 2 and _is_short_name_in(short, short.lower(), seen):
+                claim = claim.replace(name, " ")
     if (model := _LANGUAGE_MODEL.search(claim)) and not _LANGUAGE_MODEL_IN_CODE.search(seen):
         return model[0]
     for name, in_code, packages in _SPELLINGS:
@@ -784,7 +795,13 @@ def _missing_name(
         (
             word
             for word, name in _names(claim)
-            if not (name in known if len(name) > 3 else _is_short_name_in(word, name, seen))
+            if not (
+                name.removesuffix("s") in known
+                if len(name) > 4
+                else name in known
+                if len(name) > 3
+                else _is_short_name_in(word, name, seen)
+            )
             and not _is_used(word, uses, cited.values())
         ),
         None,
@@ -822,6 +839,9 @@ def _imports(packages: Iterable[str], uses: Iterable[str]) -> bool:
     )
 
 
+_IMPORT = re.compile(r"\s*(?:import|package|using|use|#\s*include)\b")
+
+
 def _for_reader(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> list[_Line]:
     """The quoted lines, and the lines next to them that explain them.
 
@@ -849,7 +869,14 @@ def _for_reader(claim: str, lines: Sequence[_Line], shown: Sequence[_Line]) -> l
     evidence = [line for line in shown if id(line) in chosen]
     works = {id(line.piece) for line in evidence if line.number not in line.piece.text_lines}
     # Many readers open only the first link, so it should be working code of the program.
-    return sorted(evidence, key=lambda line: (not line.piece.works, id(line.piece) not in works))
+    return sorted(
+        evidence,
+        key=lambda line: (
+            not line.piece.works,
+            id(line.piece) not in works,
+            _IMPORT.match(line.text) is not None,
+        ),
+    )
 
 
 def _names(claim: str) -> Iterator[tuple[str, str]]:
