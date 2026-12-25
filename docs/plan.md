@@ -13,7 +13,7 @@ The rest of this page is the plan as we agreed on it. Where the app differs toda
 | "Be ready to explain this" questions in v1.1 | Built: up to two questions for each claim |
 | Local mode with Ollama in v1.1 | Built. It is how you use the app today |
 | Claims are extracted again from the finished text | Not needed. Checked claims go into the CV word for word, and the few sentences that the AI writes itself may not state anything about you |
-| If a single AI call does as well as our agent, we simplify | [Measured](../claimbench/README.md#one-ai-call-or-our-agent) on a small set: one call with our verifier did as well as the agent. We decide after a test with paid models and student projects |
+| If a single AI call does as well as our agent, we simplify | [Measured](../claimbench/README.md#one-ai-call-or-our-agent) on a small set, and changed: the agent now starts with one call that reads the README, and searches the code only if too few claims pass |
 | Tracing with Langfuse | Not built. The server only logs errors |
 
 ## 1. The idea
@@ -106,7 +106,7 @@ flowchart TD
 |---|---|---|---|
 | Intake | One LLM call | None | Web, repos |
 | Company researcher | Agent loop | Web search and fetch, max 4 searches | User data, repos |
-| Evidence investigator | Agent loop | Read-only code search | Web |
+| Evidence investigator | Agent loop | READMEs for ideas, read-only code search | Web |
 | Writer | One LLM call | None | Web, raw repos |
 | Claim verifier | Code rules, then one LLM call per batch | None | The writer's reasoning |
 | Orchestrator | LangGraph code, not an LLM | – | – |

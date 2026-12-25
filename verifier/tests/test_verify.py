@@ -364,6 +364,28 @@ def test_hugging_face_is_known_by_its_packages(make_repo, module: str, passes: b
     assert (result.reason is ClaimReason.NAME) is not passes
 
 
+@pytest.mark.parametrize(
+    ("line", "passes"),
+    [
+        ("text = stable_whisper.load_model(size).transcribe(path).text", False),
+        ("text = whisper.transcribe(path, initial_prompt=words)", False),
+        ("text = load(OPENAI_WHISPER).transcribe(path)", False),
+        ("label = classifier.predict([text])", False),
+        ("text = client.chat.completions.create(messages=messages)", True),
+        ("text = OpenAI().responses.create(input=text)", True),
+        ("text = AutoModelForCausalLM.from_pretrained(name).generate(ids)", True),
+        ("text = ask(PROMPT.format(question=question))", True),
+        ("text = ChatGroq(model=name).invoke(question)", True),
+    ],
+)
+@pytest.mark.parametrize("name", ["a large language model", "an LLM"])
+def test_language_model_needs_a_sign_of_one(make_repo, name: str, line: str, passes: bool) -> None:
+    claim = f"Writes a text with {name}"
+    result = verify(make_repo, claim, Model("supported", line), {"a.py": f"{line}\n"})
+    assert result.passed is passes
+    assert (result.reason is ClaimReason.NAME) is not passes
+
+
 def test_kind_of_thing_is_not_a_name(make_repo) -> None:
     code = "@app.get('/users')\ndef users():\n    return load_users()\n"
     model = Model("supported", "return load_users()")

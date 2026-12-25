@@ -565,6 +565,16 @@ _SPELLINGS = [
     )
 ]
 _SMALL_NAMES = set(_SMALL_NAMES_TEXT.split())
+# A job that asks for language models tempts an AI model to see one in every program. Speech
+# recognition with Whisper is none, so the code has to show at least one sign of it.
+_LANGUAGE_MODEL = re.compile(r"\b(?:language models?|LLMs?)\b", re.IGNORECASE)
+_LANGUAGE_MODEL_IN_CODE = re.compile(
+    r"llm|gpt|claude|anthropic|gemini|gemma|qwen|llama|mistral|mixtral|deepseek|groq|bedrock"
+    r"|cohere|langchain|langgraph|(?:language|causal)[-_ ]?(?:lm|model)|completions(?![a-z])"
+    r"|chat[-_. ]?(?:bot|completion|model|open|prompt|template)|(?<!initial[-_ ])prompt"
+    r"|openai(?![\W_]*(?:s[\W_]+)?whisper)",
+    re.IGNORECASE,
+)
 
 
 _FACTORS = {
@@ -710,6 +720,8 @@ def _missing_name(
         + sorted(uses)
     )
     known = _letters(seen)
+    if (model := _LANGUAGE_MODEL.search(claim)) and not _LANGUAGE_MODEL_IN_CODE.search(seen):
+        return model[0]
     for name, in_code, packages in _SPELLINGS:
         if in_code.search(seen) or _imports(packages, uses):
             claim = name.sub(" ", claim)
