@@ -128,7 +128,8 @@ def check_authorship(
 
     own_commits = sum(candidate.wrote(email) for email in commits.values())
     own_lines = {place for place, commit in line_commits.items() if candidate.wrote(emails[commit])}
-    if not own_commits and not own_lines:
+    # Someone who only changed other lines of these files did not write the evidence.
+    if not own_lines and (line_commits or not own_commits):
         # Someone missing from the whole history probably commits with an address we were
         # not given. That is no reason to say that another person did the work.
         role = Role.NOT_AUTHOR if has_commits(repo, candidate) else Role.NOT_FOUND

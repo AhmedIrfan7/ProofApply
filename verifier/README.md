@@ -109,11 +109,13 @@ In notebooks, only Python code cells count. Text cells, saved outputs, shell com
 | Result | When |
 |---|---|
 | **built** | At least half the commits to those files, and at least half the evidence lines |
-| **contributed to** | Some of either |
-| **not the author** | None, although the person has other commits in the repo |
+| **contributed to** | Fewer, but at least one evidence line |
+| **not the author** | No evidence line, although the person has other commits in the repo |
 | **not in the history** | No commit in the repo matches the addresses given |
 
 The one-half limit is a starting point, to be tuned on ClaimBench.
+
+Changing other lines of the same file is not enough, and neither is moving a teammate's code or laying it out in a new way. If a claim names a technology we know, the person must also have written code that uses it.
 
 Code that was copied or moved from another Python file in the repo still belongs to the person who first wrote it. This also means you keep the credit when a teammate moves your code.
 

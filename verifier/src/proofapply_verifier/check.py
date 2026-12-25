@@ -151,7 +151,9 @@ def _conclude(repo: Repo, scan: _Scan, candidate: Candidate | None) -> Technolog
             lines.setdefault(proof.path, {})[proof.spot] = proof.code[0].text.strip()
         authorship, own_lines = check_authorship(repo, lines, candidate)
         if authorship.role is Role.NOT_AUTHOR:
-            verdict, reason = Verdict.UNSUPPORTED, Reason.OTHER_AUTHOR
+            # They may have written it, if a teammate only laid out the lines in a new way.
+            verdict = Verdict.REVIEW if authorship.commits else Verdict.UNSUPPORTED
+            reason = Reason.OTHER_AUTHOR
         elif authorship.role is Role.UNKNOWN:
             verdict, reason = Verdict.UNCHECKED, Reason.HISTORY_MISSING
             own_lines = None
