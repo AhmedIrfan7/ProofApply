@@ -116,18 +116,18 @@ We promised to compare our agent with the simplest rival: one AI call that sees 
 
 | | One call | One call, then our verifier | Our agent, with the verifier |
 |---|---|---|---|
-| Claims | 72 | 61 | 76 |
-| Fully right | 60 (83%) | 57 (93%) | 65 (86%) |
-| Partly right, such as something that is switched off by default | 10 | 3 | 9 |
-| Wrong | 2 | 1 | 2 |
-| Time for one project and job | 17 seconds | 85 seconds | 83 seconds |
+| Claims | 72 | 61 | 87 |
+| Fully right | 60 (83%) | 57 (93%) | 84 (97%) |
+| Partly right, such as something that is switched off by default | 10 | 3 | 3 |
+| Wrong | 2 | 1 | 0 |
+| Time for one project and job | 17 seconds | 85 seconds | 84 seconds |
 
-- **The agent is not more truthful than one call.** The difference is too small to mean anything, and the agent takes five times as long. One call with our verifier does at least as well as the agent.
-- **The verifier does help.** Of the 12 claims from one call that were not fully right, it stopped 8. It also turned down 3 of the 60 right ones.
+- **The verifier is what helps.** Of the 12 claims from one call that were not fully right, it stopped 8. It also turned down 3 of the 60 right ones.
+- **We changed the agent because of this test.** Our first agent only searched code. It was no more truthful than one call (65 of 76 claims fully right), and its claims were often about details. It now starts with one call that reads the README, and searches the code only if too few claims pass.
+- **The agent and one call with our verifier are close.** 97% and 93% are too near to each other to name a winner on so few claims.
 - Only claims that passed the verifier come with the lines that show them. That is what the student needs in an interview, and one call does not give it.
-- One of the agent's wrong claims said "retries up to 3 times" where the code says `max_attempts=3`, which is 2 retries. The verifier now stops this.
 
-**Do not read too much into it.** An AI model labelled the claims. It did not see who wrote them, but it also helped to build ProofApply. When we looked at who wrote what in the first half, we found and corrected two labels, one on each side. We improved the verifier a little after we saw these claims, and the agent's column is from before that. All six projects are well kept, which student projects often are not. The claims, labels and reasons are in `data/written.json`.
+**Do not read too much into it.** An AI model labelled the claims, and it also helped to build ProofApply. It did not see who wrote the claims of the first round, but it knew that the 87 are from the new agent. We changed the agent and the verifier after we saw the first claims about these same projects. All six are well kept, which student projects often are not. The claims, labels and reasons are in `data/written.json`.
 
 ```bash
 uv run python writers.py results

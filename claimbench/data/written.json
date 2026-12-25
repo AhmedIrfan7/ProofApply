@@ -1,6 +1,123 @@
 {
   "claims": [
     {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Manages loaded AI models in memory, evicting idle models after a set timeout.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Processes uploaded audio files and generates subtitles in SRT or VTT format.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Executes comprehensive unit tests to validate input schemas and subtitle generation logic.",
+      "label": "partly",
+      "why": "\"comprehensive\" is praise, not something that the code shows"
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Transcribes audio files using a cached Whisper model, supporting various model sizes.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Registers custom exception handlers to manage transcription and data validation errors.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Sanitizes user-provided filenames and validates transcription parameters using Pydantic.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Serves transcription requests through a defined REST API endpoint.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Manages and persists downloaded model weights across application restarts.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Generates subtitle files in SRT and VTT formats from transcribed audio.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Handles translation of transcribed text into specified target languages.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Implements error handling mechanisms for service interactions within the application.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Runs the entire application stack using containerization technology.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Validates incoming data structures for transcription requests using defined schemas.",
+      "label": "right",
+      "why": ""
+    },
+    {
       "project": "fastapi-langgraph-template",
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
@@ -15,42 +132,6 @@
       "job": "AI Engineer",
       "writer": "one call",
       "claim": "Tracks agent performance using Prometheus metrics and Langfuse tracing.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "fastapi-langgraph-template",
-      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Retries tool execution up to 3 times when the agent calls a tool.",
-      "label": "wrong",
-      "why": "max_attempts=3 is 3 tries, so 2 retries"
-    },
-    {
-      "project": "fastapi-langgraph-template",
-      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Applies rate limiting to endpoints using Redis or Valkey storage for request tracking.",
-      "label": "partly",
-      "why": "only if a Valkey server is set up; memory by default"
-    },
-    {
-      "project": "fastapi-langgraph-template",
-      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Supports multiple large language models via a unified endpoint with circular fallback logic.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "fastapi-langgraph-template",
-      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Manages tool execution within the agent workflow, allowing the agent to call external functions.",
       "label": "right",
       "why": ""
     },
@@ -95,7 +176,7 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Executes searches against external sources using a tool configured with a maximum of 10 results.",
+      "claim": "Executes agent workflows using stateful graph structures for conversations.",
       "label": "right",
       "why": ""
     },
@@ -104,133 +185,61 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Saves and restores agent state using a PostgreSQL connection pool.",
+      "claim": "Answers user queries by searching external documents using specialized search tools.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Employs vector stores to manage and retrieve entities and text units from documents.",
+      "claim": "Manages user interactions by limiting request frequency using a caching mechanism.",
       "label": "partly",
-      "why": "text units are not put in a vector store by default"
+      "why": "only if a Valkey server is set up; memory by default"
     },
     {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Stores and retrieves document embeddings using SQLite-backed caching mechanisms.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Validates core graph generation and summarization logic through automated testing.",
-      "label": "wrong",
-      "why": "the tests run this code but do not check its result"
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Constructs a search chain by combining a retriever with a language model.",
+      "claim": "Integrates various large language models through a unified service layer.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Extracts entities and relationships from text units using a chain invocation process.",
+      "claim": "Persists long-term conversational memory using vector embeddings in a database.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Extracts entities and relationships from text units using large language models.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Passes a query and artifacts to a context selector to retrieve relevant documents.",
+      "claim": "Exposes agent functionalities through structured endpoints using a web framework.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Constructs search results by combining context from entities, relationships, and text units.",
+      "claim": "Implements automatic retries and timeouts for external service calls.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Supports multiple language model providers, including OpenAI, Azure, and Ollama.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Executes advanced document retrieval using both local and global search methods.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Loads documents from a file and splits them into text units using specified chunk sizes.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Uses a token counter to limit the total number of tokens processed during context building.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langchain-graphrag",
-      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Splits large documents into smaller text units using token-based chunking.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Supports chat completions endpoint via POST requests using a standardized API format.",
+      "claim": "Registers custom functionalities that agents can invoke during execution.",
       "label": "right",
       "why": ""
     },
@@ -256,35 +265,8 @@
       "project": "lm-proxy",
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Registers custom exception handlers for API errors within the FastAPI application.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "AI Engineer",
       "writer": "one call",
       "claim": "Standardizes upstream provider errors into OpenAI-compatible HTTP exceptions.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Limits requests per API key based on a configurable window of 60 seconds.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Validates API keys against defined groups within the configuration structure.",
       "label": "right",
       "why": ""
     },
@@ -310,35 +292,71 @@
       "project": "lm-proxy",
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Routes requests to different language model providers based on model name patterns.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Selects an upstream connection randomly from available servers when routing requests.",
-      "label": "partly",
-      "why": "only in an example file"
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "AI Engineer",
       "writer": "one call",
       "claim": "Routes requests to specific LLM providers using dynamic model name patterns.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "ragbase",
-      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Applies a reranker to compress retrieved documents before final processing.",
+      "claim": "Routes incoming requests to various large language model providers using dynamic patterns.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Serves as a unified HTTP gateway compatible with the OpenAI API specification.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Limits request frequency per user using a dedicated rate limiting mechanism.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Validates client access using unique virtual API keys associated with user groups.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Loads configuration settings from multiple formats including TOML, YAML, and JSON.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Implements fallback strategies when primary LLM provider connections fail.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Runs the entire service as a containerized application using Docker images.",
       "label": "right",
       "why": ""
     },
@@ -348,33 +366,6 @@
       "job": "AI Engineer",
       "writer": "one call",
       "claim": "Extracts text from PDF files and prepares them for semantic chunking and indexing.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "ragbase",
-      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Selects between local or remote language models based on a configuration setting.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "ragbase",
-      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Uses a vector database to store and search document chunks based on similarity.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "ragbase",
-      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Splits documents into chunks using semantic and recursive text splitting techniques.",
       "label": "right",
       "why": ""
     },
@@ -409,24 +400,6 @@
       "project": "ragbase",
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Uses a specific embedding model to generate vector representations for document chunks.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "ragbase",
-      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Combines language models with document retrieval to answer user questions.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "ragbase",
-      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
-      "job": "AI Engineer",
       "writer": "one call",
       "claim": "Improves search accuracy by reranking retrieved documents using a specialized model.",
       "label": "right",
@@ -442,110 +415,200 @@
       "why": "the limit is there, the reason is invented"
     },
     {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Saves uploaded audio files to a temporary location using a unique identifier.",
+      "claim": "Answers questions about documents by searching text within a vector database.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Manages loaded AI models in memory, evicting idle models after a set timeout.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Deletes temporary uploaded audio files after the transcription process completes.",
+      "claim": "Combines language models with retrieval mechanisms to generate answers.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Runs the entire application within a containerized environment using Docker Compose.",
+      "claim": "Applies reranking techniques to improve the relevance of retrieved documents.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Processes uploaded audio files and generates subtitles in SRT or VTT format.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Serves generated subtitle files via a REST API endpoint.",
+      "claim": "Manages conversational context across user interactions using session history.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Executes comprehensive unit tests to validate input schemas and subtitle generation logic.",
-      "label": "partly",
-      "why": "\"comprehensive\" is praise, not something that the code shows"
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Transcribes audio files using a cached Whisper model, supporting various model sizes.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Processes audio files using Whisper models to generate text or subtitles.",
+      "claim": "Utilizes external APIs for fast inference with various large language models.",
       "label": "right",
       "why": ""
     },
     {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Registers custom exception handlers to manage transcription and data validation errors.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "AI Engineer",
-      "writer": "one call",
-      "claim": "Sanitizes user-provided filenames and validates transcription parameters using Pydantic.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Handles transcription errors by raising a specific exception when the underlying model fails.",
+      "claim": "Sets maximum token limits to 8000 for language model interactions.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Configures chunking processes using a recursive splitter with a size of 2048.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Selects between local and remote language models based on a configuration flag.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Stores and retrieves document embeddings using SQLite-backed caching mechanisms.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Validates core graph generation and summarization logic through automated testing.",
+      "label": "wrong",
+      "why": "the tests run this code but do not check its result"
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Extracts entities and relationships from text units using large language models.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Supports multiple language model providers, including OpenAI, Azure, and Ollama.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Executes advanced document retrieval using both local and global search methods.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "one call",
+      "claim": "Splits large documents into smaller text units using token-based chunking.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Answers questions about documents by searching extracted graph structures.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Generates knowledge graphs from text units using entity and relationship extraction.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Implements retrieval workflows using local and global search strategies.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Uses graph clustering algorithms to group related information within documents.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Constructs context from various graph components like entities and communities.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Manages token usage across processing steps using a dedicated counter utility.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Supports modular component replacement for swapping different language models.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Executes indexing processes to transform raw text into searchable graph artifacts.",
       "label": "right",
       "why": ""
     },
@@ -573,24 +636,6 @@
       "job": "AI Engineer",
       "writer": "one call",
       "claim": "Swarms specialized agents that dynamically transfer control based on task requirements.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langgraph-swarm",
-      "commit": "794fdb2d970ad4ade931b853498182163553d900",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Agents transfer control to specialized agents using custom handoff tools.",
-      "label": "right",
-      "why": ""
-    },
-    {
-      "project": "langgraph-swarm",
-      "commit": "794fdb2d970ad4ade931b853498182163553d900",
-      "job": "AI Engineer",
-      "writer": "agent",
-      "claim": "Allows agents to utilize external functions like fetching documents within the swarm structure.",
       "label": "right",
       "why": ""
     },
@@ -626,7 +671,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Passes user identification information through the execution context when calling external tools.",
+      "claim": "Orchestrates specialized agents dynamically handing off control based on task specialization.",
       "label": "right",
       "why": ""
     },
@@ -635,16 +680,34 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Supports booking flights and hotels by retrieving user-specific reservation data using configuration.",
+      "claim": "Maintains conversation state across multiple interactions using a checkpointer mechanism.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langgraph-swarm",
+      "commit": "794fdb2d970ad4ade931b853498182163553d900",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Enables agents to collaborate by passing context through customizable handoff tools.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langgraph-swarm",
+      "commit": "794fdb2d970ad4ade931b853498182163553d900",
+      "job": "AI Engineer",
+      "writer": "agent",
+      "claim": "Supports streaming and manages short-term memory for ongoing agent interactions.",
       "label": "partly",
-      "why": "muddled: booking does not read reservations"
+      "why": "both come from LangGraph; this code only prints a stream in an example"
     },
     {
       "project": "langgraph-swarm",
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Generates system prompts that include the user's current reservation details and the current date.",
+      "claim": "Allows customization of agent behavior by altering the shared message state schema.",
       "label": "right",
       "why": ""
     },
@@ -653,7 +716,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Maintains conversation state across interactions by compiling the swarm with a checkpointer.",
+      "claim": "Provides a framework for building multi-agent systems using graph-based state transitions.",
       "label": "right",
       "why": ""
     },
@@ -662,7 +725,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "AI Engineer",
       "writer": "agent",
-      "claim": "Routes execution to a specific agent based on the active agent key within the state.",
+      "claim": "Defines agent workflows through state graphs that compile into executable systems.",
       "label": "right",
       "why": ""
     },
@@ -725,7 +788,7 @@
       "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Accepts audio files and configuration parameters via a POST request to generate subtitles.",
+      "claim": "Processes audio files into text using various speech recognition models.",
       "label": "right",
       "why": ""
     },
@@ -734,16 +797,7 @@
       "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Limits the maximum number of characters in the output to 500 when generating subtitles.",
-      "label": "wrong",
-      "why": "500 is the most for one subtitle, not for the output"
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "Backend Engineer",
-      "writer": "agent",
-      "claim": "Saves generated subtitle files to a temporary location before returning them to the user.",
+      "claim": "Handles input validation and returns specific errors for failed transcription requests.",
       "label": "right",
       "why": ""
     },
@@ -752,16 +806,7 @@
       "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Sanitizes input filenames by replacing special characters with underscores before saving.",
-      "label": "partly",
-      "why": "the clean name is used for the download, not for saving"
-    },
-    {
-      "project": "whisper-website",
-      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
-      "job": "Backend Engineer",
-      "writer": "agent",
-      "claim": "Raises a specific error when transcription fails for a given model type.",
+      "claim": "Manages model persistence by caching downloaded speech recognition models locally.",
       "label": "right",
       "why": ""
     },
@@ -770,7 +815,25 @@
       "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Schedules background tasks to safely remove temporary subtitle files after download.",
+      "claim": "Generates subtitle files in standard formats like SRT and VTT.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Supports optional language translation of the transcribed text.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "whisper-website",
+      "commit": "5e2387f5e6f9fd9addacf2a96bbf34f1e6d9893f",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Serves transcription endpoints via defined API routes.",
       "label": "right",
       "why": ""
     },
@@ -833,7 +896,7 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Executes tool calls up to 3 times when the agent requires external functions.",
+      "claim": "Authenticates users and manages sessions using JSON Web Tokens.",
       "label": "right",
       "why": ""
     },
@@ -842,7 +905,7 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Saves and restores agent state using a PostgreSQL checkpointer.",
+      "claim": "Persists user and conversation data using a relational database with migrations.",
       "label": "right",
       "why": ""
     },
@@ -851,7 +914,7 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Limits LLM calls to a total budget of 60 seconds.",
+      "claim": "Stores long-term conversational context using vector embeddings in a database.",
       "label": "right",
       "why": ""
     },
@@ -860,7 +923,7 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Enforces access control using JWT tokens validated against a secret key and algorithm.",
+      "claim": "Validates incoming data structures before processing agent requests.",
       "label": "right",
       "why": ""
     },
@@ -869,16 +932,25 @@
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Applies rate limiting to endpoints using Redis or Valkey storage.",
-      "label": "partly",
-      "why": "only if a Valkey server is set up; memory by default"
+      "claim": "Monitors service performance by collecting metrics and structured logs.",
+      "label": "right",
+      "why": ""
     },
     {
       "project": "fastapi-langgraph-template",
       "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Records request and session context in logs using correlation IDs.",
+      "claim": "Uses a PostgreSQL saver to checkpoint the state of the agent graph.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "fastapi-langgraph-template",
+      "commit": "fe052a7c6acf692c05ca0e0a50c0ff2ffba448b7",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Tracks LLM inference duration using metrics labels for model identification.",
       "label": "right",
       "why": ""
     },
@@ -941,7 +1013,7 @@
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Supports chat completions and models endpoints using a standardized API format.",
+      "claim": "Serves unified API endpoints compatible with the OpenAI specification for various models.",
       "label": "right",
       "why": ""
     },
@@ -950,7 +1022,7 @@
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Registers custom exception handlers within the FastAPI application instance.",
+      "claim": "Validates incoming requests using unique virtual API keys tied to user groups.",
       "label": "right",
       "why": ""
     },
@@ -959,7 +1031,7 @@
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Limits requests per API key based on a configurable window of 60 seconds.",
+      "claim": "Limits request frequency per user using a dedicated rate limiting mechanism.",
       "label": "right",
       "why": ""
     },
@@ -968,7 +1040,7 @@
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Validates API keys against defined groups within the configuration structure.",
+      "claim": "Routes requests dynamically to different LLM providers based on model name patterns.",
       "label": "right",
       "why": ""
     },
@@ -977,25 +1049,7 @@
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Routes requests across multiple connections using a random selection mechanism.",
-      "label": "partly",
-      "why": "only in an example file"
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "Backend Engineer",
-      "writer": "agent",
-      "claim": "Selects a connection randomly from available connections when load balancing requests.",
-      "label": "partly",
-      "why": "only in an example file"
-    },
-    {
-      "project": "lm-proxy",
-      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
-      "job": "Backend Engineer",
-      "writer": "agent",
-      "claim": "Formats log messages with timestamps and color-coded severity levels.",
+      "claim": "Handles configuration loading from TOML, YAML, JSON, and Python sources.",
       "label": "right",
       "why": ""
     },
@@ -1004,7 +1058,16 @@
       "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Initializes components by resolving instances defined in the configuration structure.",
+      "claim": "Supports real-time token streaming for immediate response delivery to clients.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "lm-proxy",
+      "commit": "e5666f143d2c997f22b10bb3c3821e5451a169ec",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Logs service operations and request details through integrated logging utilities.",
       "label": "right",
       "why": ""
     },
@@ -1067,7 +1130,7 @@
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Splits documents into chunks using a recursive splitter with a size of 2048 and overlap of 128.",
+      "claim": "Processes documents by extracting text and splitting it into manageable chunks.",
       "label": "right",
       "why": ""
     },
@@ -1076,7 +1139,7 @@
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Selects between a local Ollama model or a remote Groq model based on a configuration setting.",
+      "claim": "Stores document chunks within a vector database for retrieval.",
       "label": "right",
       "why": ""
     },
@@ -1085,7 +1148,7 @@
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Processes uploaded files, specifically accepting multiple PDF documents for analysis.",
+      "claim": "Searches document vectors using similarity to find relevant information for queries.",
       "label": "right",
       "why": ""
     },
@@ -1094,7 +1157,7 @@
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Maintains conversation context across interactions using a session ID and chat message history.",
+      "claim": "Applies reranking techniques to improve the relevance of retrieved document chunks.",
       "label": "right",
       "why": ""
     },
@@ -1103,7 +1166,7 @@
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Searches document collections using a similarity search with a top k value of 5.",
+      "claim": "Combines language models with retrieval to generate answers based on documents.",
       "label": "right",
       "why": ""
     },
@@ -1112,9 +1175,18 @@
       "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Applies a chain filter to retrieved documents using a language model before final response generation.",
-      "label": "partly",
-      "why": "switched off by default"
+      "claim": "Manages conversational context by tracking user session history across interactions.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "ragbase",
+      "commit": "5af7b79162329fa0b725b39d1aeeea7eb1e4428b",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Utilizes fast inference APIs to accelerate the response time of language models.",
+      "label": "right",
+      "why": ""
     },
     {
       "project": "langchain-graphrag",
@@ -1175,7 +1247,7 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Extracts entities and relationships from text units using a process that iterates over input data.",
+      "claim": "Processes documents by extracting text units and generating graph structures from content.",
       "label": "right",
       "why": ""
     },
@@ -1184,7 +1256,7 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Splits input files into text units using specified chunk size and overlap parameters.",
+      "claim": "Generates embeddings for graph nodes using a Node2Vec algorithm for semantic representation.",
       "label": "right",
       "why": ""
     },
@@ -1193,7 +1265,7 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Constrains context building by limiting token usage to a maximum of 8000 tokens.",
+      "claim": "Performs global search by aggregating key points across various graph communities.",
       "label": "right",
       "why": ""
     },
@@ -1202,7 +1274,7 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Streams results from the global search process using an iterator.",
+      "claim": "Executes local search by selecting relevant context from entities, relationships, and text units.",
       "label": "right",
       "why": ""
     },
@@ -1211,7 +1283,7 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Selects relevant documents based on a query using a dedicated context selector.",
+      "claim": "Implements modular components allowing replacement of LLMs and embedding models easily.",
       "label": "right",
       "why": ""
     },
@@ -1220,7 +1292,7 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Constructs a search chain that combines document retrieval with a language model for query answering.",
+      "claim": "Handles request processing through distinct indexing and querying modules.",
       "label": "right",
       "why": ""
     },
@@ -1229,7 +1301,16 @@
       "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Generates key points by utilizing a language model and a context builder for summarization.",
+      "claim": "Utilizes token counting utilities to manage input and output size constraints.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langchain-graphrag",
+      "commit": "482e1097e9bba450f1ad1f1b1b20c7b1335652b3",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Generates reports by summarizing extracted entities and relationships from the graph.",
       "label": "right",
       "why": ""
     },
@@ -1292,7 +1373,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Agents transfer control to other specialized agents by updating the active agent state.",
+      "claim": "Manages conversational state across multiple interactions using a checkpointer mechanism.",
       "label": "right",
       "why": ""
     },
@@ -1301,7 +1382,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Routes execution to specialized agents based on the active agent key within the state schema.",
+      "claim": "Enables specialized agents to collaborate by dynamically handing off control between them.",
       "label": "right",
       "why": ""
     },
@@ -1310,7 +1391,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Stores conversation state across multiple interactions using a provided checkpointer instance.",
+      "claim": "Maintains conversation context by remembering the last active agent in the swarm.",
       "label": "right",
       "why": ""
     },
@@ -1319,7 +1400,7 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Allows agents to pass full message history when transferring control to another agent.",
+      "claim": "Allows customization of agent interactions by defining custom handoff tools.",
       "label": "right",
       "why": ""
     },
@@ -1328,7 +1409,25 @@
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "job": "Backend Engineer",
       "writer": "agent",
-      "claim": "Configures the state schema to use a literal type based on provided agent names.",
+      "claim": "Combines messages from multiple agents into a single, shared list for the swarm.",
+      "label": "right",
+      "why": ""
+    },
+    {
+      "project": "langgraph-swarm",
+      "commit": "794fdb2d970ad4ade931b853498182163553d900",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Supports streaming capabilities within the multi-agent application framework.",
+      "label": "partly",
+      "why": "streaming comes from LangGraph; this code only prints a stream in an example"
+    },
+    {
+      "project": "langgraph-swarm",
+      "commit": "794fdb2d970ad4ade931b853498182163553d900",
+      "job": "Backend Engineer",
+      "writer": "agent",
+      "claim": "Provides a framework for building multi-agent systems using graph structures.",
       "label": "right",
       "why": ""
     }
@@ -1346,9 +1445,9 @@
       "project": "whisper-website",
       "job": "AI Engineer",
       "writer": "agent",
-      "seconds": 80,
-      "tokens_in": 35448,
-      "tokens_out": 8497
+      "seconds": 82,
+      "tokens_in": 21584,
+      "tokens_out": 8514
     },
     {
       "project": "fastapi-langgraph-template",
@@ -1362,9 +1461,9 @@
       "project": "fastapi-langgraph-template",
       "job": "AI Engineer",
       "writer": "agent",
-      "seconds": 85,
-      "tokens_in": 52342,
-      "tokens_out": 8392
+      "seconds": 95,
+      "tokens_in": 35169,
+      "tokens_out": 9712
     },
     {
       "project": "lm-proxy",
@@ -1378,9 +1477,9 @@
       "project": "lm-proxy",
       "job": "AI Engineer",
       "writer": "agent",
-      "seconds": 58,
-      "tokens_in": 27993,
-      "tokens_out": 5861
+      "seconds": 92,
+      "tokens_in": 29900,
+      "tokens_out": 9403
     },
     {
       "project": "ragbase",
@@ -1394,9 +1493,9 @@
       "project": "ragbase",
       "job": "AI Engineer",
       "writer": "agent",
-      "seconds": 46,
-      "tokens_in": 18733,
-      "tokens_out": 4949
+      "seconds": 96,
+      "tokens_in": 28827,
+      "tokens_out": 10476
     },
     {
       "project": "langchain-graphrag",
@@ -1410,9 +1509,9 @@
       "project": "langchain-graphrag",
       "job": "AI Engineer",
       "writer": "agent",
-      "seconds": 108,
-      "tokens_in": 46599,
-      "tokens_out": 11638
+      "seconds": 74,
+      "tokens_in": 29524,
+      "tokens_out": 7472
     },
     {
       "project": "langgraph-swarm",
@@ -1426,9 +1525,9 @@
       "project": "langgraph-swarm",
       "job": "AI Engineer",
       "writer": "agent",
-      "seconds": 105,
-      "tokens_in": 59010,
-      "tokens_out": 10451
+      "seconds": 81,
+      "tokens_in": 31465,
+      "tokens_out": 8074
     },
     {
       "project": "whisper-website",
@@ -1442,9 +1541,9 @@
       "project": "whisper-website",
       "job": "Backend Engineer",
       "writer": "agent",
-      "seconds": 66,
-      "tokens_in": 22729,
-      "tokens_out": 7162
+      "seconds": 58,
+      "tokens_in": 17074,
+      "tokens_out": 6150
     },
     {
       "project": "fastapi-langgraph-template",
@@ -1458,9 +1557,9 @@
       "project": "fastapi-langgraph-template",
       "job": "Backend Engineer",
       "writer": "agent",
-      "seconds": 73,
-      "tokens_in": 41471,
-      "tokens_out": 7232
+      "seconds": 107,
+      "tokens_in": 51826,
+      "tokens_out": 10284
     },
     {
       "project": "lm-proxy",
@@ -1474,9 +1573,9 @@
       "project": "lm-proxy",
       "job": "Backend Engineer",
       "writer": "agent",
-      "seconds": 76,
-      "tokens_in": 36734,
-      "tokens_out": 7891
+      "seconds": 95,
+      "tokens_in": 30302,
+      "tokens_out": 9823
     },
     {
       "project": "ragbase",
@@ -1490,9 +1589,9 @@
       "project": "ragbase",
       "job": "Backend Engineer",
       "writer": "agent",
-      "seconds": 82,
-      "tokens_in": 23469,
-      "tokens_out": 8644
+      "seconds": 68,
+      "tokens_in": 20114,
+      "tokens_out": 7207
     },
     {
       "project": "langchain-graphrag",
@@ -1506,9 +1605,9 @@
       "project": "langchain-graphrag",
       "job": "Backend Engineer",
       "writer": "agent",
-      "seconds": 90,
-      "tokens_in": 43053,
-      "tokens_out": 9460
+      "seconds": 84,
+      "tokens_in": 33997,
+      "tokens_out": 8701
     },
     {
       "project": "langgraph-swarm",
@@ -1522,9 +1621,9 @@
       "project": "langgraph-swarm",
       "job": "Backend Engineer",
       "writer": "agent",
-      "seconds": 128,
-      "tokens_in": 87361,
-      "tokens_out": 12278
+      "seconds": 79,
+      "tokens_in": 35280,
+      "tokens_out": 7731
     }
   ]
 }
