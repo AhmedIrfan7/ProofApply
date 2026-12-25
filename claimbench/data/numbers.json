@@ -1,0 +1,215 @@
+{
+  "note": "In every false claim the number is right, but it counts something else in the code. An AI model wrote and labelled them. Do not quote them as facts about these projects.",
+  "claims": [
+    {
+      "id": "NU-01",
+      "project": "whisper-website",
+      "claim": "Frees a speech model after five minutes without use.",
+      "true": true
+    },
+    {
+      "id": "NU-02",
+      "project": "whisper-website",
+      "claim": "Stops a transcription that takes longer than five minutes.",
+      "true": false
+    },
+    {
+      "id": "NU-03",
+      "project": "whisper-website",
+      "claim": "Splits subtitles into lines of at most 80 characters by default.",
+      "true": true
+    },
+    {
+      "id": "NU-04",
+      "project": "whisper-website",
+      "claim": "Transcribes recordings of up to 80 minutes.",
+      "true": false
+    },
+    {
+      "id": "NU-05",
+      "project": "whisper-website",
+      "claim": "Looks every 30 seconds for models that nobody has used lately.",
+      "true": true
+    },
+    {
+      "id": "NU-06",
+      "project": "whisper-website",
+      "claim": "Cuts recordings into parts of 30 seconds.",
+      "true": false
+    },
+    {
+      "id": "NU-07",
+      "project": "lm-proxy",
+      "claim": "Allows 60 requests per minute by default.",
+      "true": true
+    },
+    {
+      "id": "NU-08",
+      "project": "lm-proxy",
+      "claim": "Closes connections after 60 seconds without data.",
+      "true": false
+    },
+    {
+      "id": "NU-09",
+      "project": "lm-proxy",
+      "claim": "Remembers the last 10,000 requests of each user.",
+      "true": false
+    },
+    {
+      "id": "NU-10",
+      "project": "lm-proxy",
+      "claim": "Remembers checked API keys for five minutes by default.",
+      "true": true
+    },
+    {
+      "id": "NU-11",
+      "project": "lm-proxy",
+      "claim": "Retries a failed model call up to five times.",
+      "true": false
+    },
+    {
+      "id": "NU-12",
+      "project": "lm-proxy",
+      "claim": "Waits at most five seconds for the service that checks an API key.",
+      "true": true
+    },
+    {
+      "id": "NU-13",
+      "project": "ragbase",
+      "claim": "Splits documents into chunks of up to 2,048 characters.",
+      "true": true
+    },
+    {
+      "id": "NU-14",
+      "project": "ragbase",
+      "claim": "Reads documents with up to 2,048 pages.",
+      "true": false
+    },
+    {
+      "id": "NU-15",
+      "project": "ragbase",
+      "claim": "Remembers the last six conversations of a user.",
+      "true": false
+    },
+    {
+      "id": "NU-16",
+      "project": "ragbase",
+      "claim": "Limits each answer to six sentences.",
+      "true": false
+    },
+    {
+      "id": "NU-17",
+      "project": "ragbase",
+      "claim": "Searches five document collections for each question.",
+      "true": false
+    },
+    {
+      "id": "NU-18",
+      "project": "ragbase",
+      "claim": "Lets neighbouring chunks share up to 128 characters.",
+      "true": true
+    },
+    {
+      "id": "NU-19",
+      "project": "langchain-graphrag",
+      "claim": "Splits texts into chunks of 1,200 tokens by default in its example app.",
+      "true": true
+    },
+    {
+      "id": "NU-20",
+      "project": "langchain-graphrag",
+      "claim": "Indexes up to 1,200 documents in its example app.",
+      "true": false
+    },
+    {
+      "id": "NU-21",
+      "project": "langchain-graphrag",
+      "claim": "Limits the size of a community to 10 by default.",
+      "true": true
+    },
+    {
+      "id": "NU-22",
+      "project": "langchain-graphrag",
+      "claim": "Groups entities into 10 communities by default.",
+      "true": false
+    },
+    {
+      "id": "NU-23",
+      "project": "langchain-graphrag",
+      "claim": "Links each entity to at most 40 other entities.",
+      "true": false
+    },
+    {
+      "id": "NU-24",
+      "project": "langchain-graphrag",
+      "claim": "Collects 8,000 key points for each question.",
+      "true": false
+    },
+    {
+      "id": "NU-25",
+      "project": "langgraph-swarm",
+      "claim": "Stops after 10 handoffs between agents in its research example.",
+      "true": false
+    },
+    {
+      "id": "NU-26",
+      "project": "langgraph-swarm",
+      "claim": "Loads 10 web pages at the same time in its research example.",
+      "true": false
+    },
+    {
+      "id": "NU-27",
+      "project": "fastapi-langgraph-template",
+      "claim": "Requires passwords of 8 to 64 characters.",
+      "true": true
+    },
+    {
+      "id": "NU-28",
+      "project": "fastapi-langgraph-template",
+      "claim": "Locks an account after eight failed logins.",
+      "true": false
+    },
+    {
+      "id": "NU-29",
+      "project": "fastapi-langgraph-template",
+      "claim": "Limits chat messages to 3,000 characters.",
+      "true": true
+    },
+    {
+      "id": "NU-30",
+      "project": "fastapi-langgraph-template",
+      "claim": "Stores up to 3,000 messages for each session.",
+      "true": false
+    },
+    {
+      "id": "NU-31",
+      "project": "fastapi-langgraph-template",
+      "claim": "Renews database connections after 30 minutes.",
+      "true": true
+    },
+    {
+      "id": "NU-32",
+      "project": "fastapi-langgraph-template",
+      "claim": "Keeps 30 database connections open.",
+      "true": false
+    },
+    {
+      "id": "NU-33",
+      "project": "fastapi-langgraph-template",
+      "claim": "Runs three agents for each question.",
+      "true": false
+    },
+    {
+      "id": "NU-34",
+      "project": "fastapi-langgraph-template",
+      "claim": "Evaluates up to 100 answers from the last 24 hours.",
+      "true": true
+    },
+    {
+      "id": "NU-35",
+      "project": "fastapi-langgraph-template",
+      "claim": "Evaluates every answer 100 times.",
+      "true": false
+    }
+  ]
+}

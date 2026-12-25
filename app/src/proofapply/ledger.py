@@ -112,6 +112,8 @@ class Claim(_Record):
     project: str
     text: str
     needs: tuple[str, ...]
+    partly: tuple[str, ...] = ()
+    """Those of the needs that it shows only a part of."""
     commit: str
     verdict: Verdict
     reason: str

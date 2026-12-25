@@ -59,6 +59,10 @@ _TYPED_NAMING = re.compile(
 )
 
 
+_ADDRESS = re.compile(r"""["'](?!https?:)[a-z][a-z0-9+.-]*://[^\s"']+["']""")
+"""Says which database or service the code uses, as in ``"sqlite:///app.db"``."""
+
+
 @dataclass(frozen=True)
 class Stripped:
     lines: tuple[str, ...]
@@ -192,6 +196,8 @@ def _text_only(
     for number, (line, rest) in enumerate(zip(code, bare.split("\n"), strict=True), start=1):
         naming = names.match(rest)
         after = rest[naming.end() :] if naming else rest
-        if line.strip() and line != rest.rstrip() and not re.search(r"\w", after):
+        is_text = line != rest.rstrip() and not re.search(r"\w", after)
+        is_setting = naming and naming[0].strip() and _ADDRESS.search(line)
+        if line.strip() and is_text and not is_setting:
             found.add(number)
     return frozenset(found)
