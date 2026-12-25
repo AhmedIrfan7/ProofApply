@@ -102,7 +102,8 @@ Reply with JSON only. "claims": as many different claims as the message asks for
 what the project is mainly for, then its most important parts, and prefer what fits the job. For \
 each one:
 - "claim": one thing, in one sentence of 8 to 20 words that starts with a verb that ends in "s". \
-Never use names of classes, functions, variables or files.
+Never use names of classes, functions, variables or files. Name the tool that does the work, if \
+it is one that we found: "in MongoDB" says more than "in a database".
 - "needs": the ids of the job needs that this claim really answers, such as ["N1"]."""
 
 
@@ -212,7 +213,7 @@ def investigate(
         if not is_spent():
             step = f"Reading what {own.name.split('/')[-1]} is for"
             report(step)
-            returned += check(_headlines(job, own, share, ask), step)
+            returned += check(_headlines(job, own, skills, share, ask), step)
 
     about = _about(projects, skills)
     leads = {project.name: _Leads(project, job) for project in projects}
@@ -267,14 +268,19 @@ def _with_returned(returned: Sequence[str], news: str) -> str:
     return "\n".join(["Not used, because of a problem:", *returned, "", news])
 
 
-def _headlines(job: Job, project: Project, count: int, ask: AskModel) -> list[_Idea]:
+def _headlines(
+    job: Job, project: Project, skills: Sequence[Skill], count: int, ask: AskModel
+) -> list[_Idea]:
     """What the project is for, in the model's words. Nothing of it is checked yet."""
     about = describe(project)[:_MAX_README]
     if not about:
         return []
     parts = [f"Job: {job.title or 'not stated'}", "", "Needs, most important first:"]
     parts += [f"{need.id}. {need.summary}" for need in job.needs[:15]]
-    parts += ["", f"What the project says about itself:\n{about}", "", _files([project])]
+    parts += ["", f"What the project says about itself:\n{about}"]
+    if found := [skill.technology for skill in skills if skill.project == project.name]:
+        parts += ["", f"Tools that we found in its code: {', '.join(found)}"]
+    parts += ["", _files([project])]
     parts += ["", f"Suggest {count} claims."]
     reply = ask(_HEADLINE_INSTRUCTIONS, "\n".join(parts), _Headlines, think=False)
     return [
