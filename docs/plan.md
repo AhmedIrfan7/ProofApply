@@ -106,7 +106,7 @@ flowchart TD
 |---|---|---|---|
 | Intake | One LLM call | None | Web, repos |
 | Company researcher | Agent loop | Web search and fetch, max 4 searches | User data, repos |
-| Evidence investigator | Agent loop | Read-only code search | Web |
+| Evidence investigator | Agent loop | READMEs for ideas, read-only code search | Web |
 | Writer | One LLM call | None | Web, raw repos |
 | Claim verifier | Code rules, then one LLM call per batch | None | The writer's reasoning |
 | Orchestrator | LangGraph code, not an LLM | – | – |

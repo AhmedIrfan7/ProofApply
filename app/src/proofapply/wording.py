@@ -26,6 +26,15 @@ _WHY = re.compile(
     rf"|,?\s+for\s+(?:[\w-]+\s+){{0,3}}(?:{_VIRTUES})",
     re.IGNORECASE,
 )
+_PRAISING = (
+    r"(?:advanced|complex|comprehensive|cutting-edge|efficient(?:ly)?|intelligent(?:ly)?|powerful"
+    r"|robust(?:ly)?|scalable|seamless(?:ly)?|sophisticated|state-of-the-art)"
+)
+# In "fast and scalable APIs", more than one word would have to go.
+_ADJECTIVES = re.compile(
+    rf"(?<!\band )(?<!, )(?:\b(an?) )?\b(?:{_PRAISING}(?:,| and)? )+(?=(\w))(?!and\b|numbers?\b)",
+    re.IGNORECASE,
+)
 _JUDGES = re.compile(r"(?:Assess|Check|Compar|Evaluat|Measur|Monitor|Optimi[sz]|Rat|Scor|Test)\w*")
 _MIN_LEFT = 5
 
@@ -41,6 +50,19 @@ def without_reasons(claim: str) -> str:
             about_quality = " for " in f"{match[0]} " and _JUDGES.match(claim)
             return claim if about_quality else f"{left}."
     return claim
+
+
+def without_praise(claim: str) -> str:
+    """The claim without words such as "advanced". Nobody can show them in code."""
+
+    def rest(match: re.Match[str]) -> str:
+        article, following = match[1], match[2]
+        if not article:
+            return ""
+        return f"{'an' if following.lower() in 'aeio' else 'a'} "
+
+    left = _ADJECTIVES.sub(rest, claim)
+    return left[:1].upper() + left[1:]
 
 
 def problem(claim: str, project: Project) -> str | None:

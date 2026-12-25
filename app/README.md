@@ -104,7 +104,7 @@ Give `--repo` up to 8 times.
 | Read a screenshot | One AI call for each part | Copy the text. You correct it |
 | Read the job post | One AI call | List needs, each with words that really are in the post |
 | Find technologies | Fixed rules | Confirm that a technology is used in code you worked on |
-| Find claims | An AI agent | Search your code and suggest claims. It cannot browse the web |
+| Find claims | An AI agent | Read what your projects say about themselves, search your code and suggest claims. It cannot browse the web |
 | Check claims | The [verifier](../verifier/README.md) | Turn claims down, with fixed rules after the AI model |
 | Read about the company | An AI agent | Search the web, at most 4 times. It never sees your details or your code |
 | Match claims to needs | One AI call | Say which claim shows which need. You see every match |
@@ -113,8 +113,9 @@ Give `--repo` up to 8 times.
 | Export | Fixed rules | Write the files, only if you approved every claim in them |
 | Write another version | One AI call | Choose again from the claims that passed. What you turned down stays out |
 
+- **A README gives ideas, never proof.** The agent first reads what each project says it is for, so that your application starts with that and not with a detail. Every claim still has to be shown by code.
 - **What we checked is what the employer reads.** Claims go into the CV, email and message word for word. Only the first letter may become small, to fit into a sentence.
-- **Claims say what the code does, not how good it is.** Fixed rules cut endings such as "to ensure reliability", because code cannot prove them. They also drop a claim that repeats another one.
+- **Claims say what the code does, not how good it is.** Fixed rules cut endings such as "to ensure reliability" and words such as "advanced", because code cannot prove them. They also drop a claim that repeats another one.
 - **Fixed rules write the rest of the CV.** The technologies of each project come from its code, and the months are those of your first and last commit. A repository called `hr_resume_screening` appears as "HR Resume Screening".
 - **An approval expires** if the claim, its evidence or its result changes.
 - **One sentence is written freely:** the opening of the email. It may only talk about the job and the company. If it mentions you, a number or a technology, the model gets one more try, and then it is left out. You decide whether to keep it, and nothing is exported before you have.

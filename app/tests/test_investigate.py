@@ -48,6 +48,47 @@ def test_agent_searches_and_every_claim_is_checked(make_project) -> None:
     assert "turned down (a number in the claim is not in the quoted code: 50)" in third
 
 
+def headlines(*claims: str) -> dict[str, object]:
+    return {"claims": [{"claim": claim, "needs": ["N1", "N9"]} for claim in claims]}
+
+
+def test_a_readme_gives_ideas_but_proves_nothing(make_project) -> None:
+    readme = "# Demo\n\nLimits each user to 10 requests and sends 7 reports a day."
+    first = make_project(app__py=APP, README__md=readme)
+    second = make_project("sara/shop", app__py=APP, README__md=readme)
+    false = "Sends each user 7 requests a day."
+    model = Script(
+        headlines(LIMIT, false, "Stores a count.", "Raises errors.", "Uses a web framework."),
+        headlines(),
+        turn(finished=True),
+    )
+    said: list[str] = []
+    claims = investigate(JOB, [first, second], PERSON, model, judge, tell=said.append)
+    assert [(claim.text, claim.passed) for claim in claims][:2] == [(LIMIT, True), (false, False)]
+    assert len(claims) == 4  # Two projects share the eight claims of the start.
+    assert claims[0].needs == ("N1",)
+    assert "Suggest 4 claims." in model.messages[0]
+    assert f"{LIMIT} -> accepted" in model.messages[2]
+    assert said[0] == "Reading what the projects are for"
+
+
+def test_agent_hears_what_was_wrong_at_the_start(make_project) -> None:
+    project = make_project(app__py=APP, README__md="# Demo\n\nLimits requests.")
+    model = Script(headlines("Calls limit_requests for each user."), turn(), turn())
+    assert investigate(JOB, [project], PERSON, model, judge) == []
+    news = model.messages[1].partition("Not used, because of a problem:")[2]
+    assert "limit_requests is a name inside the code" in news
+
+
+def test_start_counts_for_the_budget(make_project) -> None:
+    project = make_project(app__py=APP, README__md="# Demo\n\nLimits requests.")
+    other = make_project("sara/shop", app__py=APP, README__md="# Shop\n\nLimits requests.")
+    model = Script(headlines(*(f"Limits {number} requests." for number in range(20, 28))))
+    claims = investigate(JOB, [project, other], PERSON, model, judge, Budget(claims_checked=3))
+    assert len(claims) == 3
+    assert len(model.messages) == 1
+
+
 def test_agent_cannot_repeat_itself_or_use_unknown_projects(make_project) -> None:
     model = Script(
         turn(search="limit"),
@@ -72,7 +113,7 @@ def test_the_same_thing_in_other_words_is_checked_once(make_project) -> None:
     said: list[str] = []
     claims = investigate(JOB, [make_project()], PERSON, model, judge, tell=said.append)
     assert [claim.text for claim in claims] == [LIMIT, other]
-    assert said[2] == "Searching the code, round 3 of at most 8. Claims: 1"
+    assert said[3] == "Searching the code, round 3 of at most 8. Claims: 1"
     assert "Needs without an accepted claim: none" in model.messages[2]
 
 
@@ -181,9 +222,10 @@ def test_agent_sees_what_a_project_is_for(make_project) -> None:
     skill = Skill(
         technology="FastAPI", project="sara/demo", commit="1", role=None, path="app.py", link=None
     )
-    model = Script(turn(), turn())
+    model = Script({"claims": []}, turn(), turn())
     investigate(JOB, [project], PERSON, model, judge, skills=[skill])
-    assert "Found in its code: FastAPI\nWhat it says about itself: Demo Shop" in model.messages[0]
+    assert "What the project says about itself:\nDemo Shop for shoes." in model.messages[0]
+    assert "Found in its code: FastAPI\nWhat it says about itself: Demo Shop" in model.messages[1]
     assert describe(make_project("sara/empty")) == ""
 
 

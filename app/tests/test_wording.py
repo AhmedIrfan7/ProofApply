@@ -1,6 +1,6 @@
 import pytest
 
-from proofapply.wording import without_reasons
+from proofapply.wording import without_praise, without_reasons
 
 
 @pytest.mark.parametrize(
@@ -37,3 +37,20 @@ from proofapply.wording import without_reasons
 )
 def test_reasons_at_the_end_are_cut(claim: str, expected: str | None) -> None:
     assert without_reasons(claim) == (expected or claim)
+
+
+@pytest.mark.parametrize(
+    ("claim", "expected"),
+    [
+        ("Runs complex workflows as a graph.", "Runs workflows as a graph."),
+        ("Builds an advanced search over PDF files.", "Builds a search over PDF files."),
+        ("Uses a sophisticated agent for research.", "Uses an agent for research."),
+        ("Runs comprehensive, robust tests with pytest.", "Runs tests with pytest."),
+        ("Efficiently processes PDF files.", "Processes PDF files."),
+        ("Serves a fast and scalable API.", None),
+        ("Multiplies complex numbers in C.", None),
+        ("Stores documents in Qdrant.", None),
+    ],
+)
+def test_praise_is_cut(claim: str, expected: str | None) -> None:
+    assert without_praise(claim) == (expected or claim)
