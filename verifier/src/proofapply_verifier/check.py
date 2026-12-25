@@ -27,6 +27,7 @@ from .jssource import analyse_script
 from .notebook import CodeLine, UnreadableNotebookError, read_notebook
 from .pysource import UnreadableSourceError, UseKind, analyse
 from .technologies import Sign, Technology, find_technology
+from .unused import leftovers
 
 # Files in which we can trace what an imported package is used for.
 _IMPORTING = PYTHON | JAVASCRIPT | NOTEBOOK
@@ -47,6 +48,7 @@ class Reason(StrEnum):
     OTHER_AUTHOR = "used, but the history shows someone else wrote it"
     HISTORY_MISSING = "used, but the history needed to check the author could not be read"
     NOT_IN_HISTORY = "used, but none of the commits match this person's addresses"
+    LEFTOVER = "used, but only in files that nothing in the project loads"
     NOT_USED = "imported, but never used"
     MENTIONED = "only named in documents or dependency lists"
     NOT_FOUND = "not found"
@@ -71,6 +73,8 @@ class Evidence:
     link: str | None
     in_tests: bool
     by_candidate: bool | None = None
+    unused: bool = False
+    """Whether nothing in the project loads this file."""
 
 
 @dataclass(frozen=True)
@@ -135,7 +139,10 @@ def _conclude(repo: Repo, scan: _Scan, candidate: Candidate | None) -> Technolog
     if not scan.proof:
         return result
 
+    unused = leftovers(repo)
     verdict, reason = Verdict.VERIFIED, Reason.USED
+    if all(proof.path in unused for proof in scan.proof):
+        verdict, reason = Verdict.REVIEW, Reason.LEFTOVER
     authorship: Authorship | None = None
     own_lines: set[tuple[str, Spot]] | None = None
     if candidate is not None:
@@ -164,6 +171,7 @@ def _conclude(repo: Repo, scan: _Scan, candidate: Candidate | None) -> Technolog
             link=repo.link(proof.path, proof.code[0].file_line, proof.code[-1].file_line),
             in_tests=is_test(proof.path),
             by_candidate=None if own_lines is None else (proof.path, proof.spot) in own_lines,
+            unused=proof.path in unused,
         )
         for proof in scan.proof
     ]
@@ -174,7 +182,7 @@ def _conclude(repo: Repo, scan: _Scan, candidate: Candidate | None) -> Technolog
         reason=reason,
         evidence=tuple(evidence[:_MAX_EVIDENCE]),
         evidence_total=len(evidence),
-        only_in_tests=all(item.in_tests for item in evidence),
+        only_in_tests=all(item.in_tests or item.unused for item in evidence),
         authorship=authorship,
     )
 
@@ -184,10 +192,11 @@ def _fingerprint(code: Sequence[CodeLine]) -> str:
     return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def _strength(item: Evidence) -> tuple[bool, bool, bool, str, int, int]:
+def _strength(item: Evidence) -> tuple[bool, bool, bool, bool, str, int, int]:
     """Best evidence first: the candidate's own working code, outside tests."""
     weaker_kind = item.kind is UseKind.REFERENCE
     return (
+        item.unused,
         item.by_candidate is False,
         item.in_tests,
         weaker_kind,

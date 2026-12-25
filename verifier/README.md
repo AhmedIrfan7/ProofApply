@@ -59,15 +59,17 @@ How it works:
 | **unsupported** | The model found no code that does it, nothing in the code matches, a technology you named with `--uses` is not used, or someone else wrote the code |
 | **could not check** | The model was unsure, quoted code that is not there, or gave an answer we could not read, some code files could not be read, or no commit matches the person's addresses |
 
-The rules: at least one quoted line must exist, not all of them may be only words or only in tests, every number in the claim must be in a quoted line of working code or be the size of a quoted list, and names such as GitHub or bcrypt must be in the quoted code. A number or name that only a test mentions does not count. A claim about a language model needs a sign of one, such as a prompt or the package of a provider: speech recognition with Whisper is no language model. A claim about what the program does not do, such as "without calling a language model", always needs a person, because lines of code cannot show it.
+The rules: at least one quoted line must exist, not all of them may be only words, only in tests or only in leftover files, every number in the claim must be in a quoted line of working code or be the size of a quoted list, and names such as GitHub or bcrypt must be in the quoted code. A number or name that only a test or a leftover file mentions does not count. Tests do count if the claim is about tests. A claim about a language model needs a sign of one, such as a prompt or the package of a provider: speech recognition with Whisper is no language model. A claim about what the program does not do, such as "without calling a language model", always needs a person, because lines of code cannot show it.
 
 Words are what a project says about itself, not what it does. So these never count as working code: comments (also in a script that another program or an n8n workflow keeps as text), the text of web pages, descriptions, labels, sticky notes, printed messages, sentences in data and settings files, and TypeScript types. The model does not even see most of them.
 
 Lists of packages, as in `package.json` or `requirements.txt`, do not count either. They say what was installed, not that anything uses it.
 
+**Leftover files do not count.** Templates and AI tools often leave behind files that nothing loads. For JavaScript, TypeScript and Python we follow the imports from every file that can start by itself, such as a page, a script, a test, or a file that a settings file names. What we never reach is a leftover. When in doubt we treat a file as used: for example, if a project loads files whose names are only known when it runs, we look for no leftovers in it.
+
 Known limits:
 
-- **A person who writes code to fool the check can succeed.** The rules catch simple tricks. They cannot tell whether a function is ever called.
+- **A person who writes code to fool the check can succeed.** The rules catch simple tricks. They cannot tell whether a function inside a used file is ever called.
 - The model sees at most 20 pieces, so it can miss code that uses different words from the claim.
 - The number rule is strict. "Five ways to split text" passes if the code lists five names in one place, but needs a person if it has five separate functions.
 - A right number on the wrong thing can still pass. [ClaimBench](../claimbench/README.md#right-number-wrong-thing) shows how often we saw it.
@@ -79,6 +81,7 @@ Known limits:
 | Verdict | When |
 |---|---|
 | **verified** | The package is imported and used in code |
+| **check this yourself** | Used, but only in files that nothing in the project loads |
 | **unsupported** | Never imported, imported but unused, only named in documents or dependency lists, or written by someone else |
 | **could not check** | A file that may use it could not be read, it is imported with `*`, the history is incomplete, a local file has the same name as the package, the tool often runs without an import (such as pytest), or none of the commits match the person's addresses |
 
@@ -86,7 +89,7 @@ We never say "unsupported" about something we did not manage to look at.
 
 ## What counts as use
 
-`uv run proofapply-check --help` lists about 140 technologies. Fixed rules decide, without any AI:
+`uv run proofapply-check --help` lists about 220 technologies. Fixed rules decide, without any AI:
 
 | Kind | Proof |
 |---|---|

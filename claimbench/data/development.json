@@ -61,6 +61,36 @@
       "repository": "langchain-ai/langgraph-swarm-py",
       "commit": "794fdb2d970ad4ade931b853498182163553d900",
       "licence": "MIT"
+    },
+    {
+      "id": "quickmeet",
+      "repository": "arkaghosh2005/QuickMeet",
+      "commit": "17ad8143433728739eab78d5b8c997a8305e9b5e",
+      "licence": "MIT"
+    },
+    {
+      "id": "chessu",
+      "repository": "dotnize/chessu",
+      "commit": "29968f023da244d6ae1ff10c09577b1b5d53c123",
+      "licence": "MIT"
+    },
+    {
+      "id": "mern-ecommerce",
+      "repository": "RishiBakshii/mern-ecommerce",
+      "commit": "82303dc20b9d9ccfd0b45ecb3a6217eafe481491",
+      "licence": "MIT"
+    },
+    {
+      "id": "keyist",
+      "repository": "antkaynak/Keyist-Ecommerce",
+      "commit": "f917539a4559f302a23c3100e19478692a6857bc",
+      "licence": "MIT"
+    },
+    {
+      "id": "ollama-pdf-rag",
+      "repository": "tonykipkemboi/ollama_pdf_rag",
+      "commit": "f17f9c980f604dda2765d9cceab7d2d5ce90d00e",
+      "licence": "MIT"
     }
   ],
   "claims": [
@@ -2810,6 +2840,1023 @@
         }
       ],
       "search": "supervisor"
+    },
+    {
+      "id": "CB-151",
+      "project": "quickmeet",
+      "type": "feature",
+      "claim": "Shows guests in a waiting room until the host admits them.",
+      "look_at": [
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            185,
+            195
+          ]
+        },
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            295,
+            346
+          ]
+        }
+      ],
+      "search": "waitingRoom"
+    },
+    {
+      "id": "CB-152",
+      "project": "quickmeet",
+      "type": "number",
+      "claim": "Keeps a meeting open for up to 24 hours.",
+      "look_at": [
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            28,
+            30
+          ]
+        },
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            156,
+            163
+          ]
+        }
+      ],
+      "search": "MAX_ROOM_DURATION"
+    },
+    {
+      "id": "CB-153",
+      "project": "quickmeet",
+      "type": "technology",
+      "claim": "Connects video calls with WebRTC, and uses Socket.IO for signalling.",
+      "look_at": [
+        {
+          "path": "frontend/src/pages/VideoCallPage.jsx",
+          "lines": [
+            823,
+            831
+          ]
+        },
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            227,
+            233
+          ]
+        }
+      ],
+      "search": "RTCPeerConnection"
+    },
+    {
+      "id": "CB-154",
+      "project": "quickmeet",
+      "type": "feature",
+      "claim": "Lets users schedule meetings for a later date.",
+      "look_at": [
+        {
+          "path": "frontend/src/pages/ScheduleMeetingPage.jsx",
+          "lines": [
+            115,
+            129
+          ]
+        }
+      ],
+      "search": "ScheduleMeeting"
+    },
+    {
+      "id": "CB-155",
+      "project": "quickmeet",
+      "type": "feature",
+      "claim": "Stores chat messages in MongoDB, so they are still there after a restart.",
+      "look_at": [
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            18,
+            30
+          ]
+        },
+        {
+          "path": "backend/src/models/meetingModel.js",
+          "lines": [
+            1,
+            22
+          ]
+        }
+      ],
+      "search": "messages"
+    },
+    {
+      "id": "CB-156",
+      "project": "quickmeet",
+      "type": "number",
+      "claim": "Limits each connection to a burst of 20 messages, which refills at 5 per second.",
+      "look_at": [
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            138,
+            149
+          ]
+        },
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            227,
+            245
+          ]
+        }
+      ],
+      "search": "rateBucket"
+    },
+    {
+      "id": "CB-157",
+      "project": "quickmeet",
+      "type": "feature",
+      "claim": "Protects meetings with a password that is stored only as a bcrypt hash.",
+      "look_at": [
+        {
+          "path": "backend/src/controllers/socketManager.js",
+          "lines": [
+            349,
+            362
+          ]
+        }
+      ],
+      "search": "bcrypt"
+    },
+    {
+      "id": "CB-158",
+      "project": "quickmeet",
+      "type": "feature",
+      "claim": "Checks code style with a linter on every push in GitHub Actions.",
+      "look_at": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "lines": [
+            1,
+            47
+          ]
+        }
+      ],
+      "search": "lint"
+    },
+    {
+      "id": "CB-159",
+      "project": "quickmeet",
+      "type": "number",
+      "claim": "Deletes meeting history after 30 days with a MongoDB TTL index.",
+      "look_at": [
+        {
+          "path": "backend/src/models/meetingModel.js",
+          "lines": [
+            1,
+            22
+          ]
+        }
+      ],
+      "search": "expireAfterSeconds"
+    },
+    {
+      "id": "CB-160",
+      "project": "quickmeet",
+      "type": "feature",
+      "claim": "Records meetings and lets the host download the video.",
+      "look_at": [
+        {
+          "path": "frontend/src/pages/VideoCallPage.jsx",
+          "lines": [
+            380,
+            420
+          ]
+        }
+      ],
+      "search": "MediaRecorder"
+    },
+    {
+      "id": "CB-161",
+      "project": "chessu",
+      "type": "technology",
+      "claim": "Stores user sessions in PostgreSQL with connect-pg-simple.",
+      "look_at": [
+        {
+          "path": "server/src/middleware/session.ts",
+          "lines": [
+            1,
+            43
+          ]
+        }
+      ],
+      "search": "PGSimple"
+    },
+    {
+      "id": "CB-162",
+      "project": "chessu",
+      "type": "technology",
+      "claim": "Hashes passwords with bcrypt.",
+      "look_at": [
+        {
+          "path": "server/src/controllers/auth.controller.ts",
+          "lines": [
+            1,
+            8
+          ]
+        },
+        {
+          "path": "server/src/controllers/auth.controller.ts",
+          "lines": [
+            92,
+            121
+          ]
+        }
+      ],
+      "search": "hash"
+    },
+    {
+      "id": "CB-163",
+      "project": "chessu",
+      "type": "feature",
+      "claim": "Checks every move on the server with chess.js before passing it to the other player.",
+      "look_at": [
+        {
+          "path": "server/src/socket/game.socket.ts",
+          "lines": [
+            163,
+            223
+          ]
+        }
+      ],
+      "search": "chess.move"
+    },
+    {
+      "id": "CB-164",
+      "project": "chessu",
+      "type": "feature",
+      "claim": "Matches players with opponents of a similar rating.",
+      "look_at": [
+        {
+          "path": "server/src/controllers/games.controller.ts",
+          "lines": [
+            68,
+            106
+          ]
+        },
+        {
+          "path": "server/src/socket/game.socket.ts",
+          "lines": [
+            225,
+            260
+          ]
+        }
+      ],
+      "search": "rating"
+    },
+    {
+      "id": "CB-165",
+      "project": "chessu",
+      "type": "feature",
+      "claim": "Lets people play as guests without signing up.",
+      "look_at": [
+        {
+          "path": "server/src/controllers/auth.controller.ts",
+          "lines": [
+            23,
+            79
+          ]
+        }
+      ],
+      "search": "guestSession"
+    },
+    {
+      "id": "CB-166",
+      "project": "chessu",
+      "type": "number",
+      "claim": "Removes a started game one minute after everyone has left it.",
+      "look_at": [
+        {
+          "path": "server/src/socket/game.socket.ts",
+          "lines": [
+            80,
+            100
+          ]
+        }
+      ],
+      "search": "timeout"
+    },
+    {
+      "id": "CB-167",
+      "project": "chessu",
+      "type": "feature",
+      "claim": "Keeps running games in PostgreSQL, so they survive a restart of the server.",
+      "look_at": [
+        {
+          "path": "server/src/db/models/game.model.ts",
+          "lines": [
+            1,
+            32
+          ]
+        },
+        {
+          "path": "server/src/socket/game.socket.ts",
+          "lines": [
+            202,
+            215
+          ]
+        }
+      ],
+      "search": "activeGames"
+    },
+    {
+      "id": "CB-168",
+      "project": "chessu",
+      "type": "feature",
+      "claim": "Lets a player claim a win or a draw when the opponent has left the game.",
+      "look_at": [
+        {
+          "path": "server/src/socket/game.socket.ts",
+          "lines": [
+            102,
+            155
+          ]
+        }
+      ],
+      "search": "claimAbandoned"
+    },
+    {
+      "id": "CB-169",
+      "project": "chessu",
+      "type": "number",
+      "claim": "Keeps people signed in for up to 30 days.",
+      "look_at": [
+        {
+          "path": "server/src/middleware/session.ts",
+          "lines": [
+            25,
+            43
+          ]
+        }
+      ],
+      "search": "maxAge"
+    },
+    {
+      "id": "CB-170",
+      "project": "chessu",
+      "type": "feature",
+      "claim": "Lets people play against a built-in chess engine.",
+      "look_at": [
+        {
+          "path": "server/src/controllers/games.controller.ts",
+          "lines": [
+            68,
+            106
+          ]
+        },
+        {
+          "path": "server/src/socket/game.socket.ts",
+          "lines": [
+            163,
+            223
+          ]
+        }
+      ],
+      "search": "engine"
+    },
+    {
+      "id": "CB-171",
+      "project": "mern-ecommerce",
+      "type": "feature",
+      "claim": "Verifies new accounts with a one-time code that is sent by email and expires.",
+      "look_at": [
+        {
+          "path": "backend/controllers/Auth.js",
+          "lines": [
+            81,
+            146
+          ]
+        }
+      ],
+      "search": "Otp"
+    },
+    {
+      "id": "CB-172",
+      "project": "mern-ecommerce",
+      "type": "feature",
+      "claim": "Protects all API routes with JWT authentication.",
+      "look_at": [
+        {
+          "path": "backend/index.js",
+          "lines": [
+            26,
+            48
+          ]
+        },
+        {
+          "path": "backend/routes/Auth.js",
+          "lines": [
+            1,
+            16
+          ]
+        },
+        {
+          "path": "backend/routes/Order.js",
+          "lines": [
+            1,
+            13
+          ]
+        }
+      ],
+      "search": "verifyToken"
+    },
+    {
+      "id": "CB-173",
+      "project": "mern-ecommerce",
+      "type": "feature",
+      "claim": "Lets an admin restore a deleted product.",
+      "look_at": [
+        {
+          "path": "backend/controllers/Product.js",
+          "lines": [
+            82,
+            102
+          ]
+        },
+        {
+          "path": "frontend/src/features/admin/components/AdminDashBoard.jsx",
+          "lines": [
+            78,
+            90
+          ]
+        }
+      ],
+      "search": "undelete"
+    },
+    {
+      "id": "CB-174",
+      "project": "mern-ecommerce",
+      "type": "technology",
+      "claim": "Takes card payments through Stripe.",
+      "look_at": [
+        {
+          "path": "frontend/src/features/checkout/components/Checkout.jsx",
+          "lines": [
+            56,
+            60
+          ]
+        },
+        {
+          "path": "backend/controllers/Order.js",
+          "lines": [
+            1,
+            12
+          ]
+        }
+      ],
+      "search": "payment"
+    },
+    {
+      "id": "CB-175",
+      "project": "mern-ecommerce",
+      "type": "technology",
+      "claim": "Manages the state of its React frontend with Redux Toolkit.",
+      "look_at": [
+        {
+          "path": "frontend/src/app/store.js",
+          "lines": [
+            1,
+            26
+          ]
+        }
+      ],
+      "search": "configureStore"
+    },
+    {
+      "id": "CB-176",
+      "project": "mern-ecommerce",
+      "type": "number",
+      "claim": "Sends new users a six-digit verification code.",
+      "look_at": [
+        {
+          "path": "backend/utils/GenerateOtp.js",
+          "lines": [
+            1,
+            4
+          ]
+        }
+      ],
+      "search": "generateOTP"
+    },
+    {
+      "id": "CB-177",
+      "project": "mern-ecommerce",
+      "type": "feature",
+      "claim": "Filters products by brand and category on the server, with sorting and pagination.",
+      "look_at": [
+        {
+          "path": "backend/controllers/Product.js",
+          "lines": [
+            15,
+            58
+          ]
+        }
+      ],
+      "search": "filter"
+    },
+    {
+      "id": "CB-178",
+      "project": "mern-ecommerce",
+      "type": "feature",
+      "claim": "Lets only people who bought a product review it.",
+      "look_at": [
+        {
+          "path": "backend/controllers/Review.js",
+          "lines": [
+            1,
+            13
+          ]
+        },
+        {
+          "path": "backend/routes/Review.js",
+          "lines": [
+            1,
+            12
+          ]
+        }
+      ],
+      "search": "Review"
+    },
+    {
+      "id": "CB-179",
+      "project": "mern-ecommerce",
+      "type": "number",
+      "claim": "Shows 10 products on each page.",
+      "look_at": [
+        {
+          "path": "frontend/src/constants/index.js",
+          "lines": [
+            1,
+            3
+          ]
+        },
+        {
+          "path": "frontend/src/features/products/components/ProductList.jsx",
+          "lines": [
+            98,
+            112
+          ]
+        }
+      ],
+      "search": "ITEMS_PER_PAGE"
+    },
+    {
+      "id": "CB-180",
+      "project": "mern-ecommerce",
+      "type": "feature",
+      "claim": "Works out the total of each order on the server.",
+      "look_at": [
+        {
+          "path": "backend/controllers/Order.js",
+          "lines": [
+            1,
+            12
+          ]
+        },
+        {
+          "path": "frontend/src/features/checkout/components/Checkout.jsx",
+          "lines": [
+            56,
+            60
+          ]
+        }
+      ],
+      "search": "total"
+    },
+    {
+      "id": "CB-181",
+      "project": "keyist",
+      "type": "technology",
+      "claim": "Runs login as a separate OAuth 2.0 authorization server built with Spring Security.",
+      "look_at": [
+        {
+          "path": "authorization_server/src/main/java/com/commerce/oauth/config/AuthServerOAuth2Config.java",
+          "lines": [
+            21,
+            67
+          ]
+        },
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/security/SecurityConfiguration.java",
+          "lines": [
+            14,
+            53
+          ]
+        }
+      ],
+      "search": "EnableAuthorizationServer"
+    },
+    {
+      "id": "CB-182",
+      "project": "keyist",
+      "type": "technology",
+      "claim": "Caches products in Redis.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/config/CachingConfiguration.java",
+          "lines": [
+            20,
+            50
+          ]
+        }
+      ],
+      "search": "CacheManager"
+    },
+    {
+      "id": "CB-183",
+      "project": "keyist",
+      "type": "number",
+      "claim": "Caches products for 10 minutes and categories for one hour.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/config/CachingConfiguration.java",
+          "lines": [
+            20,
+            50
+          ]
+        }
+      ],
+      "search": "buildCache"
+    },
+    {
+      "id": "CB-184",
+      "project": "keyist",
+      "type": "feature",
+      "claim": "Reduces the stock of a product when an order is placed.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/service/OrderServiceImpl.java",
+          "lines": [
+            57,
+            105
+          ]
+        }
+      ],
+      "search": "setSellCount"
+    },
+    {
+      "id": "CB-185",
+      "project": "keyist",
+      "type": "feature",
+      "claim": "Refuses an order when a product in the cart is out of stock.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/service/OrderServiceImpl.java",
+          "lines": [
+            57,
+            68
+          ]
+        }
+      ],
+      "search": "out of stock"
+    },
+    {
+      "id": "CB-186",
+      "project": "keyist",
+      "type": "number",
+      "claim": "Makes password reset links expire after one hour.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/service/TokenServiceImpl.java",
+          "lines": [
+            24,
+            33
+          ]
+        },
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/service/TokenServiceImpl.java",
+          "lines": [
+            130,
+            141
+          ]
+        }
+      ],
+      "search": "EXPIRY_DATE"
+    },
+    {
+      "id": "CB-187",
+      "project": "keyist",
+      "type": "feature",
+      "claim": "Emails a link to people who forgot their password.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/service/TokenServiceImpl.java",
+          "lines": [
+            59,
+            79
+          ]
+        },
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/listener/PasswordForgotListener.java",
+          "lines": [
+            13,
+            39
+          ]
+        }
+      ],
+      "search": "OnPasswordForgotRequestEvent"
+    },
+    {
+      "id": "CB-188",
+      "project": "keyist",
+      "type": "technology",
+      "claim": "Stores its data in PostgreSQL through Spring Data JPA.",
+      "look_at": [
+        {
+          "path": "resource_server/src/main/resources/application.yml",
+          "lines": [
+            11,
+            28
+          ]
+        },
+        {
+          "path": "docker-compose.yml",
+          "lines": [
+            1,
+            16
+          ]
+        }
+      ],
+      "search": "datasource"
+    },
+    {
+      "id": "CB-189",
+      "project": "keyist",
+      "type": "technology",
+      "claim": "Signs users in with JSON Web Tokens (JWT).",
+      "look_at": [
+        {
+          "path": "authorization_server/src/main/java/com/commerce/oauth/config/AuthServerOAuth2Config.java",
+          "lines": [
+            39,
+            67
+          ]
+        },
+        {
+          "path": "resource_server/src/main/java/com/commerce/backend/security/SecurityConfiguration.java",
+          "lines": [
+            36,
+            53
+          ]
+        }
+      ],
+      "search": "TokenStore"
+    },
+    {
+      "id": "CB-190",
+      "project": "keyist",
+      "type": "feature",
+      "claim": "Tests its controllers and services with JUnit and Mockito.",
+      "look_at": [
+        {
+          "path": "resource_server/src/test/java/com/commerce/backend/service/DiscountServiceImplTest.java",
+          "lines": [
+            1,
+            70
+          ]
+        },
+        {
+          "path": "resource_server/src/test/java/com/commerce/backend/api/CartControllerTest.java",
+          "lines": [
+            1,
+            60
+          ]
+        }
+      ],
+      "search": "MockitoExtension"
+    },
+    {
+      "id": "CB-191",
+      "project": "ollama-pdf-rag",
+      "type": "feature",
+      "claim": "Answers a question from several PDFs at once and shows which files it used.",
+      "look_at": [
+        {
+          "path": "src/api/services/rag_service.py",
+          "lines": [
+            76,
+            118
+          ]
+        },
+        {
+          "path": "src/api/services/rag_service.py",
+          "lines": [
+            198,
+            210
+          ]
+        }
+      ],
+      "search": "query_multi_pdf"
+    },
+    {
+      "id": "CB-192",
+      "project": "ollama-pdf-rag",
+      "type": "number",
+      "claim": "Limits guests to 10 messages a day.",
+      "look_at": [
+        {
+          "path": "web-ui/lib/ai/entitlements.ts",
+          "lines": [
+            1,
+            25
+          ]
+        },
+        {
+          "path": "web-ui/app/(chat)/api/chat/route.ts",
+          "lines": [
+            49,
+            82
+          ]
+        }
+      ],
+      "search": "maxMessagesPerDay"
+    },
+    {
+      "id": "CB-193",
+      "project": "ollama-pdf-rag",
+      "type": "technology",
+      "claim": "Rewrites each question in several ways with LangChain's MultiQueryRetriever.",
+      "look_at": [
+        {
+          "path": "src/api/services/rag_service.py",
+          "lines": [
+            63,
+            96
+          ]
+        }
+      ],
+      "search": "MultiQueryRetriever"
+    },
+    {
+      "id": "CB-194",
+      "project": "ollama-pdf-rag",
+      "type": "feature",
+      "claim": "Streams the model's answer to the screen while it is being written.",
+      "look_at": [
+        {
+          "path": "web-ui/app/(chat)/api/chat/route.ts",
+          "lines": [
+            159,
+            182
+          ]
+        },
+        {
+          "path": "web-ui/app/(chat)/api/chat/route.ts",
+          "lines": [
+            255,
+            275
+          ]
+        },
+        {
+          "path": "src/api/services/rag_service.py",
+          "lines": [
+            174,
+            196
+          ]
+        }
+      ],
+      "search": "text-delta"
+    },
+    {
+      "id": "CB-195",
+      "project": "ollama-pdf-rag",
+      "type": "technology",
+      "claim": "Stores embeddings from the nomic-embed-text model in ChromaDB.",
+      "look_at": [
+        {
+          "path": "src/core/embeddings.py",
+          "lines": [
+            10,
+            38
+          ]
+        },
+        {
+          "path": "src/api/services/pdf_service.py",
+          "lines": [
+            18,
+            26
+          ]
+        }
+      ],
+      "search": "nomic-embed-text"
+    },
+    {
+      "id": "CB-196",
+      "project": "ollama-pdf-rag",
+      "type": "feature",
+      "claim": "Accepts Word documents as well as PDFs.",
+      "look_at": [
+        {
+          "path": "src/api/routers/pdfs.py",
+          "lines": [
+            13,
+            33
+          ]
+        },
+        {
+          "path": "src/core/document.py",
+          "lines": [
+            21,
+            29
+          ]
+        }
+      ],
+      "search": "endswith"
+    },
+    {
+      "id": "CB-197",
+      "project": "ollama-pdf-rag",
+      "type": "number",
+      "claim": "Splits documents into chunks of 7,500 characters with an overlap of 100.",
+      "look_at": [
+        {
+          "path": "src/core/document.py",
+          "lines": [
+            10,
+            38
+          ]
+        },
+        {
+          "path": "src/api/services/pdf_service.py",
+          "lines": [
+            18,
+            26
+          ]
+        }
+      ],
+      "search": "chunk_size"
+    },
+    {
+      "id": "CB-198",
+      "project": "ollama-pdf-rag",
+      "type": "technology",
+      "claim": "Stores chats in PostgreSQL through Drizzle ORM.",
+      "look_at": [
+        {
+          "path": "web-ui/lib/db/schema.ts",
+          "lines": [
+            1,
+            37
+          ]
+        },
+        {
+          "path": "web-ui/drizzle.config.ts",
+          "lines": [
+            1,
+            15
+          ]
+        }
+      ],
+      "search": "drizzle"
+    },
+    {
+      "id": "CB-199",
+      "project": "ollama-pdf-rag",
+      "type": "feature",
+      "claim": "Takes earlier messages of the chat into account when it answers.",
+      "look_at": [
+        {
+          "path": "web-ui/app/(chat)/api/chat/route.ts",
+          "lines": [
+            122,
+            182
+          ]
+        },
+        {
+          "path": "web-ui/lib/ai/provider.ts",
+          "lines": [
+            29,
+            50
+          ]
+        }
+      ],
+      "search": "messages"
+    },
+    {
+      "id": "CB-200",
+      "project": "ollama-pdf-rag",
+      "type": "number",
+      "claim": "Runs its Python tests on three versions of Python in GitHub Actions.",
+      "look_at": [
+        {
+          "path": ".github/workflows/tests.yml",
+          "lines": [
+            9,
+            44
+          ]
+        }
+      ],
+      "search": "python-version"
     }
   ]
 }

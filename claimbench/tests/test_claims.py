@@ -47,8 +47,8 @@ def write(folder: Path, raw: Any) -> Path:
 def test_the_development_claims_follow_the_rules() -> None:
     claims = load(DATA / "development.json")
     assert claims.split == "development"
-    assert len(claims.claims) == 150
-    assert set(Counter(claim.project.id for claim in claims.claims).values()) == {15}
+    assert len(claims.claims) == 200
+    assert set(Counter(claim.project.id for claim in claims.claims).values()) == {10, 15}
 
 
 def test_links_are_fixed_to_the_commit(tmp_path: Path) -> None:

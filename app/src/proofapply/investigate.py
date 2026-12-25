@@ -306,7 +306,7 @@ class _Leads:
             hits = [
                 hit
                 for hit in self._project.index.search(search, limit=5 * _HITS)
-                if hit.piece.kind is PieceKind.CODE and not hit.piece.in_tests
+                if hit.piece.kind is PieceKind.CODE and hit.piece.works
                 if (hit.piece.path, hit.piece.cell, hit.piece.line) not in self._shown
             ][:_HITS]
             self._shown |= {(hit.piece.path, hit.piece.cell, hit.piece.line) for hit in hits}

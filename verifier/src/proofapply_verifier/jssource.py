@@ -22,7 +22,7 @@ _IMPORT = re.compile(
 )
 _REQUIRE = re.compile(
     rf"\b(?:const|let|var)\s+(?P<names>{_NAME}|\{{[^{{}}]*\}})\s*(?::[^=\n]+)?="
-    rf"\s*(?:await\s+import|require)\s*\(\s*{_PACKAGE}\s*\)(?P<more>\s*[.(])?"
+    rf"\s*\(?\s*(?:await\s+import|require)\s*\(\s*{_PACKAGE}\s*\)(?:\s*\)\s*\.default\b)?"
 )
 _ANY_LOAD = re.compile(rf"\b(?:from|import|require)\s*\(?\s*{_PACKAGE}")
 
