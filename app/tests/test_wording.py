@@ -1,6 +1,6 @@
 import pytest
 
-from proofapply.wording import without_praise, without_reasons
+from proofapply.wording import problem, without_praise, without_reasons
 
 
 @pytest.mark.parametrize(
@@ -26,6 +26,11 @@ from proofapply.wording import without_praise, without_reasons
             "Saves every workflow event as JSON for detailed observability.",
             "Saves every workflow event as JSON.",
         ),
+        (
+            "Handles exceptions of outside services to maintain application stability.",
+            "Handles exceptions of outside services.",
+        ),
+        ("Saves every message in Redis to maintain the history of a chat.", None),
         ("Compares three trained models for accuracy.", None),
         ("Scores answers of five different models for quality.", None),
         ("Improves images by removing noise from them.", None),
@@ -54,3 +59,22 @@ def test_reasons_at_the_end_are_cut(claim: str, expected: str | None) -> None:
 )
 def test_praise_is_cut(claim: str, expected: str | None) -> None:
     assert without_praise(claim) == (expected or claim)
+
+
+@pytest.mark.parametrize(
+    ("claim", "is_empty"),
+    [
+        ("Implements utility functions to support core application logic and operations.", True),
+        ("Utilizes configuration files to manage application settings and parameters.", True),
+        ("Executes application logic using Python services.", True),
+        ("Defines data structures for input and output of the transcription service.", True),
+        ("Stores data in Redis.", False),
+        ("Runs 4 tasks.", False),
+        ("Checks its types with mypy.", False),
+        ("Loads settings from TOML, YAML and JSON files.", False),
+        ("Generates subtitle files from audio.", False),
+    ],
+)
+def test_claims_that_fit_any_project_are_returned(make_project, claim: str, is_empty: bool) -> None:
+    reason = problem(claim, make_project())
+    assert (reason is not None and "fits any project" in reason) is is_empty

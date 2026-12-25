@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from proofapply_verifier.index import split_words
 from proofapply_verifier.technologies import technologies_in
 
 from .ledger import Project
@@ -23,7 +24,7 @@ _VIRTUES = (
 _WHY = re.compile(
     rf",?\s+(?:(?:in order )?to|and|thereby|thus)\s+(?:{_PRAISE})\w*\s.*"
     rf"|,\s*(?:thereby |thus )?(?:{_PRAISE}|enabl)\w*\s.*"
-    rf"|,?\s+for\s+(?:[\w-]+\s+){{0,3}}(?:{_VIRTUES})",
+    rf"|,?\s+(?:for|to\s+maintain)\s+(?:[\w-]+\s+){{0,3}}(?:{_VIRTUES})",
     re.IGNORECASE,
 )
 _PRAISING = (
@@ -34,6 +35,25 @@ _PRAISING = (
 _ADJECTIVES = re.compile(
     rf"(?<!\band )(?<!, )(?:\b(an?) )?\b(?:{_PRAISING}(?:,| and)? )+(?=(\w))(?!and\b|numbers?\b)",
     re.IGNORECASE,
+)
+_IN_ANY_PROJECT = frozenset(
+    split_words(
+        """a accept access across all an and any app application architecture are as at backend
+        base based be before between both build by class code common complete component
+        configuration configure construct contain control core create custom data dedicated
+        define design different during dynamic dynamically each enable entire environment
+        establish every execute existing feature file flow for framework from frontend function
+        functionality general handle implement implementation in include incoming information
+        initialize input integrate integration interact interface internal into is item its
+        javascript library logic main maintain manage management mechanism method model module
+        multiple necessary new object of offer on operation option or orchestrate organize other
+        output parameter perform platform process program project proper provide python relevant
+        request resource response result routine run script separate service set setting
+        settings setup several single software solution source specific specified standard
+        standardized store string structure support system task technology that the their them
+        this through to tool type typescript underlying unified up use user utility utilize
+        value variable various via way web when while with within without work workflow"""
+    )
 )
 _JUDGES = re.compile(r"(?:Assess|Check|Compar|Evaluat|Measur|Monitor|Optimi[sz]|Rat|Scor|Test)\w*")
 _MIN_LEFT = 5
@@ -71,6 +91,8 @@ def problem(claim: str, project: Project) -> str | None:
         return 'start with a verb that ends in "s", such as "Stores"'
     if guess := _GUESS.search(claim):
         return f'say only what the code does, without "{guess[0]}"'
+    if _fits_any_project(claim):
+        return "this fits any project. Say what exactly this one does, and with what"
     own = {part for piece in project.index.pieces for part in (piece.name or "").split(".")}
     known = " ".join(technologies_in(claim)).casefold()
     for word in re.findall(r"\w+", claim)[1:]:
@@ -78,3 +100,10 @@ def problem(claim: str, project: Project) -> str | None:
         if inside and word.casefold() not in known:
             return f"{word} is a name inside the code. Say what it does for the user"
     return None
+
+
+def _fits_any_project(claim: str) -> bool:
+    """Whether a claim says nothing special, such as "Manages data using components"."""
+    if technologies_in(claim) or re.search(r"\d", claim):
+        return False
+    return len(set(split_words(claim)) - _IN_ANY_PROJECT) < 2

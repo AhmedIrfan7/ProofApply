@@ -58,7 +58,9 @@ def test_a_readme_gives_ideas_but_proves_nothing(make_project) -> None:
     second = make_project("sara/shop", app__py=APP, README__md=readme)
     false = "Sends each user 7 requests a day."
     model = Script(
-        headlines(LIMIT, false, "Stores a count.", "Raises errors.", "Uses a web framework."),
+        headlines(
+            LIMIT, false, "Stores a count in memory.", "Raises an error.", "Uses a web framework."
+        ),
         headlines(),
         turn(finished=True),
     )
