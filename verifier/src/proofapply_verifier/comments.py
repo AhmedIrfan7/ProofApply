@@ -17,6 +17,7 @@ from .files import C_LIKE, JAVASCRIPT, PYTHON, suffix
 from .manifests import package_lines
 from .shown import (
     Place,
+    import_lines,
     in_json,
     in_page,
     in_python,
@@ -71,8 +72,8 @@ class Stripped:
     lines: tuple[str, ...]
     """The same lines without comments, and without words that are only shown to people."""
     text_lines: frozenset[int]
-    """Lines that do nothing: only text, such as ``NOTE = "We use Kafka"``, only types, or
-    only a list of packages."""
+    """Lines that do nothing: only text, such as ``NOTE = "We use Kafka"``, only types, only
+    imports, or only a list of packages."""
     bare: tuple[str, ...] = ()
     """The code without its texts either. Only for languages that we split by braces."""
 
@@ -131,7 +132,7 @@ def strip_comments(path: str, text: str) -> Stripped:
         whole = _blank_places(whole, in_script(whole, bare))
     code = _tidy(whole)
     idle = _text_only(code, bare, _NAMING if ending in JAVASCRIPT else _TYPED_NAMING)
-    idle |= show_lines(bare)
+    idle |= show_lines(bare) | import_lines(ending, bare)
     if ending in _TYPED:
         idle |= type_lines(whole, bare)
     # Cut like the code, so that a place in one is the same place in the other.

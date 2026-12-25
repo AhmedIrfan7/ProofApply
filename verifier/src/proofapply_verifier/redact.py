@@ -59,10 +59,22 @@ def redact(text: str, *, settings: bool = False) -> str:
     text = _KNOWN.sub(HIDDEN, text)
     text = _ADDRESS.sub(HIDDEN, text)
     for pattern in (_NAMED, _FALLBACK):
-        text = pattern.sub(rf"\g<name>\g<quote>{HIDDEN}\g<quote>", text)
+        text = pattern.sub(_hide_named, text)
     if settings:
         text = _UNQUOTED.sub(rf"\g<name>{HIDDEN}", text)
     return _QUOTED.sub(_hide_random, text)
+
+
+def _hide_named(match: re.Match[str]) -> str:
+    """Hide the value, unless it only repeats the name, as in ``API_KEY = "api_key"``."""
+    name = re.search(rf"[\w-]*{_SENSITIVE}", match["name"], re.IGNORECASE)
+    if name and _letters(name[0].rpartition(".")[2]) == _letters(match["value"]):
+        return match[0]
+    return f"{match['name']}{match['quote']}{HIDDEN}{match['quote']}"
+
+
+def _letters(text: str) -> str:
+    return re.sub(r"[\W_]", "", text).lower()
 
 
 def _hide_random(match: re.Match[str]) -> str:

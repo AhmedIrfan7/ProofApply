@@ -111,6 +111,49 @@ def test_what_a_line_with_texts_can_show(make_repo, claim, line, reason) -> None
     assert result.reason is reason
 
 
+@pytest.mark.parametrize(
+    ("claim", "reason"),
+    [
+        ("Reads orders through Data Access Objects", ClaimReason.UNTESTED_MODEL),
+        ("Data Access Objects read orders", ClaimReason.UNTESTED_MODEL),
+        ("Reads orders with Command Query Separation", ClaimReason.NAME),
+        ("Reads Orders", ClaimReason.UNTESTED_MODEL),
+    ],
+)
+def test_long_name_that_is_short_in_code(make_repo, claim: str, reason: ClaimReason) -> None:
+    code = "class OrderDAO {\n  Order find(int id) { return load(id); }\n}\n"
+    result = verify(
+        make_repo, claim, Model("supported", "return load(id)"), {"OrderDAO.java": code}
+    )
+    assert result.reason is reason
+
+
+@pytest.mark.parametrize(
+    ("claim", "reason"),
+    [
+        ("Offers three sizes", ClaimReason.UNTESTED_MODEL),
+        ("Offers four sizes", ClaimReason.TEXT_ONLY),
+        ("Offers sizes", ClaimReason.TEXT_ONLY),
+    ],
+)
+def test_list_of_names_shows_only_how_many(make_repo, claim: str, reason: ClaimReason) -> None:
+    code = 'class Sizes(StrEnum):\n    SMALL = "small"\n    MEDIUM = "medium"\n    BIG = "big"\n'
+    lines = ('SMALL = "small"', 'MEDIUM = "medium"', 'BIG = "big"')
+    result = verify(make_repo, claim, Model("supported", *lines), {"a.py": code})
+    assert result.reason is reason
+
+
+def test_import_is_no_proof_and_comes_last(make_repo) -> None:
+    code = 'import express from "express";\n\nconst app = express();\napp.listen(3000);\n'
+    files = {"index.js": code}
+    line = 'import express from "express";'
+    result = verify(make_repo, "Runs express", Model("supported", line), files)
+    assert result.reason is ClaimReason.TEXT_ONLY
+    result = verify(make_repo, "Runs express", Model("supported", line, "app.listen(3000);"), files)
+    assert result.passed
+    assert [proof.line for proof in result.evidence] == [4, 1]
+
+
 @pytest.mark.parametrize("second", ["not_supported", "unsure", "no idea"])
 def test_right_number_on_the_wrong_thing(make_repo, second: str) -> None:
     first = Model("supported", "WORKERS = 3")
@@ -278,6 +321,23 @@ def test_evidence_shows_the_line_that_holds_a_name(make_repo) -> None:
     model = Model("supported", url)
     result = verify(make_repo, "Has open_queue for Kafka", model, {"a.py": code})
     assert result.reason is ClaimReason.TEXT_ONLY
+
+
+@pytest.mark.parametrize(
+    ("path", "claim", "passes"),
+    [
+        ("Game.h", "Moves the player in C++", True),
+        ("Game.cs", "Moves the player in C#", True),
+        ("Game.java", "Moves the player in C++", False),
+        ("game.c", "Moves the player in C++", False),
+    ],
+)
+def test_file_says_which_language_it_is(make_repo, path: str, claim: str, passes: bool) -> None:
+    line = "player.x = speed;"
+    result = verify(
+        make_repo, claim, Model("supported", line), {path: f"void move() {{ {line} }}\n"}
+    )
+    assert (result.reason is ClaimReason.NAME) is not passes
 
 
 def test_language_and_class_name_count_as_names(make_repo) -> None:

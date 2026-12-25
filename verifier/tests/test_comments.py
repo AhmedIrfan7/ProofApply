@@ -193,6 +193,8 @@ def test_plain_settings_are_hidden_only_in_settings_files() -> None:
         "persist-credentials: false",
         '{"password": password, "full_name": name}',
         '["check_api_key", "AllowAll"]',
+        'API_KEY = "api_key"',
+        "const actions = { resetPassword: 'reset-password' };",
     ],
 )
 def test_ordinary_code_stays_readable(text: str) -> None:
@@ -239,3 +241,31 @@ def test_code_without_texts_keeps_its_place() -> None:
     stripped = strip_comments("a.ts", 'go("}", 1); // }  \nx();')
     assert stripped.lines == ('go("}", 1);', "x();")
     assert stripped.bare == ("go(   , 1);", "x();")
+
+
+@pytest.mark.parametrize(
+    ("path", "code", "idle"),
+    [
+        ("a.java", "package com.shop;\nimport java.util.List;\nimport static a.B.*;\nrun();\n", 3),
+        ("a.kt", "package com.shop\n\nimport a.b as c\nval d = c()\n", 3),
+        (
+            "a.ts",
+            'import {\n  a,\n  b,\n} from "./a";\nimport "./b.css"\nimport c from "c"\na()\n',
+            6,
+        ),
+        (
+            "a.js",
+            'const { a } = require("a");\nexport * from "./b";\nconst c = require("c")();\n',
+            2,
+        ),
+        ("a.js", 'const a = await import("a");\n', 0),
+        ("a.go", 'package main\n\nimport (\n\t"fmt"\n\ta "b/c"\n)\nfunc main() {}\n', 6),
+        ("a.cs", "using System.Linq;\nusing var a = Open();\n", 1),
+        ("a.cpp", '#include <vector>\n#include "a.h"\nusing namespace std;\nint a = 1;\n', 3),
+        ("a.rs", "use std::{\n    fs,\n    io,\n};\nmod a;\nfn main() {}\n", 5),
+        ("a.php", "<?php\nnamespace App;\nuse App\\Models\\User;\nrun();\n", 3),
+    ],
+)
+def test_imports_do_nothing(path: str, code: str, idle: int) -> None:
+    expected = {n for n, row in enumerate(code.split("\n")[:idle], start=1) if row.strip()}
+    assert strip_comments(path, code).text_lines == expected - ({1} if path == "a.php" else set())

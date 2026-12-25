@@ -73,8 +73,10 @@ def _marked(name: str, path: str, line: str, *aliases: str, least: int = 1) -> T
     return Technology(name, aliases=aliases, signs=(_sign(path, line, least),))
 
 
-def _database(jdbc: str, prisma: str = "", address: str = "") -> tuple[Sign, ...]:
-    """Settings that say which database is used. The code often names no driver."""
+def _database(
+    jdbc: str, prisma: str = "", address: str = "", *, go: str = "", rust: str = "", net: str = ""
+) -> tuple[Sign, ...]:
+    """Settings and calls that say which database is used. The code often names no driver."""
     signs = [
         _sign(_JAVA_SETTINGS, rf"^\s*[\w.-]+\s*[=:].*\bjdbc:{jdbc}:"),
         _sign(_JVM, rf"\"jdbc:{jdbc}:"),
@@ -84,6 +86,12 @@ def _database(jdbc: str, prisma: str = "", address: str = "") -> tuple[Sign, ...
     if address:
         # Something has to follow, so that a test for the start of an address does not count.
         signs.append(_sign(r"\.py$", rf"[\"']{address}(\+\w+)?://[\w{{%/]"))
+    if go:
+        signs.append(_sign(r"\.go$", rf"\bsql\.Open\(\s*\"{go}\""))
+    if rust:
+        signs.append(_sign(r"\.rs$", rf"^(?!\s*(pub\s+)?use\b).*\b({rust})\b"))
+    if net:
+        signs.append(_sign(r"\.cs$", rf"\.Use{net}\("))
     return tuple(signs)
 
 
@@ -330,7 +338,8 @@ _ALL = (
         aliases=("asp.net core", ".net"),
         signs=(_sign(r"\.cs$", r"\[ApiController\]|\bWebApplication\.CreateBuilder\b"),),
     ),
-    Technology("SFML", signs=(_sign(r"\.(cpp|cc|h|hpp)$", r"\bsf::[A-Z]\w+", 3),)),
+    # Many students write "using namespace sf", so the prefix may be missing.
+    _marked("SFML", r"\.(cpp|cc|h|hpp)$", r"\bsf::[A-Z]\w+|\bRenderWindow\b", least=3),
     _library(
         "Tauri", "", "@tauri-apps/api", signs=(_sign(r"\.rs$", r"\btauri::(Builder|command)\b"),)
     ),
@@ -340,14 +349,21 @@ _ALL = (
         "psycopg psycopg2 asyncpg",
         "pg postgres @vercel/postgres @neondatabase/serverless",
         "postgres",
-        signs=_database("postgresql", "postgresql", "postgres(ql)?"),
+        signs=_database(
+            "postgresql",
+            "postgresql",
+            "postgres(ql)?",
+            go="(postgres|pgx)",
+            rust="PgPool|PgConnection|tokio_postgres::\\w+",
+            net="Npgsql",
+        ),
     ),
     _library(
         "MySQL",
         "pymysql MySQLdb mysql.connector aiomysql",
         "mysql mysql2",
         signs=(
-            *_database("mysql", "mysql", "mysql"),
+            *_database("mysql", "mysql", "mysql", go="mysql", rust="MySqlPool", net="MySql"),
             _sign(r"\.php$", r"\bnew\s+mysqli\(|\bmysqli_connect\(|\bPDO\(\s*[\"']mysql:"),
         ),
     ),
@@ -355,7 +371,18 @@ _ALL = (
         "SQLite",
         "sqlite3 aiosqlite",
         "sqlite3 better-sqlite3",
-        signs=_database("sqlite", "sqlite", "sqlite"),
+        signs=(
+            *_database(
+                "sqlite",
+                "sqlite",
+                "sqlite",
+                go="sqlite3?",
+                rust="SqlitePool|rusqlite::\\w+",
+                net="Sqlite",
+            ),
+            _sign(_JVM, r"^(?!\s*import\b).*\bSQLite(OpenHelper|Database)\b"),
+            _sign(r"\.(c|cc|cpp|h|hpp|swift)$", r"\bsqlite3_open(_v2)?\("),
+        ),
     ),
     _library(
         "Oracle Database",
@@ -370,7 +397,7 @@ _ALL = (
         "mssql tedious",
         "mssql",
         "microsoft sql server",
-        signs=_database("sqlserver", "sqlserver", "mssql"),
+        signs=_database("sqlserver", "sqlserver", "mssql", net="SqlServer"),
     ),
     _library(
         "MongoDB",
@@ -398,6 +425,11 @@ _ALL = (
                 r"\.(java|kt|dart|swift)$",
                 r"^(?!\s*import\b).*\bFirebase(App|Auth|Database|Firestore|Messaging|Storage)",
                 2,
+            ),
+            _sign(
+                r"\.(java|kt|dart|swift)$",
+                r"\bFirebase(Auth|Database|Firestore|Messaging|Storage)\.(getInstance\(|instance\b)"
+                r"|(:|\bextends)\s*FirebaseMessagingService\b",
             ),
         ),
     ),
