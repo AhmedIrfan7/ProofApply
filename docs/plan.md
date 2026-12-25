@@ -128,7 +128,7 @@ flowchart TD
 
 Left out on purpose: Kubernetes, Redis, Celery, a separate vector database, fine-tuning. Nothing in the MVP needs them.
 
-**MCP:** we should *publish* a server rather than consume one. Collecting evidence through GitHub's API directly is cheaper and easier to test. In v1.1, a ProofApply server with `find_evidence` and `verify_claim` tools would let people use it from their own AI tools.
+**MCP:** we should *publish* a server rather than consume one. Collecting evidence through GitHub's API directly is cheaper and easier to test. [Our server](../mcp-server/README.md) is built earlier than planned. Its `check_claim` tool asks the person's own AI tool the questions, and our fixed rules check the answers.
 
 ### Security
 
@@ -168,7 +168,7 @@ Privacy: public repositories only in the MVP, no training on user data, personal
 | Version | Features |
 |---|---|
 | **April pilot** | Private repos through a read-only GitHub App, only if every security test in D9 passes; otherwise v1.1 |
-| **v1.1** | Official local mode with Ollama; MCP server; Gmail sending after approval; "be ready to explain this" questions |
+| **v1.1** | Official local mode with Ollama; Gmail sending after approval; "be ready to explain this" questions |
 | **v1.2** | Shareable evidence page for recruiters; reminders; more CV templates; GitLab and Kaggle |
 | **v2** | Job matching; browser extension for autofill; dashboard for career offices |
 | **Never** | Automatic mass applying; LinkedIn automation |

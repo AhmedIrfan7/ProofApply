@@ -82,6 +82,7 @@ What you add yourself, such as education or work experience, is marked as self-r
 | [verifier](verifier/README.md) | Checks claims and technologies against a repository. Works on its own and needs no other packages |
 | [app](app/README.md) | The agents, the writer, the files and the server |
 | [web](web/README.md) | The website |
+| [mcp-server](mcp-server/README.md) | Lets the AI tools you already use check claims about your code |
 | [claimbench](claimbench/README.md) | 150 true and false claims about real projects, to measure the verifier |
 | [infra](docs/hosting.md) | Sets up the hosted version |
 
@@ -90,11 +91,11 @@ What you add yourself, such as education or work experience, is marked as self-r
 | Phase | Planned dates |
 |---|---|
 | Verification core and first ClaimBench claims | Built. A person still has to check the labels |
-| Full application flow | Built |
+| Full application flow, MCP server | Built |
 | Production, security tests | Until 9 March 2027 |
 | Closed beta: 10 FAST students, public repos | 10–30 March |
 | Pilot: 40 students, private repos if security tests pass | April |
-| Public launch, MCP server | May |
+| Public launch | May |
 
 ## Documents
 
