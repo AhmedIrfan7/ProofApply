@@ -107,7 +107,7 @@ def _run(options: argparse.Namespace) -> None:
 
     if options.command == "host":
         _check_site(options.site)
-        hosted.host(options, lambda: _models(options), _search())
+        hosted.host(options, lambda: _models(options, must_be_ready=False), _search())
     else:
         {"database": hosted.database, "invites": hosted.invites}[options.command](options)
 

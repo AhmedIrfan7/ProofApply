@@ -23,7 +23,7 @@ cd app
 uv run proofapply serve
 ```
 
-The first start builds the pages. Later starts only do that if the code of the pages has changed. For another model, add for example `--model qwen3.5:9b`.
+The first start builds the pages. Later starts only do that if the code of the pages has changed. To use another model that Ollama has, add `--model` and its name.
 
 Your work is saved in `proofapply.db`, so you can close the page and come back. The start page lists your applications. There you can note which ones you sent and what came of them, or delete one. Deleting removes its text from the file too.
 

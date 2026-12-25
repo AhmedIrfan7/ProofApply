@@ -7,6 +7,7 @@ import pytest
 
 from proofapply import cli
 from proofapply.cli import _models, _parser
+from proofapply.hosted import cli as hosted
 from proofapply.hosted.cli import settings
 
 AI = "https://ai.test/v1"
@@ -44,6 +45,16 @@ def test_settings_reach_the_website(options: argparse.Namespace) -> None:
 def test_every_setting_is_needed(options: argparse.Namespace, name: str) -> None:
     with pytest.raises(ValueError, match=f"Set {name} first"):
         make(options, ENVIRONMENT | {name: " "})
+
+
+def test_website_starts_while_the_model_is_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The container starts next to its model, and must not wait for it."""
+    made: list[object] = []
+    monkeypatch.setattr(hosted, "host", lambda _, models, __: made.append(models()[0].model))
+    monkeypatch.setattr(cli, "_check_site", lambda _: None)
+    words = "host --url http://127.0.0.1:9/v1 --model a --price 0 0"
+    assert cli.main(words.split()) == 0
+    assert made == ["a"]
 
 
 def test_a_short_secret_is_refused(options: argparse.Namespace) -> None:
