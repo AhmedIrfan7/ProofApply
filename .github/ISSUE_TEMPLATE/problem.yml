@@ -1,0 +1,24 @@
+name: Something does not work
+description: An error, a wrong page or a missing step in a guide.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Leave out keys, names and email addresses."
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: System, Python version and AI model
+      placeholder: Ubuntu 26.04, Python 3.14, gemma4:e4b

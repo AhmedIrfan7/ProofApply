@@ -1,10 +1,30 @@
 # Contributing
 
-The project is at an early stage. Feedback on the [plan](docs/plan.md) and [decisions](docs/decisions.md) is as useful as code.
+**The most useful thing you can send us is a claim that the check got wrong.** Use the form [The check was wrong](https://github.com/AhmedIrfan7/ProofApply/issues/new?template=wrong-claim.yml). Feedback on the [plan](docs/plan.md) and [decisions](docs/decisions.md) helps too.
 
 ## Before you start
 
 Open an issue first, so we can agree on the approach. Keep pull requests small, with one issue each.
+
+## Run the checks
+
+You need [uv](https://docs.astral.sh/uv/) and Git. Each Python folder (`verifier`, `app`, `claimbench`, `mcp-server`) has the same commands:
+
+```bash
+cd verifier
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+```
+
+No test needs an AI model or the internet. In `app`, the tests of the hosted version are skipped without a Postgres database. To run them too:
+
+```bash
+docker run -d --name proofapply-test -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=test postgres:17-alpine
+PROOFAPPLY_TEST_DATABASE=postgresql://postgres:test@127.0.0.1:55432/postgres uv run --extra hosted pytest
+```
+
+For the website, run `npm ci`, `npx tsc --noEmit` and `npm run build` in `web`.
+
+If you change how claims are checked, also run [ClaimBench](claimbench/README.md) before and after, and write both results in the pull request.
 
 ## Rules we do not bend
 
