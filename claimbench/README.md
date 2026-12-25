@@ -66,14 +66,15 @@ We asked the same model about the same claims in three ways:
 
 | Way | False claims let through | True claims passed |
 |---|---|---|
-| One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
-| With our code search, believing the model | 1 of 69 | 66 of 71 |
-| With our code search and fixed rules (the full verifier) | 0 of 69 | 63 of 71 |
+| One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 94 | 52 of 96 |
+| With our code search, believing the model | 2 of 94 | 90 of 96 |
+| With our code search and fixed rules (the full verifier) | 0 of 94 | 87 of 96 |
 
 - **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
-- **The fixed rules help little on this set.** They stopped the one false claim that the model had missed, and sent 3 true ones to a person. We wrote the rule that stopped it after we had seen that claim. The final test set decides whether the rules stay.
+- **The fixed rules help less.** They stopped the two false claims that the model had missed, and sent 3 true ones to a person. We wrote the rules that stopped them after we had seen these claims. The final test set decides whether the rules stay.
 - The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
-- The one that the model let through with our search is "Writes community reports from fixed templates, without calling a language model". Lines of code can never show what a program does not do, so such claims now always need a person.
+- With our search, the model let through "Writes community reports from fixed templates, without calling a language model". Lines of code can never show what a program does not do, so such claims now always need a person.
+- It also believed code in a file that nothing loads. Such code now proves nothing.
 - Small changes in what the model sees can change its answer. An earlier version let through another false claim instead, so a difference of one claim says little.
 - A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
 
