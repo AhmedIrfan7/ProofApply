@@ -19,6 +19,10 @@ AI makes it easy to write a CV that sounds impressive, and hard to know whether 
 | `evidence.pdf` | For every claim: the file, the lines and the commit, with links |
 | On the page | Questions that an interviewer could ask about each claim, and the needs of the job that your application does not show |
 
+You decide about every claim. Here, ProofApply looked at its own code for a made-up job:
+
+<img src="docs/review.png" width="560" alt="The page where you review claims. Two claims about ProofApply, each with the lines of code that show it, a question that an interviewer could ask, and the buttons Yes, use it and No, leave it out.">
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/), Git, Node.js 24 and [Ollama](https://ollama.com). It costs nothing, and your code stays on your computer.
@@ -48,7 +52,7 @@ flowchart TD
     post([Job post: text or screenshot]) --> read[Read the needs of the job]
     read --> confirm{{You confirm the needs}}
     confirm --> research[Agent: read about the company]
-    confirm --> search[Agent: search your code and suggest claims]
+    confirm --> search[Agent: read what your projects are for, search the code, suggest claims]
     search --> check[Verifier: an AI model compares, then fixed rules decide]
     check -- turned down, with the reason --> search
     check --> choose[Choose from the claims that passed]
