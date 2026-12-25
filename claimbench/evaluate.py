@@ -207,6 +207,18 @@ def report_comparison(rows: list[Row]) -> Iterator[str]:
         )
 
 
+def read_labels(path: Path) -> tuple[str, dict[str, bool]]:
+    """The name of the set, and for each claim whether the code supports it.
+
+    Claims that the person was unsure about are left out.
+    """
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    answers = {name: entry["label"] for name, entry in raw["labels"].items()}
+    return raw["split"], {
+        name: label == "supported" for name, label in answers.items() if label != "unsure"
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--labels", type=Path, default=HERE / "labels" / "development.ai.json")
@@ -220,9 +232,9 @@ def main() -> int:
     )
     options = parser.parse_args()
 
-    dataset = load(HERE / "data" / "development.json")
-    labels = json.loads(options.labels.read_text(encoding="utf-8"))["labels"]
-    supported = {name for name, entry in labels.items() if entry["label"] == "supported"}
+    split, labels = read_labels(options.labels)
+    dataset = load(HERE / "data" / f"{split}.json")
+    supported = {name for name, yes in labels.items() if yes}
 
     ask = None
     if options.model:

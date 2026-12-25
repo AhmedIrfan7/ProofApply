@@ -2,9 +2,9 @@
 
 Claims about real projects, each with a label that says whether the code supports it. We use them to measure how often ProofApply gets a claim wrong.
 
-> **Status:** an AI model has labelled the first 200 claims. **No person has checked those labels yet**, so there is no error rate to publish.
+> **Status:** there are 500 claims. An AI model has labelled the first 200, and we use them to improve the checker. The other 300 are the final test: they wait for people to label them. **No person has checked any label yet**, so there is no error rate to publish.
 
-**About half of these claims are false on purpose.** Do not quote them as facts about the projects.
+**Many of these claims are false on purpose.** Do not quote them as facts about the projects.
 
 ## Who made the labels
 
@@ -146,10 +146,10 @@ uv run python ../claimbench/writers.py to-label
 
 ## Label the claims
 
-You need Python 3.12 or newer. From the main folder of the repository:
+The 300 claims of the final test, the held-out set, need people. You can help if you read code well and had no part in writing the claims. You need Python 3.12 or newer. From the main folder of the repository:
 
 ```bash
-python3 claimbench/label.py
+python3 claimbench/label.py --split held-out
 ```
 
 Your browser opens a page that shows one claim at a time, with links to the code. Click an answer or press its number:
@@ -179,10 +179,25 @@ The links are places to start, not proof. False claims have them too. Please lab
 A second person uses their own file:
 
 ```bash
-python3 claimbench/label.py --name second
+python3 claimbench/label.py --split held-out --name second
 ```
 
-Use a neutral name like `second`, because label files are public.
+Use a neutral name like `second`, because label files are public. The second person can stop after the first 120 claims, which cover 8 projects.
+
+Then compare the two files. We want a Cohen's kappa of at least 0.7, where 1 is full agreement and 0 is no better than guessing:
+
+```bash
+cd claimbench
+python3 agree.py labels/held-out.first.json labels/held-out.second.json
+```
+
+Talk about the claims where you disagree, and correct the first file. Only then run the checker on them:
+
+```bash
+uv run python evaluate.py --labels labels/held-out.first.json --model gemma4:e4b
+```
+
+That result is the error rate that we publish. Once we have changed the checker because of it, these claims are no longer unseen.
 
 ## What is in the first set
 
@@ -215,11 +230,46 @@ Use a neutral name like `second`, because label files are public.
 
 We link to these projects and do not copy their code. They have not reviewed or approved the claims.
 
+## What is in the held-out set
+
+`data/held-out.json` has 15 claims about each of 20 projects that we have never used to build or test the checker. They use Python, JavaScript, TypeScript, Java and Kotlin.
+
+| Project | Licence |
+|---|---|
+| [langgraph-fastapi-starter](https://github.com/IgnazioDS/langgraph-fastapi-starter) | MIT |
+| [document-intelligence-system](https://github.com/mayank953/document-intelligence-system) | MIT |
+| [financial-chat](https://github.com/Floxym/financial-chat) | MIT |
+| [chatvector-ai](https://github.com/chatvector-ai/chatvector-ai) | MIT |
+| [Multi-Agent-Orchestration](https://github.com/Theepankumargandhi/Multi-Agent-Orchestration) | MIT |
+| [CodeBrain](https://github.com/AnniiGCP/CodeBrain) | MIT |
+| [CORTEX-Private-Intelligence-Framework](https://github.com/roydonsequeira/CORTEX-Private-Intelligence-Framework) | MIT |
+| [blindsay](https://github.com/electr1fy0/blindsay) | MIT |
+| [learnhub](https://github.com/sanidhyy/learnhub) | MIT |
+| [airbnb-clone](https://github.com/wrujel/airbnb-clone) | MIT |
+| [dental-erp](https://github.com/abinauv/dental-erp) | MIT |
+| [Portfolio](https://github.com/reblox01/Portfolio) | MIT |
+| [taskflow](https://github.com/KEX-03/taskflow) | MIT |
+| [nyla-instant-messaging-app](https://github.com/francescocartelli/nyla-instant-messaging-app) | MIT |
+| [QuickShow-Deploy1](https://github.com/VandanaSh178/QuickShow-Deploy1) | MIT |
+| [PlacementOS](https://github.com/vansh070605/PlacementOS) | MIT |
+| [express-node-starter](https://github.com/fadhlaouir/express-node-starter) | MIT |
+| [FinFlow-Core](https://github.com/ronitgupta138/FinFlow-Core) | MIT |
+| [realworld-backend-spring](https://github.com/alexey-lapin/realworld-backend-spring) | MIT |
+| [Quizzy-Compose-Multi-Module](https://github.com/cnrture/Quizzy-Compose-Multi-Module) | MIT |
+
+| Type | Claims |
+|---|---|
+| Feature | 148 |
+| Number | 84 |
+| Technology | 68 |
+
+An AI model read the code and wrote these claims. It did not run the checker on them. What it expects the answers to be is not in this repository, so that it cannot influence the people who label them.
+
 ## Known limits
 
 - An AI model helped to write the claims, and the false ones are changed on purpose. They may be easier or harder to judge than claims from real CVs.
 - Every role claim is about the maintainer. The true ones are about the maintainer's own projects, so this type is easy for now.
-- The first 10 projects all use Python. The last five add JavaScript, TypeScript and Java. Other languages are missing.
+- In the development set, the first 10 projects all use Python. The last five add JavaScript, TypeScript and Java. Kotlin is only in the held-out set, and other languages are missing.
 - Only a few claims are backed by the docs alone.
 
 ## Rules for the data
