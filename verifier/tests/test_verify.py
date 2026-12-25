@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,7 @@ from proofapply_verifier import (
     build_index,
     verify_claim,
 )
+from proofapply_verifier.verify import NUMBER_INSTRUCTIONS
 
 APP = '''"""Retries requests 9 times with Kafka."""
 import httpx
@@ -95,6 +97,47 @@ def test_rules_overrule_a_model_that_agrees(make_repo, claim, quote, reason, det
     assert not result.passed
 
 
+@pytest.mark.parametrize(
+    ("claim", "line", "reason"),
+    [
+        ("Has docs online", 'DOCS = "https://example.com/docs"', ClaimReason.TEXT_ONLY),
+        ("Has data in SQLite", 'DATA = "sqlite:///app.db"', ClaimReason.UNTESTED_MODEL),
+        ("Offers two sizes", 'pick_sizes(["big", "small"])', ClaimReason.UNTESTED_MODEL),
+        ("Offers three sizes", 'pick_sizes(["big", "small"])', ClaimReason.NUMBER),
+    ],
+)
+def test_what_a_line_with_texts_can_show(make_repo, claim, line, reason) -> None:
+    result = verify(make_repo, claim, Model("supported", line), {"a.py": f"{line}\n"})
+    assert result.reason is reason
+
+
+@pytest.mark.parametrize("second", ["not_supported", "unsure", "no idea"])
+def test_right_number_on_the_wrong_thing(make_repo, second: str) -> None:
+    first = Model("supported", "RETRY_LIMIT = 3", LOOP)
+    messages = []
+
+    def model(instructions: str, message: str) -> str:
+        messages.append(message)
+        if instructions == NUMBER_INSTRUCTIONS:
+            return Model(second)("", "")
+        return first(instructions, message)
+
+    result = verify(make_repo, "Starts three servers", model, model_is_tested=True)
+    assert (result.verdict, result.reason) == (Verdict.REVIEW, ClaimReason.OTHER_NUMBER)
+    assert len(messages) == 2
+    (places,) = re.findall(r"\nLook at these lines first: (.*)\Z", messages[1])
+    rows = messages[1].split("\n")
+    for place in places.split(", "):
+        (row,) = (row for row in rows if row.startswith(f"{place}| "))
+        assert "RETRY_LIMIT" in row
+
+
+def test_claim_without_a_number_gets_one_question(make_repo) -> None:
+    model = Model("supported", LOOP)
+    verify(make_repo, "Retries requests with GPT-4", model)
+    assert len(model.messages) == 1
+
+
 def test_made_up_quote_is_not_accepted(make_repo) -> None:
     result = verify(make_repo, "Retries requests", Model("supported", "for _ in range(99):"))
     assert (result.verdict, result.reason) == (Verdict.UNCHECKED, ClaimReason.BAD_QUOTE)
@@ -123,6 +166,18 @@ def test_input_and_output_is_not_a_name(make_repo) -> None:
     code = "def read_file(path):\n    return open_file(path)\n"
     model = Model("supported", "return open_file(path)")
     assert verify(make_repo, "Reads with file I/O", model, {"a.py": code}).passed
+
+
+def test_evidence_for_a_name_that_code_spells_differently(make_repo) -> None:
+    code = (
+        'def stream():\n    if not ready:\n        raise Problem("Server is starting")\n'
+        '    return Reply(words(), kind="text/event-stream")\n    words()\n'
+    )
+    result = verify(
+        make_repo, "Streams with Server-Sent Events", Model("supported", "words()"), {"a.py": code}
+    )
+    assert 3 not in [proof.line for proof in result.evidence]
+    assert 4 in [proof.line for proof in result.evidence]
 
 
 def test_evidence_shows_the_line_that_holds_a_name(make_repo) -> None:
@@ -481,6 +536,13 @@ def test_claim_length_is_limited(make_repo, claim: str) -> None:
         ("Loads files in 8-bit", "load(load_in_4bit=True)", "8"),
         ("Answers with a 7B system", 'MODEL = "mistral-7b-instruct"', None),
         ("Answers with a 7B system", 'ask("mistral-17b")', "7"),
+        ("Accepts files of up to 50 MB", "max_bytes = 52_428_800", None),
+        ("Accepts files of up to 50 MB", "max_bytes = 50_000_000", None),
+        ("Waits 30 seconds", "timeout: 30000", None),
+        ("Waits five minutes", "timeout = 300", None),
+        ("Ends sessions after a 7-day pause", "ttl = 604800", None),
+        ("Waits 30 minutes", "timeout: 30000", "30"),
+        ("Waits 30 times", "timeout: 30000", "30"),
     ],
 )
 def test_numbers(make_repo, claim: str, line: str, missing: str | None) -> None:

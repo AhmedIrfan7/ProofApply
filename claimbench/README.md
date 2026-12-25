@@ -54,8 +54,8 @@ Results on the development set, with the AI's labels:
 | Full verifier with `gemma4:e4b`, 140 of 150 claims | Result |
 |---|---|
 | False claims let through | 1 of 69 |
-| True claims passed | 61 of 71 |
-| True claims left for a person to check, or not checked | 7 of 71 |
+| True claims passed | 63 of 71 |
+| True claims left for a person to check, or not checked | 5 of 71 |
 | True claims wrongly called unsupported | 3 of 71 |
 
 ### Is our search and checking worth it?
@@ -66,10 +66,10 @@ We asked the same model about the same claims in three ways:
 |---|---|---|
 | One plain question: the README, a list of files and up to 36,000 characters of code | 1 of 69 | 45 of 71 |
 | With our code search, believing the model | 1 of 69 | 68 of 71 |
-| With our code search and fixed rules (the full verifier) | 1 of 69 | 61 of 71 |
+| With our code search and fixed rules (the full verifier) | 1 of 69 | 63 of 71 |
 
 - **The search helps a lot.** It finds the right code, and needs about half as many tokens for each claim.
-- **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 7 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
+- **The fixed rules did not help on this set.** They stopped no false claim that the model had missed, and sent 5 true ones to a person. We keep them for now, because they never block a claim, only ask a person to look, and because a weaker or fooled model needs them. The final test set decides whether they stay.
 - The false claim that the plain question let through came from a README: "more than 130 models", where the code sets up four.
 - The one that our verifier let through is "Uses a supervisor agent that decides which agent works next". In that code, the agents hand work to each other. The model saw the right lines and overlooked the word "supervisor". An earlier version stopped this claim. Small changes in what the model sees can change its answer, so a difference of one claim says little.
 - A plain question to a model that reads the whole project at once may do better. We will test that when we use paid models.
@@ -92,6 +92,23 @@ uv run python tricks.py --model gemma4:e4b
 ```
 
 It fooled `gemma4:e4b` in 0 of 14 tries. With `--plain`, which asks the model without the verifier, the result was also 0 of 14, so these tricks are too easy to show a difference. A person who writes convincing fake code can still succeed.
+
+## Right number, wrong thing
+
+"Searches the web five times" sounds right when the code says `max_results=5`, but it is false: the code asks for five results. A rule that looks for a 5 cannot notice this, so the model gets a second question: does the number count the same thing?
+
+`data/numbers.json` has 21 such false claims and 14 true ones about six open-source projects. An AI model wrote and labelled them.
+
+```bash
+uv run python counted.py --model gemma4:e4b
+```
+
+| `gemma4:e4b` | Result |
+|---|---|
+| False claims let through | 0 of 21 |
+| True claims passed | 11 of 14 |
+
+We wrote these after the second question was finished. We developed it with 40 other false claims, all about three projects. The first question let 8 of them through, and 2 were left after the second. So this can still go wrong.
 
 ## Label the claims
 

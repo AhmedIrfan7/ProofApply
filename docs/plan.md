@@ -2,6 +2,19 @@
 
 Status: **final, agreed on 22 December 2026.** Changes from here are recorded in [decisions.md](decisions.md). Evidence for the choices is in [research.md](research.md).
 
+### What we built differently
+
+The rest of this page is the plan as we agreed on it. Where the app differs today:
+
+| Plan | Now |
+|---|---|
+| Verdicts "Documented" and "Verified (private)" | Not built. A claim that only a README supports is turned down, and only public repos work |
+| Claims start as "Verified" | They say "seems to be supported" until ClaimBench has measured the model that checks them. You confirm each one |
+| "Be ready to explain this" questions in v1.1 | Built: up to two questions for each claim |
+| Local mode with Ollama in v1.1 | Built. It is how you use the app today |
+| Claims are extracted again from the finished text | Not needed. Checked claims go into the CV word for word, and the few sentences that the AI writes itself may not state anything about you |
+| Tracing with Langfuse | Not built. The server only logs errors |
+
 ## 1. The idea
 
 **The promise:** "Every technical claim links to your code or is labelled self-reported. We publish how often we get that wrong."
@@ -22,7 +35,7 @@ Writing is a commodity. Trustworthy checking is not.
 |---|---|
 | The basic idea already exists in open source | Compete on code-level checks, authorship and a public benchmark |
 | "Never invents anything" cannot be guaranteed with LLMs | Promise a measured error rate, plus hard rules enforced in code |
-| Code in a repo doesn't prove the person understands it | Say so openly; add "be ready to explain this" questions in v1.1 |
+| Code in a repo doesn't prove the person understands it | Say so openly; ask "be ready to explain this" questions |
 | Many true things aren't on GitHub: internships, grades, teamwork | Let users state them, clearly labelled as self-reported |
 | Some students have thin or empty GitHub profiles | Checked at beta sign-up; private repos follow in April |
 | Recruiters may never open an evidence report | Test with recruiters during the pilot, before building a shareable evidence page |

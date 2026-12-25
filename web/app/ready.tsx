@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Application, type Claim, type Need, fileUrl, rewrite } from "./api";
+import { type Answer, type Application, type Claim, type Need, fileUrl, rewrite } from "./api";
 import { NotUsed, SafeLink } from "./claims";
 import { Company } from "./company";
 import type { Act } from "./page";
@@ -55,22 +55,16 @@ export function Ready({ application, act }: { application: Application; act: Act
 function Needs({ application }: { application: Application }) {
   const { answers, claims } = application;
   if (answers.length === 0) return null;
-  const rows = answers.map(({ need, claims: ids, skills, stated }) => ({
-    need,
-    shown: [
-      ...claims.filter((claim) => ids.includes(claim.id)).map((claim) => claim.text),
-      ...(skills.length > 0 ? [`Your code uses ${skills.join(", ")}.`] : []),
-      ...(stated ? ["You state this yourself."] : []),
-    ],
-  }));
-  const missing = rows.filter((row) => row.shown.length === 0);
-  const shown = rows.filter((row) => row.shown.length > 0);
+  const missing = answers.filter((answer) => shownBy(answer, claims).length === 0);
+  const partly = answers.filter((answer) => answer.partly);
+  const shown = answers.filter((answer) => !missing.includes(answer) && !partly.includes(answer));
   return (
     <>
       <h2>What the job asks for</h2>
       <p>
-        Your application shows {shown.length} of {rows.length} needs. An AI model matched them, so
-        have a look yourself.
+        Your application shows {shown.length} of {answers.length} needs
+        {partly.length > 0 && `, and a part of ${partly.length} more`}. An AI model matched them,
+        so have a look yourself.
       </p>
       {missing.length > 0 && (
         <>
@@ -85,23 +79,37 @@ function Needs({ application }: { application: Application }) {
           </ul>
         </>
       )}
-      {shown.length > 0 && (
-        <details>
-          <summary>{shown.length} shown, and by what</summary>
-          <ul className="facts">
-            {shown.map(({ need, shown: by }) => (
-              <NeedRow key={need.id} need={need}>
-                {by.map((text) => (
-                  <span key={text} className="quiet">
-                    {text}
-                  </span>
-                ))}
-              </NeedRow>
-            ))}
-          </ul>
-        </details>
-      )}
+      <Shown title={`${partly.length} shown in part`} answers={partly} claims={claims} />
+      <Shown title={`${shown.length} shown, and by what`} answers={shown} claims={claims} />
     </>
+  );
+}
+
+function shownBy({ claims: ids, skills, stated }: Answer, claims: Claim[]): string[] {
+  return [
+    ...claims.filter((claim) => ids.includes(claim.id)).map((claim) => claim.text),
+    ...(skills.length > 0 ? [`Your code uses ${skills.join(", ")}.`] : []),
+    ...(stated ? ["You state this yourself."] : []),
+  ];
+}
+
+function Shown({ title, answers, claims }: { title: string; answers: Answer[]; claims: Claim[] }) {
+  if (answers.length === 0) return null;
+  return (
+    <details>
+      <summary>{title}</summary>
+      <ul className="facts">
+        {answers.map((answer) => (
+          <NeedRow key={answer.need.id} need={answer.need}>
+            {shownBy(answer, claims).map((text) => (
+              <span key={text} className="quiet">
+                {text}
+              </span>
+            ))}
+          </NeedRow>
+        ))}
+      </ul>
+    </details>
   );
 }
 

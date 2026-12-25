@@ -42,6 +42,8 @@ class Answer(BaseModel):
     """Technologies that fixed rules found in the code."""
     stated: bool
     """Whether it is in the student's own details, such as a degree or a language."""
+    partly: bool = False
+    """Whether only a part of it is shown."""
 
     @property
     def is_shown(self) -> bool:
@@ -98,20 +100,27 @@ class Application(BaseModel):
     def answers(self) -> tuple[Answer, ...]:
         """What shows each need of the job. Only for the student."""
         claims = [self.claim(name) for name in self.draft.claim_ids]
-        skills = {skill.technology for skill in self.skills}
-        return tuple(
-            Answer(
+        technologies = {skill.technology for skill in self.skills}
+
+        def answer(need: Need) -> Answer:
+            fitting = [claim for claim in claims if need.id in claim.needs]
+            skills = [
+                name
+                for name in map(cv_name, known_names(list(need.technologies)))
+                if name in technologies and (name not in LANGUAGES or _is_short(need))
+            ]
+            stated = _is_stated(need, self.profile)
+            return Answer(
                 need=need,
-                claims=tuple(claim.id for claim in claims if need.id in claim.needs),
-                skills=tuple(
-                    name
-                    for name in map(cv_name, known_names(list(need.technologies)))
-                    if name in skills and (name not in LANGUAGES or _is_short(need))
-                ),
-                stated=_is_stated(need, self.profile),
+                claims=tuple(claim.id for claim in fitting),
+                skills=tuple(skills),
+                stated=stated,
+                partly=bool(fitting)
+                and not (skills or stated)
+                and all(need.id in claim.partly for claim in fitting),
             )
-            for need in self.job.needs
-        )
+
+        return tuple(answer(need) for need in self.job.needs)
 
     @property
     def gaps(self) -> tuple[Need, ...]:

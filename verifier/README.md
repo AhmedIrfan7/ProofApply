@@ -49,7 +49,8 @@ How it works:
 2. The model says whether the code supports the claim, and must quote the lines that show it.
 3. If the model says no or is unsure, it gets one more look, at the next 10 pieces.
 4. Fixed rules check that answer. The model can turn a claim down, but it can never approve one alone.
-5. If you said whose claim it is, the Git history of the quoted lines must show that they wrote at least part of it.
+5. If the claim has a number, the model gets a second question: does the number count the same thing in the code? A limit of five results does not show five searches.
+6. If you said whose claim it is, the Git history of the quoted lines must show that they wrote at least part of it.
 
 | Answer | When |
 |---|---|
@@ -58,7 +59,7 @@ How it works:
 | **unsupported** | The model found no code that does it, nothing in the code matches, a technology you named with `--uses` is not used, or someone else wrote the code |
 | **could not check** | The model was unsure, quoted code that is not there, or gave an answer we could not read, some code files could not be read, or no commit matches the person's addresses |
 
-The rules: at least one quoted line must exist, not all of them may be only words or only in tests, every number in the claim must be in a quoted line of working code, and names such as GitHub or bcrypt must be in the quoted code.
+The rules: at least one quoted line must exist, not all of them may be only words or only in tests, every number in the claim must be in a quoted line of working code or be the size of a quoted list, and names such as GitHub or bcrypt must be in the quoted code.
 
 Words are what a project says about itself, not what it does. So these never count as working code: comments, the text of web pages, descriptions, labels, sticky notes, printed messages and TypeScript types. The model does not even see most of them.
 
@@ -68,7 +69,7 @@ Known limits:
 
 - **A person who writes code to fool the check can succeed.** The rules catch simple tricks. They cannot tell whether a function is ever called.
 - The model sees at most 20 pieces, so it can miss code that uses different words from the claim.
-- The number rule is strict. "Five ways to split text" needs a person, because the code has five functions but no 5.
+- The number rule is strict. "Five ways to split text" passes if the code lists five names in one place, but needs a person if it has five separate functions.
 - Hiding secrets is a safety net. It cannot find every secret.
 - It looks at who wrote the quoted lines, not at who had the idea. See [who wrote it](#who-wrote-it).
 

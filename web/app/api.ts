@@ -15,6 +15,8 @@ export type Answer = {
   skills: string[];
   /** Whether it is in the student's own details. */
   stated: boolean;
+  /** Whether only a part of it is shown. */
+  partly: boolean;
 };
 
 export type Passage = { where: string; text: string; link: string | null };
