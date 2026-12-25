@@ -93,6 +93,11 @@ export default function Page() {
           ))}
         </ol>
       )}
+      {inside && id && (
+        <p>
+          <a href="#">All applications</a>
+        </p>
+      )}
       {inside && student && <Account me={student} changed={refreshMe} />}
       {error && (
         <p className="error" role="alert">

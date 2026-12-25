@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { list, move, remove, STAGES, type Stage, type Summary } from "./api";
 
-const nameOf = (entry: Summary) =>
-  [entry.title || "Job title not found", entry.company].filter(Boolean).join(", ");
+const nameOf = (entry: Summary) => {
+  const unread = entry.status === "working" || entry.status === "failed";
+  const title = entry.title || (unread ? "Job post not read yet" : "Job without a title");
+  return [title, entry.company].filter(Boolean).join(", ");
+};
 
 export function Saved() {
   const [entries, setEntries] = useState<Summary[]>([]);
