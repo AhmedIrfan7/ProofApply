@@ -113,7 +113,8 @@ def test_what_a_line_with_texts_can_show(make_repo, claim, line, reason) -> None
 
 @pytest.mark.parametrize("second", ["not_supported", "unsure", "no idea"])
 def test_right_number_on_the_wrong_thing(make_repo, second: str) -> None:
-    first = Model("supported", "RETRY_LIMIT = 3", LOOP)
+    first = Model("supported", "WORKERS = 3")
+    files = {"a.py": "WORKERS = 3\nPORT = 80\nstart_servers(PORT, WORKERS)\n"}
     messages = []
 
     def model(instructions: str, message: str) -> str:
@@ -122,14 +123,34 @@ def test_right_number_on_the_wrong_thing(make_repo, second: str) -> None:
             return Model(second)("", "")
         return first(instructions, message)
 
-    result = verify(make_repo, "Starts three servers", model, model_is_tested=True)
+    result = verify(make_repo, "Starts three servers", model, files, model_is_tested=True)
     assert (result.verdict, result.reason) == (Verdict.REVIEW, ClaimReason.OTHER_NUMBER)
     assert len(messages) == 2
     (places,) = re.findall(r"\nLook at these lines first: (.*)\Z", messages[1])
     rows = messages[1].split("\n")
     for place in places.split(", "):
         (row,) = (row for row in rows if row.startswith(f"{place}| "))
-        assert "RETRY_LIMIT" in row
+        assert "WORKERS" in row
+
+
+@pytest.mark.parametrize(("claim", "passed"), [("Runs 9 agents", False), ("Takes 9 steps", True)])
+def test_name_of_a_setting_shows_what_it_counts(make_repo, claim: str, passed: bool) -> None:
+    """A small model said every time that 15 iterations are the same as 15 runs."""
+    files = {"agent.py": "def run_agent(agent):\n    return agent.take(max_steps=9)\n"}
+    result = verify(make_repo, claim, Model("supported", "return agent.take(max_steps=9)"), files)
+    assert result.passed is passed
+    assert passed or result.reason is ClaimReason.OTHER_NUMBER
+
+
+@pytest.mark.parametrize("claim", ["Rates texts from 1 to 5", "Rates texts with GPT-4"])
+def test_tests_do_not_show_numbers_or_names(make_repo, claim: str) -> None:
+    files = {
+        "rate.py": "def rate_texts(texts):\n    return sum(map(rate, texts))\n",
+        "tests/test_rate.py": "def test_rate_texts():\n    assert rate_texts(GPT_4, 1) == 5\n",
+    }
+    quotes = ("return sum(map(rate, texts))", "assert rate_texts(GPT_4, 1) == 5")
+    result = verify(make_repo, claim, Model("supported", *quotes), files)
+    assert result.reason in (ClaimReason.NUMBER, ClaimReason.NAME)
 
 
 def test_claim_without_a_number_gets_one_question(make_repo) -> None:
