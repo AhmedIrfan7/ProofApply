@@ -123,7 +123,7 @@ Give `--repo` up to 8 times.
 - **You see the gaps.** The app lists what the job asks for that your application does not show, and what shows the rest.
 - **Nothing is sent.** You copy the texts yourself.
 - Copies of your repositories are deleted when the draft is ready.
-- **Projects are read in a separate process** with limits on memory and time, so a file made to break the reader cannot stop the app. This is for the website. Windows has no such limits, and macOS ignores the one for memory.
+- **Projects are read in a separate process** with limits on memory and time, so a file made to break the reader cannot stop the app. This is for the website. Windows and macOS have no limit on memory.
 
 ## Known limits
 

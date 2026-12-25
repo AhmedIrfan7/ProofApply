@@ -190,7 +190,7 @@ def _serve(options: argparse.Namespace) -> None:
         return Tools(*_models(options, must_be_ready=False), tell, search=_search())
 
     app = create_app(options.data, tools, options.site)
-    print(f"Open http://127.0.0.1:{options.port}")
+    print(f"Open http://127.0.0.1:{options.port}", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning")
 
 

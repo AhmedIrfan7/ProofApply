@@ -1,5 +1,7 @@
 """The work runs in another process, so every function here has to be a plain one."""
 
+import os
+import sys
 import tempfile
 import time
 from functools import partial
@@ -10,6 +12,7 @@ from proofapply_verifier import GitError
 from proofapply_verifier.chat import Chat
 from proofapply_verifier.verify import ANSWER_SCHEMA
 
+from proofapply import apart
 from proofapply.apart import ApartError, Bounds, Tell, run_apart
 from proofapply.ask import ChatModel
 
@@ -78,7 +81,12 @@ def test_details_of_our_own_mistakes_stay_in_the_log() -> None:
 @pytest.mark.parametrize(
     ("work", "bounds", "message"),
     [
-        (fill_memory, Bounds(memory_bytes=10**9), "too much memory"),
+        pytest.param(
+            fill_memory,
+            Bounds(memory_bytes=10**9),
+            "too much memory",
+            marks=pytest.mark.skipif(sys.platform != "linux", reason="only Linux has this limit"),
+        ),
         (spin, Bounds(cpu_seconds=1), "too much memory or time"),
         (wait, Bounds(total_seconds=1), "too long"),
     ],
@@ -86,6 +94,14 @@ def test_details_of_our_own_mistakes_stay_in_the_log() -> None:
 def test_limits_end_the_work(work: object, bounds: Bounds, message: str) -> None:
     with pytest.raises(ApartError, match=message):
         run_apart(work, print, bounds)
+
+
+def test_time_is_limited_without_help_from_the_system(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As on Windows."""
+    ended: list[int] = []
+    monkeypatch.setattr(os, "_exit", ended.append)
+    apart._watch_time(0)
+    assert ended == [1]
 
 
 def test_copies_are_deleted_even_after_a_hard_stop() -> None:
