@@ -160,7 +160,8 @@ def email(application: Application) -> str:
         linked = all(_link(claim) for claim in claims)
         parts += [
             f"Here is what my project{'s' if many else ''} can show for this role:",
-            "\n".join(_bullet(claim, application) for claim in claims),
+            # Mail apps break long links. An indented one would leave an empty line behind.
+            ("\n\n" if linked else "\n").join(_bullet(claim, application) for claim in claims),
             "Each point links to the exact lines of code. My CV is attached."
             if linked
             else "My CV is attached.",
@@ -179,7 +180,7 @@ def _bullet(claim: Claim, application: Application) -> str:
     name = project_title(claim.project)
     note = "" if wrote_all([claim]) else " (I contributed to this)"
     link = _link(claim)
-    return f"- {name}: {claim.text}{note}" + (f"\n  {link}" if link else "")
+    return f"- {name}: {claim.text}{note}" + (f"\n{link}" if link else "")
 
 
 def linkedin(application: Application) -> str:

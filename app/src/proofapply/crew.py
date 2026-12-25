@@ -24,6 +24,7 @@ class Crew:
         self._lock = threading.Lock()
         self._most = workers + most_waiting
         self._running: dict[str, str | None] = {}
+        self._waiting: set[str] = set()
         self._progress: dict[str, str] = {}
 
     def close(self) -> None:
@@ -32,7 +33,10 @@ class Crew:
     def progress(self, name: str) -> tuple[bool, str]:
         """Whether someone works on it now, and the last thing we heard."""
         with self._lock:
-            return name in self._running, self._progress.get(name, "")
+            text = self._progress.get(name, "")
+            if name in self._waiting and (before := list(self._running).index(name)):
+                text = f"{text}, after {before} other{'s' if before > 1 else ''}"
+            return name in self._running, text
 
     def hold(self, name: str, student: str | None = None) -> None:
         """Take the application, so that nobody can start or delete it at the same time.
@@ -52,17 +56,23 @@ class Crew:
     def let_go(self, name: str, *, forget: bool = False) -> None:
         with self._lock:
             self._running.pop(name, None)
+            self._waiting.discard(name)
             if forget:
                 self._progress.pop(name, None)
 
-    def run(self, name: str, work: Callable[[Tell], None]) -> None:
-        """Do the work on an application that we hold, then let it go."""
+    def run(self, name: str, work: Callable[[Tell], None], *, quick: bool = False) -> None:
+        """Do the work on an application that we hold, then let it go.
+
+        Quick work does not wait for its turn. It is finished when this returns.
+        """
 
         def tell(text: str) -> None:
             with self._lock:
                 self._progress[name] = text
 
         def job() -> None:
+            with self._lock:
+                self._waiting.discard(name)
             try:
                 work(tell)
             except Exception:
@@ -71,4 +81,9 @@ class Crew:
             finally:
                 self.let_go(name)
 
+        if quick:
+            job()
+            return
+        with self._lock:
+            self._waiting.add(name)
         self._pool.submit(job)

@@ -194,7 +194,8 @@ class Desk:
         first: State | None = None,
         asks_model: bool = True,
     ) -> None:
-        self._crew.hold(name, self._student)
+        # A step without a model costs nothing, so it never waits for other applications.
+        self._crew.hold(name, self._student if asks_model else None)
         try:
             if first:
                 self._shelf.add(name)
@@ -202,7 +203,9 @@ class Desk:
                 self._graph.update_state(_config(name), first, as_node=START)
             if asks_model:
                 self._shelf.begin(name, Work.APPLICATION)
-            self._crew.run(name, lambda tell: self._work(name, given, tell, asks_model))
+            self._crew.run(
+                name, lambda tell: self._work(name, given, tell, asks_model), quick=not asks_model
+            )
         except BaseException:
             if first:
                 self._shelf.remove(name, "")

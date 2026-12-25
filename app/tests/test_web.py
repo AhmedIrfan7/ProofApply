@@ -258,6 +258,37 @@ def test_running_work_cannot_be_deleted(make_project, tmp_path: Path) -> None:
         assert server.wait(name)["status"] == "confirm needs"
 
 
+def test_answers_do_not_wait_for_other_applications(server: Server) -> None:
+    """The student once had to wait minutes for a step that takes no time."""
+    name = server.post("", NEW).json()["id"]
+    server.wait(name)
+    server.post(f"/{name}/needs", {"keep": ["N1"]})
+    assert server.wait(name)["status"] == "review claims"
+
+    go, model = threading.Event(), server.answer
+
+    def slow(*question: Any, **options: Any) -> Any:
+        go.wait(10)
+        return model(*question, **options)
+
+    server.answer = slow
+    others = [server.post("", NEW).json()["id"] for _ in range(3)]
+    try:
+        body = {"claims": {"C1": True, "C2": False}, "keep_opening": False}
+        assert server.post(f"/{name}/claims", body).status_code == 202
+        assert server.client.get(f"/api/applications/{name}").json()["status"] == "ready"
+        progress = [
+            server.client.get(f"/api/applications/{other}").json()["progress"] for other in others
+        ]
+        assert progress[1:] == [
+            "Waiting for its turn, after 1 other",
+            "Waiting for its turn, after 2 others",
+        ]
+        server.client.delete(f"/api/applications/{name}")
+    finally:
+        go.set()
+
+
 def test_waiting_work_survives_a_stop(make_project, tmp_path: Path) -> None:
     go, project, database = threading.Event(), make_project(), tmp_path / "work.db"
 

@@ -117,7 +117,7 @@ function NeedRow({ need, children }: { need: Need; children?: React.ReactNode })
   return (
     <li>
       {need.summary}
-      {!need.required && <span className="tag">a plus</span>}
+      {!need.required && <> <span className="tag">a plus</span></>}
       {children}
     </li>
   );

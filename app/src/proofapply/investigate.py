@@ -61,8 +61,9 @@ Reply with JSON only:
   - "claim": one sentence of 8 to 25 words. Start with a verb that ends in "s". Never use \
 names of classes, functions, variables or files. Take numbers and names of tools from the \
 code, not from a need. Say what a number counts there: "max_iterations=9" of an agent means up \
-to 9 steps in one run, not 9 runs. Do not praise, do not guess at results, and do not say who \
-wrote it. Leave out why something is good, such as "to ensure reliability".
+to 9 steps in one run, not 9 runs, and "max_attempts=5" means 5 tries, so only 4 retries. Do not \
+praise, do not guess at results, and do not say who wrote it. Leave out why something is good, \
+such as "to ensure reliability".
   - "needs": the ids of the job needs that this claim really answers, such as ["N1"].
 - "searches": up to 3 searches for your next turn, best first. For each one:
   - "project": the project's name, copied from the list.
